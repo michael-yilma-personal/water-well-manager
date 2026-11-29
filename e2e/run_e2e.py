@@ -34,7 +34,6 @@ try:
         browser = p.chromium.launch(headless=True)
         ctx = browser.new_context(viewport={'width': 1280, 'height': 1100}, accept_downloads=True)
         page = ctx.new_page()
-        page.on('dialog', lambda d: d.accept())
         page.on('pageerror', lambda e: runtime_errors.append(str(e)))
         page.on('console', lambda m: console_errors.append(m.text) if m.type == 'error' else None)
 
@@ -209,6 +208,7 @@ try:
         page.wait_for_timeout(300)
         ev_ids_before = {e['id'] for e in events()}
         page.locator('button:has(svg.lucide-trash2)').last.click()
+        _target.answer_dialog(page)
         page.wait_for_timeout(600)
         check(s, 'delete removes exactly one event',
               len(ev_ids_before - {e['id'] for e in events()}) == 1)
@@ -369,6 +369,7 @@ try:
         s = section('14. Delete project')
         open_settings()
         page.click('button:has-text("Delete Project")')
+        _target.answer_dialog(page)
         page.wait_for_timeout(900)
         check(s, 'project removed', all(b['id'] != new_bh['id'] for b in ls('wwdm_boreholes')))
         check(s, 'its pipes removed', len(pipes(new_bh['id'])) == 0)
@@ -379,6 +380,7 @@ try:
         s = section('15. Reset demo data')
         open_settings()
         page.click('button:has-text("Reset Demo Data")')
+        _target.answer_dialog(page)
         page.wait_for_timeout(900)
         check(s, 'boreholes restored to 2', len(ls('wwdm_boreholes')) == 2, str(len(ls('wwdm_boreholes'))))
         check(s, 'pipes restored to 19', len(pipes('bh-2026-04')) == 19, str(len(pipes('bh-2026-04'))))

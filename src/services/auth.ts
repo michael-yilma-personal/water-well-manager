@@ -19,6 +19,7 @@ import { getSupabase } from './supabaseClient';
 
 const CACHED_USER_ID_KEY = 'wwdm_auth_user_id';
 const CACHED_ORG_ID_KEY = 'wwdm_active_org';
+const CACHED_ORG_NAME_KEY = 'wwdm_active_org_name';
 const CACHED_ACCESS_KEY = 'wwdm_active_org_access';
 
 export interface AuthProfile {
@@ -69,8 +70,15 @@ export function getCachedOrgId(): string | null {
   return localStorage.getItem(CACHED_ORG_ID_KEY);
 }
 
-export function setCachedOrgId(orgId: string): void {
+export function setCachedOrgId(orgId: string, name?: string): void {
   localStorage.setItem(CACHED_ORG_ID_KEY, orgId);
+  if (name) localStorage.setItem(CACHED_ORG_NAME_KEY, name);
+  else localStorage.removeItem(CACHED_ORG_NAME_KEY);
+}
+
+/** That organization's name, shown while there is no answer from the server. */
+export function getCachedOrgName(): string | null {
+  return localStorage.getItem(CACHED_ORG_NAME_KEY);
 }
 
 /** That organization's subscription access as last read online; null until read, which counts as full. */
@@ -134,6 +142,7 @@ export async function signOut(): Promise<void> {
   if (client) await client.auth.signOut();
   localStorage.removeItem(CACHED_USER_ID_KEY);
   localStorage.removeItem(CACHED_ORG_ID_KEY);
+  localStorage.removeItem(CACHED_ORG_NAME_KEY);
   localStorage.removeItem(CACHED_ACCESS_KEY);
 }
 

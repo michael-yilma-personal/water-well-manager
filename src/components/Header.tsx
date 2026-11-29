@@ -35,6 +35,8 @@ interface HeaderProps {
   onSelectBorehole: (id: string) => void;
   onOpenNewBorehole: () => void;
   onOpenSettings: () => void;
+  /** The organization this device works for, when known. */
+  orgName?: string;
   currentUser: User;
   sunlightMode: boolean;
   onToggleSunlightMode: () => void;
@@ -53,6 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectBorehole,
   onOpenNewBorehole,
   onOpenSettings,
+  orgName,
   currentUser,
   sunlightMode,
   onToggleSunlightMode,
@@ -186,7 +189,9 @@ export const Header: React.FC<HeaderProps> = ({
               <MapPin className="w-4 h-4 text-cyan-400 shrink-0" />
               <div className="text-left truncate min-w-0 flex-1">
                 <div className="truncate font-black">{activeBorehole.name}</div>
-                <div className="text-[10px] opacity-75 truncate">{activeBorehole.rigName}</div>
+                <div className="text-[10px] opacity-75 truncate">
+                  {orgName ? `${orgName} · ${activeBorehole.rigName}` : activeBorehole.rigName}
+                </div>
               </div>
               <motion.span
                 animate={{ rotate: showBoreholeMenu ? 180 : 0 }}

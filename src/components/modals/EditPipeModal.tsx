@@ -4,6 +4,7 @@ import type { PipeRecord } from '../../types';
 import { BIT_TYPE_OPTIONS, FORMATION_OPTIONS } from '../../services/storage';
 import { correctionOf, type PipeCorrection } from '../../services/pipeCorrection';
 import { ModalShell } from '../../ui/ModalShell';
+import { askConfirm } from '../../saas/confirm';
 
 interface EditPipeModalProps {
   isOpen: boolean;
@@ -267,8 +268,8 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
           {onDelete && (
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm(`Delete pipe #${record.pipeNumber}? The borehole depth is recalculated without it.`)) {
+              onClick={async () => {
+                if (await askConfirm(`Delete pipe #${record.pipeNumber}? The borehole depth is recalculated without it.`)) {
                   onDelete(record);
                   onClose();
                 }

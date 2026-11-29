@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Borehole, DrillingEvent, EventType } from '../../types';
+import { askConfirm } from '../../saas/confirm';
 import {
   AlertTriangle,
   Clock,
@@ -273,9 +274,9 @@ export const NPTView: React.FC<NPTViewProps> = ({
                     <td className="p-3 font-semibold">{evt.operator}</td>
                     <td className="p-3 text-right">
                       <button
-                        onClick={() => {
+                        onClick={async () => {
                           if (
-                            window.confirm(
+                            await askConfirm(
                               `Remove ${evt.type} log entry?`
                             )
                           ) {

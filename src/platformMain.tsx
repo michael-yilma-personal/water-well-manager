@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ConfirmDialog } from './saas/ConfirmDialog';
 import PlatformApp from './platform/PlatformApp';
 import { createPlatformApi } from './platform/api';
 import type { UserRole } from './types';
@@ -32,6 +33,7 @@ if (container) {
   createRoot(container).render(
     <StrictMode>
       <PlatformApp api={api} client={client} title="Drill" />
+      <ConfirmDialog />
     </StrictMode>,
   );
 }

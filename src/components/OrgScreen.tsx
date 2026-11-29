@@ -33,7 +33,7 @@ export function OrgScreen({
   message: string;
   memberships: Membership[];
   /** Null when done; otherwise why not ('' when there is nothing to say). */
-  onChoose: (orgId: string) => string | null;
+  onChoose: (orgId: string) => Promise<string | null>;
   onAnswer: (orgId: string, accept: boolean) => Promise<void>;
   onSignOut: () => void;
   /** Unsent work. Signing out is refused while any remains. */
@@ -68,7 +68,7 @@ export function OrgScreen({
             <button
               key={m.orgId}
               type="button"
-              onClick={() => setError(onChoose(m.orgId))}
+              onClick={async () => setError(await onChoose(m.orgId))}
               className="p-3 rounded-lg border-2 border-white/20 bg-black text-left font-black"
             >
               {m.name}

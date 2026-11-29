@@ -519,6 +519,7 @@ function BoreholeDetail({
 
 function BoreholeList({
   orgId,
+  orgName,
   switcher,
   notice,
   onOpen,
@@ -528,6 +529,7 @@ function BoreholeList({
 }: {
   /** The active organization: the only one whose rows are listed. */
   orgId: string;
+  orgName: string;
   switcher?: React.ReactNode;
   notice?: React.ReactNode;
   onOpen: (b: AdminBorehole) => void;
@@ -568,6 +570,7 @@ function BoreholeList({
     <div className="min-h-screen bg-slate-950 text-white">
       <header className="border-b border-slate-800 bg-slate-900 px-6 py-4 flex items-center gap-4 flex-wrap">
         <h1 className="text-lg font-black">Drilling Records</h1>
+        <span className="text-sm font-black text-[#FFD700]">{orgName}</span>
         <span className="text-xs text-slate-400 font-semibold">
           Every borehole reported from the field
         </span>
@@ -934,6 +937,7 @@ export default function AdminApp() {
       <CrewView
         key={current.orgId}
         orgId={current.orgId}
+        orgName={current.name}
         readOnly={readOnly}
         onBack={() => setShowCrew(false)}
       />
@@ -956,6 +960,7 @@ export default function AdminApp() {
     <BoreholeList
       key={current.orgId}
       orgId={current.orgId}
+      orgName={current.name}
       switcher={
         active.length > 1 && (
           <select

@@ -63,7 +63,6 @@ def checks():
             browser = p.chromium.launch()
             print('\n== A. onboarding from the console ==', flush=True)
             page = console(browser, pa, errors)
-            page.on('dialog', lambda d: (asked.append(d.message), d.accept()))
             # Until the plans load, the required Plan select is empty and the browser blocks the submit.
             page.get_by_label('Plan').locator('option').first.wait_for(state='attached')
             page.get_by_label('Name', exact=True).fill(name)
@@ -118,6 +117,10 @@ def checks():
                 if act == 'extend':
                     page.get_by_label('New end date').fill('2027-03-31')
                 page.get_by_role('button', name='Apply').click()
+                try:   # only suspend should ask; every question asked is recorded
+                    asked.append(_target.answer_dialog(page, timeout=2000))
+                except Exception:
+                    pass
                 seen(page, done)
             check('suspending from the console asks for confirmation', len(asked) == 1 and name in asked[0], m.short(asked))
             log = tf.query(f'select action, actor_id, target, details, at >= {tf.text_lit(t0)}::timestamptz'

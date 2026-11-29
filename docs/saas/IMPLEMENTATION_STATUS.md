@@ -4,8 +4,9 @@ Requirements: `docs/SAAS_ARCHITECTURE_PROPOSAL.md`. How the work is run: `docs/s
 
 ## Current state
 
-- **Phase:** Phases 3 and 4 are done on staging (approved 2026-11-25). Phase 5 (onboarding polish and cleanup) and Phase 6 are **not approved**. Nothing from Phases 1 to 4 is on production. No push to `main` (owner, 2026-11-25): `main` is updated together with the production migration.
-- **Branches:** pull requests 3 (tooling), 4 (Phase 0), 5 (Phase 1), 6 (Phase 2), 7 (Phase 3) and 8 (Phase 4), each based on the one before, await the owner's merge in that order.
+- **Phase:** Phases 0 to 4 and the first half of Phase 5 are done on staging and **merged to `main` by the owner on 2026-11-29** (pull requests 3 to 9; `main` = `aabdb28`, identical to the Phase 5 branch). Nothing is on production: do not build from `main` for Hostinger, the APK or Netlify until production has the migrations. Phase 6 is **not approved**.
+- **T-1 done on staging** (fixes from the owner's staging test run of 2026-11-29), branch `saas/staging-test-fixes` from `main`, pull request awaiting the owner. Next: staging builds of the field app/dashboard and the console for an outside tester (console subdomain `drill-console-test.77builders.com`, created by the owner). Open: RF-176 (two stale old suites), RF-177 (owner's "1080 Ent" on staging). Test site: https://drill-test.77builders.com (a staging build, uploaded by hand to `public_html/drill-test`).
+- **Branches:** pull requests 3 to 9 merged.
 - **Phase 4 is done on staging** (TEST_RESULTS 103 to 116): `saas_platform` applied, `saas-members` deployed, the console at `platform.html`; reviews SR26 and SR27, no blocking finding left. Open for the owner: which account is the platform administrator on production (D4-2; remove its founding membership after creating it, RF-160) and where the console is hosted (not on the Hostinger field-app site, RF-162).
 - **Phase 3 is done on staging** (TEST_RESULTS 92 to 102): tasks P3-1 to P3-4; both migrations applied to staging, `saas-members` and `admin-users` redeployed there; five reviews (SR21, SR23, SR24, SR25 and the session-loss rounds), no blocking finding left. Not run for Phase 3: the APK on a device or emulator. The field app's version is still 1.2.0.
 - **Open for the owner from Phase 3:** RF-143 (phones on 1.1.7 can lose records captured during a lapse: update the phones or accept it before any organization gets an end date); RF-152 (held work that will never be renewed leaves no exit: export and discard, or keep blocking); the real plans and user limits (D3-6 seeds one plan of 100 users). The upgrade test on a real phone is last (owner, 2026-11-25).
@@ -40,6 +41,25 @@ Requirements: `docs/SAAS_ARCHITECTURE_PROPOSAL.md`. How the work is run: `docs/s
 | DEMO-1 | Static migration check: every table created in `supabase/migrations/` has RLS enabled | Done: RF-001 to RF-006 fixed and verified by the second review | TEST_RESULTS 8, 11 |
 | WF-4 | Harden the enforcement after the security review (RF-010 to RF-024) | Done; follow-ups in WF-5 | TEST_RESULTS 10 to 12 |
 | WF-5 | Final fix round: validation failures and second-review findings (RF-025 to RF-037) | Done: verified by the third review | TEST_RESULTS 13, 14 |
+
+### Staging test fixes (owner, 2026-11-29; staging only)
+
+From the owner's (Cowork) test run on the staging test site, 36 tests: 31 pass. The Lead's triage: C4, the C8 plan step and B4 were the test plan's mistakes, not defects. Staging cleaned up before starting: Test Company B, its rows, and tester1, drillerb, adminb, adminc, platform1 removed; driller1 back to one membership. "1080 Ent" and the owner's own account were left alone.
+
+| Id | Task | Status | Evidence |
+|---|---|---|---|
+| T-1 | The six fixes below | **Done on staging**: reviews SR30 to SR32, RF-171 to RF-180 fixed or decided; `saas-members` redeployed to staging | TEST_RESULTS 124 to 127 |
+
+#### T-1 criteria (2026-11-29)
+
+1. Field app, the screen shown when the device has no borehole ("Create a borehole"): it shows who is signed in and the organization, and offers Sign Out with the same rules as Rig Settings (asks before discarding unsent work, refuses over another account's work as today).
+2. The current organization's name is shown in the field app (header or equivalent always-visible place) and in the dashboard's header.
+3. Dashboard crew list: after a change (add, role, deactivate, reactivate, remove) the list visibly shows that it is updating until the new list arrives; `saas-members` counts the members' records without one sequential round trip per member.
+4. Console: each organization shows its effective access (`org_access()`: full, read-only, no access) next to its subscription status, so an organization past its end date does not read only "active".
+5. Dashboard: the temporary password field is masked, as in the console.
+6. Field app: an account whose role cannot log field data (as the database decides today) cannot start creating a borehole or a field entry: the action is disabled or refused with a plain sentence, instead of being queued and later "given up on". And every `window.confirm` / `window.alert` in the field app, dashboard and console is replaced by one small in-page confirmation dialog (reusable, no Drill names), with the same texts and outcomes.
+
+Lean (owner, 2026-11-24): minimal test code; unit tests only where there is logic to pin; the screens are checked by a rendered drive on staging.
 
 ### Phase 5 — Onboarding polish (first half approved 2026-11-26; staging only)
 

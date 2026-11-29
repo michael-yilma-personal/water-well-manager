@@ -49,7 +49,6 @@ with sync_playwright() as p:
     page = ctx.new_page()
     errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('dialog', lambda d: d.accept())
 
     page.goto(URL, wait_until='networkidle')
     page.wait_for_timeout(2000)
@@ -121,6 +120,7 @@ with sync_playwright() as p:
     check('sign-out becomes available again', ready.get('disabled') is False, str(ready))
 
     page.get_by_role('button', name='Sign Out').click()
+    _target.answer_dialog(page)
     page.wait_for_timeout(3000)
 
     body = page.inner_text('body').lower()
@@ -174,6 +174,7 @@ with sync_playwright() as p:
         page.screenshot(path=f'{out_dir}/signout-parked.png')
 
     page.get_by_role('button', name='Sign Out').click()
+    _target.answer_dialog(page)
     page.wait_for_timeout(3000)
     check('the driller escapes the account', 'link this device' in page.inner_text('body').lower())
     check('the dead records are discarded, not carried over',

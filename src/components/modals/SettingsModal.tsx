@@ -9,6 +9,7 @@ import { X, Settings, Sun, Volume2, HardDrive, RefreshCw, AlertTriangle, Users }
 import { ModalShell } from '../../ui/ModalShell';
 import { getSupabase } from '../../services/supabaseClient';
 import { ChangePassword } from '../../saas/PasswordForms';
+import { askConfirm } from '../../saas/confirm';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -26,7 +27,7 @@ interface SettingsModalProps {
   organizations: { orgId: string; name: string }[];
   activeOrgId: string | null;
   /** Null when switched; otherwise why not ('' when there is nothing to say). */
-  onSwitchOrg: (orgId: string) => string | null;
+  onSwitchOrg: (orgId: string) => Promise<string | null>;
   /** Waiting invitations; answering one does not switch organization. */
   invitations?: { orgId: string; name: string; role: string }[];
   /** Rejects with the server's sentence. */
@@ -59,9 +60,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   parkedCount,
   heldForSubscription,
 }) => {
-  const pendingText = heldForSubscription
-    ? `${pendingCount} record(s) are kept on this phone until the subscription is renewed.`
-    : `${pendingCount} record(s) still uploading. Wait, or tap the sync badge.`;
+  const pendingText = pendingWorkText(pendingCount, heldForSubscription);
   const [defaultPipeLength, setDefaultPipeLength] = useState(
     activeBorehole.defaultPipeLength || settings.defaultPipeLength || 4.55
   );
@@ -329,9 +328,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
+                      await askConfirm(
                         'Reset all drilling data to initial demo borehole sample?'
                       )
                     ) {
@@ -365,18 +364,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     // signing out: clearing the phone would destroy it.
                     disabled={pendingCount > 0}
                     value={activeOrgId ?? ''}
-                    onChange={(e) => {
+                    onChange={async (e) => {
+                      const orgId = e.target.value;
                       // With parked work the switch itself asks, in the words
                       // signing out uses; asking here too would ask twice.
                       if (
                         parkedCount === 0 &&
-                        !window.confirm(
+                        !(await askConfirm(
                           'Switch organization and clear this phone? Records already uploaded stay safe on the server.'
-                        )
+                        ))
                       ) {
                         return;
                       }
-                      const refused = onSwitchOrg(e.target.value);
+                      const refused = await onSwitchOrg(orgId);
                       setSwitchRefused(refused ?? '');
                       if (refused === null) onClose();
                     }}
@@ -426,46 +426,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 ))}
 
-              <div className="flex justify-between items-center gap-2">
-                <div>
-                  <div className="text-xs font-black uppercase text-rose-300">Sign Out / Switch Driller</div>
-                  <div className="text-[11px] opacity-70">
-                    {pendingCount > 0
-                      ? pendingText
-                      : parkedCount > 0
-                        ? `${parkedCount} record(s) could not be uploaded and will be discarded.`
-                        : 'Unlinks this phone and clears its records. They stay on the server.'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={pendingCount > 0}
-                  onClick={() => {
-                    // The transport stamps created_by when a record drains, so
-                    // work still queued here would be credited to whoever signs
-                    // in next. Retryable work therefore blocks the switch.
-                    // Parked work must not: this account can never upload it, so
-                    // blocking would strand the driller with no way out of the
-                    // account short of a reinstall.
-                    if (pendingCount > 0) return;
-                    const warning =
-                      parkedCount > 0
-                        ? `${parkedCount} record(s) could not be uploaded by this account and will be permanently discarded. Continue?`
-                        : 'Sign out and clear this phone? Records already uploaded stay safe on the server and return when you sign in again.';
-                    if (window.confirm(warning)) {
-                      onSignOut();
-                      onClose();
-                    }
-                  }}
-                  className={`px-3 py-1.5 rounded text-xs font-black border ${
-                    pendingCount > 0
-                      ? 'bg-zinc-700/40 text-zinc-500 border-zinc-600/50 cursor-not-allowed'
-                      : 'bg-red-600/20 text-red-400 border-red-500/50 hover:bg-red-600/40'
-                  }`}
-                >
-                  Sign Out
-                </button>
-              </div>
+              <SignOutRow
+                pendingCount={pendingCount}
+                parkedCount={parkedCount}
+                heldForSubscription={heldForSubscription}
+                onSignOut={() => {
+                  onSignOut();
+                  onClose();
+                }}
+              />
 
               <div className="flex justify-between items-center gap-2">
                 <div>
@@ -474,9 +443,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
+                      await askConfirm(
                         `Delete the current project “${activeBorehole.name}” and all of its records? This cannot be undone.`
                       )
                     ) {
@@ -513,3 +482,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     </ModalShell>
   );
 };
+
+const pendingWorkText = (pendingCount: number, heldForSubscription?: boolean) =>
+  heldForSubscription
+    ? `${pendingCount} record(s) are kept on this phone until the subscription is renewed.`
+    : `${pendingCount} record(s) still uploading. Wait, or tap the sync badge.`;
+
+/** Sign Out with its rules; used by Rig Settings and the screen shown before the first borehole. */
+export const SignOutRow: React.FC<{
+  pendingCount: number;
+  parkedCount: number;
+  heldForSubscription?: boolean;
+  onSignOut: () => void;
+}> = ({ pendingCount, parkedCount, heldForSubscription, onSignOut }) => (
+  <div className="flex justify-between items-center gap-2 text-left">
+    <div>
+      <div className="text-xs font-black uppercase text-rose-300">Sign Out / Switch Driller</div>
+      <div className="text-[11px] opacity-70">
+        {pendingCount > 0
+          ? pendingWorkText(pendingCount, heldForSubscription)
+          : parkedCount > 0
+            ? `${parkedCount} record(s) could not be uploaded and will be discarded.`
+            : 'Unlinks this phone and clears its records. They stay on the server.'}
+      </div>
+    </div>
+    <button
+      type="button"
+      disabled={pendingCount > 0}
+      onClick={async () => {
+        // The transport stamps created_by when a record drains, so
+        // work still queued here would be credited to whoever signs
+        // in next. Retryable work therefore blocks the switch.
+        // Parked work must not: this account can never upload it, so
+        // blocking would strand the driller with no way out of the
+        // account short of a reinstall.
+        if (pendingCount > 0) return;
+        const warning =
+          parkedCount > 0
+            ? `${parkedCount} record(s) could not be uploaded by this account and will be permanently discarded. Continue?`
+            : 'Sign out and clear this phone? Records already uploaded stay safe on the server and return when you sign in again.';
+        if (await askConfirm(warning)) onSignOut();
+      }}
+      className={`px-3 py-1.5 rounded text-xs font-black border ${
+        pendingCount > 0
+          ? 'bg-zinc-700/40 text-zinc-500 border-zinc-600/50 cursor-not-allowed'
+          : 'bg-red-600/20 text-red-400 border-red-500/50 hover:bg-red-600/40'
+      }`}
+    >
+      Sign Out
+    </button>
+  </div>
+);
