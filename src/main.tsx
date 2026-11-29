@@ -1,6 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import {ConfirmDialog} from './saas/ConfirmDialog';
 import './index.css';
 import {migrateRecordIdsToUuid} from './services/idMigration';
 
@@ -25,6 +26,7 @@ if (container) {
   createRoot(container).render(
     <StrictMode>
       <App />
+      <ConfirmDialog />
     </StrictMode>,
   );
 }

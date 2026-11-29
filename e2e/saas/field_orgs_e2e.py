@@ -44,7 +44,6 @@ ACTIVE_ORG = "() => localStorage.getItem('wwdm_active_org')"
 PARK_ONE = """(org) => localStorage.setItem('wwdm_outbox', JSON.stringify([{id: crypto.randomUUID(), op: 'upsert',
     entity: 'pipeRecord', entityId: crypto.randomUUID(), payload: {}, attempts: 8, parked: true, orgId: org,
     enqueuedAt: new Date().toISOString(), nextAttemptAt: 0}]))"""
-dialog = {'accept': True, 'asked': ''}   # how confirmations are answered, and the last one asked
 
 
 def waited(page, js, arg=None, timeout=60000):
@@ -59,17 +58,11 @@ def stored(page, key):
     return page.evaluate("(k) => JSON.parse(localStorage.getItem(k) || '[]')", key)
 
 
-def answer(d):
-    dialog['asked'] = d.message
-    d.accept() if dialog['accept'] else d.dismiss()
-
-
 def linked(browser, account, errors):
     """A fresh device on which `account` has just pressed "Link this device"."""
     ctx = browser.new_context(viewport={'width': 411, 'height': 900}, is_mobile=True, has_touch=True)
     page = ctx.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('dialog', answer)
     page.goto(_target.start_app(), wait_until='networkidle')
     page.fill('input[type="email"]', account.email)
     page.fill('input[type="password"]', account.secret)
@@ -166,14 +159,14 @@ def field_app():
         page.get_by_text('Rig Settings', exact=True).click()
         out = page.get_by_role('button', name='Sign Out', exact=True)
         offered = out.is_enabled()
-        dialog['accept'] = False
         out.click()
-        dialog['accept'] = True
+        asked = _target.answer_dialog(page, accept=False)
         check('RF-130: Sign Out is offered, asks naming the unsent records, and cancelling keeps them',
-              offered and f'{len(queue)} record(s)' in dialog['asked'] and 'permanently discarded' in dialog['asked']
+              offered and f'{len(queue)} record(s)' in asked and 'permanently discarded' in asked
               and len(stored(page, 'wwdm_outbox')) == len(queue) and page.evaluate(HAS_WELL, one_well),
-              m.short(dialog['asked']))
+              m.short(asked))
         out.click()
+        _target.answer_dialog(page)
         check('confirming empties the device and shows the sign-in screen',
               seen(page, 'Link this device') and stored(page, 'wwdm_outbox') == []
               and stored(page, 'wwdm_boreholes') == [] and page.evaluate(held) == [None, None],
@@ -223,13 +216,13 @@ def field_app():
         page.reload(wait_until='networkidle')
         page.get_by_text(s_well, exact=False).first.click()
         page.get_by_text('Rig Settings', exact=True).click()
-        dialog['accept'] = False
         switch.select_option(F)
-        dialog['accept'] = True
+        asked = _target.answer_dialog(page, accept=False)
         check('over work that could not be sent a switch asks first, and cancelling keeps the organization and the work',
-              'will be permanently discarded' in dialog['asked'] and page.evaluate(ACTIVE_ORG) == S
-              and page.evaluate(PARKED) and page.evaluate(HAS_WELL, s_well), m.short(dialog['asked']))
+              'will be permanently discarded' in asked and page.evaluate(ACTIVE_ORG) == S
+              and page.evaluate(PARKED) and page.evaluate(HAS_WELL, s_well), m.short(asked))
         switch.select_option(F)
+        _target.answer_dialog(page)
         check('after switching, the device holds the founding borehole',
               waited(page, HAS_WELL, f_well) and page.evaluate("() => localStorage.getItem('wwdm_active_org')") == F)
         check('and nothing of the second organization',

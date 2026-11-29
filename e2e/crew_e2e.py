@@ -54,7 +54,6 @@ with sync_playwright() as p:
     page = ctx.new_page()
     errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('dialog', lambda d: d.accept())
 
     page.goto(_target.start_app() + '/admin.html', wait_until='networkidle')
     page.wait_for_timeout(1500)
@@ -96,6 +95,7 @@ with sync_playwright() as p:
           row.get_by_role('button', name='Delete').count() > 0,
           'expected Delete, not Disable')
     row.get_by_role('button', name='Delete').first.click()
+    _target.answer_dialog(page)
     page.wait_for_timeout(6000)
     check('deleted account disappears', new_email not in page.inner_text('body'))
     check('the notice says they were removed from this organization',
@@ -113,6 +113,7 @@ with sync_playwright() as p:
           'their pipe records name them, so the account must survive')
 
     d1.get_by_role('button', name='Disable').first.click()
+    _target.answer_dialog(page)
     page.wait_for_timeout(6000)
     body = page.inner_text('body')
     check('the account is shown as disabled, still listed',

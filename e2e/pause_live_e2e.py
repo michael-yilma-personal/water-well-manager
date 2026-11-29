@@ -58,7 +58,6 @@ with sync_playwright() as p:
     errs = []
     field.on('pageerror', lambda e: errs.append(str(e)))
     office.on('pageerror', lambda e: errs.append(str(e)))
-    field.on('dialog', lambda d: d.accept())
 
     # --- driller links the device and opens a real borehole
     field.goto(APP, wait_until='networkidle'); field.wait_for_timeout(2000)

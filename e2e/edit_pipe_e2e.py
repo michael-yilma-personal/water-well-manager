@@ -65,9 +65,8 @@ with sync_playwright() as p:
 
     # --- delete now lives inside the edit sheet
     count = page.evaluate("() => JSON.parse(localStorage.getItem('wwdm_pipe_records')||'[]').length")
-    page.on('dialog', lambda d: d.accept())
     page.get_by_role('button', name=f"Edit pipe {before['pipeNumber']}").click(); page.wait_for_timeout(600)
-    page.get_by_role('button', name='Delete this pipe').click(); page.wait_for_timeout(700)
+    page.get_by_role('button', name='Delete this pipe').click(); _target.answer_dialog(page); page.wait_for_timeout(700)
     ids = page.evaluate("() => JSON.parse(localStorage.getItem('wwdm_pipe_records')||'[]').map(r => r.id)")
     check('deleting from the edit sheet removes that pipe', len(ids) == count - 1 and before['id'] not in ids)
     page.screenshot(path=f'{OUT}/pipelog-phone-after.png')

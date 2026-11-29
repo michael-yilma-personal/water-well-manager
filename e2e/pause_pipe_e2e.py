@@ -15,7 +15,6 @@ with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 411, 'height': 900}, is_mobile=True)
     page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('dialog', lambda d: d.accept())
     page.goto(_target.start_app(), wait_until='networkidle'); page.wait_for_timeout(2000)
     if 'link this device' in page.inner_text('body').lower():
         page.get_by_role('button', name='Work offline for now').click(); page.wait_for_timeout(2500)

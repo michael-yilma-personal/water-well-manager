@@ -1,5 +1,12 @@
 export type UserRole = 'Driller' | 'Data Logger' | 'Supervisor' | 'Administrator';
 
+/** The roles the database lets insert field records (has_org_role in the tenancy migration). */
+const FIELD_ROLES: readonly string[] = ['Driller', 'Data Logger', 'Supervisor'];
+export const canLogFieldData = (role: string | null | undefined): boolean =>
+  FIELD_ROLES.includes(role ?? '');
+export const CANNOT_LOG_FIELD_DATA =
+  "This account's role cannot log field data. Sign in as a Driller, Data Logger or Supervisor to record boreholes, pipes and events.";
+
 export interface User {
   id: string;
   name: string;

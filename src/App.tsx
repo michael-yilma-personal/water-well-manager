@@ -14,6 +14,8 @@ import {
   PipePause,
   PipeRecord,
   User,
+  CANNOT_LOG_FIELD_DATA,
+  canLogFieldData,
 } from './types';
 import { DrillingStorage, SAMPLE_USERS, createRecordId } from './services/storage';
 import { Header } from './components/Header';
@@ -25,7 +27,7 @@ import { AnalyticsView } from './components/views/AnalyticsView';
 import { EndPipeModal } from './components/modals/EndPipeModal';
 import { EventModal } from './components/modals/EventModal';
 import { NewBoreholeModal } from './components/modals/NewBoreholeModal';
-import { SettingsModal } from './components/modals/SettingsModal';
+import { SettingsModal, SignOutRow } from './components/modals/SettingsModal';
 import { PausePipeModal } from './components/modals/PausePipeModal';
 import { EditPipeModal } from './components/modals/EditPipeModal';
 import { applyCorrection, type PipeCorrection } from './services/pipeCorrection';
@@ -51,8 +53,10 @@ import { getSupabase, isSupabaseConfigured } from './services/supabaseClient';
 import {
   getCachedAccess,
   getCachedOrgId,
+  getCachedOrgName,
   getCachedUserId,
   getCurrentUserId,
+  getSession,
   isProvisioned,
   sessionLost,
   fetchMyProfile,
@@ -68,6 +72,7 @@ import { invitationsToOffer, mayActivate, rememberOrg, rememberedOrg, resolveAct
 import { SignInScreen } from './components/SignInScreen';
 import { NO_ORG_MESSAGE, OrgScreen } from './components/OrgScreen';
 import { SPRING_DEFAULT, CROSSFADE } from './ui/springs';
+import { askConfirm, confirmStore, notify } from './saas/confirm';
 import { useReducedMotion } from './ui/prefs';
 
 /** Unsent work on this phone waits for the subscription, as last read. */
@@ -156,6 +161,12 @@ export default function App() {
   );
   const [syncError, setSyncError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(() => isProvisioned());
+  // Shown with the name, so a shared phone's account can be told apart.
+  const [signedInEmail, setSignedInEmail] = useState('');
+  useEffect(() => {
+    if (!signedIn) return setSignedInEmail('');
+    void getSession().then((s) => setSignedInEmail(s?.user?.email ?? '')).catch(() => {});
+  }, [signedIn]);
 
   // Bumped after a pull merges, to make the views re-read local storage.
   const [dataVersion, setDataVersion] = useState(0);
@@ -310,11 +321,11 @@ export default function App() {
    * Whether the device is cleared first, and whether that is allowed, is
    * decided by `decideActivation` alone.
    */
-  const activateOrg = (
+  const activateOrg = async (
     m: Membership,
     who: { profile: Profile; memberships: Membership[] },
     chosen: boolean
-  ): string | null => {
+  ): Promise<string | null> => {
     const previous = getCachedOrgId();
     const pending = DrillingStorage.getPendingSyncCount();
     const parked = DrillingStorage.getParkedSyncCount();
@@ -335,15 +346,15 @@ export default function App() {
     }
     if (
       decision === 'confirm-then-clear' &&
-      !window.confirm(
+      !(await askConfirm(
         `${parked} record(s) could not be uploaded by this account and will be permanently discarded. Continue?`
-      )
+      ))
     ) {
       return '';
     }
     const mustClear = decision !== 'activate';
     if (mustClear) DrillingStorage.clearForAccountSwitch();
-    setCachedOrgId(m.orgId);
+    setCachedOrgId(m.orgId, m.name);
     // Read again on launch, when signal returns and on a manual sync, so work
     // held during a lapse goes out after renewal.
     setCachedAccess(m.access);
@@ -420,7 +431,8 @@ export default function App() {
       if (resolved.kind === 'active') orgId = resolved.orgId;
     }
     const m = memberships.find((x) => x.orgId === orgId);
-    if (m) activateOrg(m, who, false);
+    // Not chosen: never asks, so this settles before the answer is returned.
+    if (m) await activateOrg(m, who, false);
     return 'ok';
   };
 
@@ -447,17 +459,24 @@ export default function App() {
   }, [signedIn, isOnline, orgReload]);
 
   /** The person's own choice. Returns null when done, as `activateOrg` does. */
-  const chooseOrg = (orgId: string): string | null => {
+  const chooseOrg = async (orgId: string): Promise<string | null> => {
     if (!account || !mayActivate(orgId, account.memberships)) return '';
     const m = account.memberships.find((x) => x.orgId === orgId)!;
-    const refused = activateOrg(m, account, true);
+    const refused = await activateOrg(m, account, true);
     if (refused === null) rememberOrg(localStorage, account.profile.id, orgId);
     return refused;
   };
 
+  // Checked again on save: the role may have changed while a form was open.
+  const refuseFieldData = () => {
+    if (canLogFieldData(currentUser.role)) return false;
+    void notify(CANNOT_LOG_FIELD_DATA);
+    return true;
+  };
+
   // Handle START PIPE
   const handleStartPipe = () => {
-    if (!activeBorehole) return;
+    if (!activeBorehole || refuseFieldData()) return;
 
     const nextPipeNum =
       pipeRecords.length > 0
@@ -521,7 +540,7 @@ export default function App() {
    * office can see a stopped rig as soon as the phone has signal.
    */
   const handlePausePipe = (reason: string, note: string) => {
-    if (!activeBorehole || !activeTimer.isActive || isPaused(activeTimer)) return;
+    if (!activeBorehole || !activeTimer.isActive || isPaused(activeTimer) || refuseFieldData()) return;
     const nowIso = new Date().toISOString();
     const eventId = createRecordId('ev');
     storage.saveEvent({
@@ -547,6 +566,8 @@ export default function App() {
     triggerVibration([60, 30, 60]);
   };
 
+  // Resume, End Pipe and Cancel Pipe are not re-checked on purpose: refusing
+  // them would throw away a measurement already under way.
   const handleResumePipe = () => {
     const pause = openPause(activeTimer);
     if (!activeBorehole || !pause) return;
@@ -599,7 +620,7 @@ export default function App() {
 
   // Handle saving NPT / Drilling Event
   const handleSaveEvent = (draft: Omit<DrillingEvent, 'id'>) => {
-    if (!activeBorehole) return;
+    if (!activeBorehole || refuseFieldData()) return;
     storage.saveEvent({ ...draft, id: createRecordId('ev') });
     setEvents(storage.getEvents(activeBorehole.id));
   };
@@ -607,7 +628,7 @@ export default function App() {
   // Correct a saved pipe. Re-saving under the same id queues an upsert, which
   // the server applies as an update to the row it already has.
   const handleEditPipeRecord = (correction: PipeCorrection) => {
-    if (!activeBorehole || !editingPipe) return;
+    if (!activeBorehole || !editingPipe || refuseFieldData()) return;
     storage.savePipeRecord(
       applyCorrection(editingPipe, correction, new Date().toISOString())
     );
@@ -640,6 +661,7 @@ export default function App() {
 
   // Handle creating new borehole
   const handleCreateBorehole = (newBh: Borehole) => {
+    if (refuseFieldData()) return;
     storage.saveBorehole(newBh);
     storage.setActiveBorehole(newBh.id);
     const list = storage.getBoreholes();
@@ -794,6 +816,8 @@ export default function App() {
 
   // Android Back: unwind one layer of UI rather than closing the app.
   const closeTopModal = React.useCallback(() => {
+    // A question or notice on screen is answered first; the modal behind stays.
+    if (confirmStore.dismiss()) return true;
     const open: [boolean, (v: boolean) => void][] = [
       [isEndPipeModalOpen, setIsEndPipeModalOpen],
       [isPauseModalOpen, setIsPauseModalOpen],
@@ -833,7 +857,7 @@ export default function App() {
    * as a downtime event instead, so the abandonment is visible in the report
    * rather than silently erased, and depth is untouched.
    */
-  const handleCancelPipe = () => {
+  const handleCancelPipe = async () => {
     if (!activeBorehole || !activeTimer.isActive) return;
     const startedAt = new Date(activeTimer.startTime);
     // Pauses are already logged as downtime of their own; counting them here
@@ -843,11 +867,11 @@ export default function App() {
       Math.round(drillingSeconds(activeTimer, Date.now()) / 60)
     );
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Cancel pipe #${activeTimer.pipeNumber}?\n\n` +
           `No depth will be recorded. ${minutes} minute(s) will be logged as ` +
           `downtime so the time is still accounted for.`
-      )
+      ))
     ) {
       return;
     }
@@ -890,7 +914,7 @@ export default function App() {
   const runExport = (task: () => Promise<void>) => {
     task().catch((err) => {
       console.error('Export failed', err);
-      alert(
+      void notify(
         `Export failed: ${err instanceof Error ? err.message : String(err)}`
       );
     });
@@ -949,6 +973,7 @@ export default function App() {
   const activeOrgId = getCachedOrgId();
   // Only with an answer from the server: offline, the cached organization stands.
   const activeOrg = activeOrgs.find((m) => m.orgId === activeOrgId);
+  const orgName = account ? activeOrg?.name : getCachedOrgName() ?? undefined;
   const notice = subscriptionNotice(activeOrg?.access, activeOrg?.endsAt, Date.now());
   if (signedIn && account && (!activeOrg || notice === 'inactive')) {
     const resolved = resolveActiveOrg(account.memberships, null);
@@ -967,12 +992,12 @@ export default function App() {
           await (accept ? saas.acceptMembership(orgId) : saas.declineMembership(orgId));
           setOrgReload((k) => k + 1);
         }}
-        onSignOut={() => {
+        onSignOut={async () => {
           if (
             parkedSync > 0 &&
-            !window.confirm(
+            !(await askConfirm(
               `${parkedSync} record(s) could not be uploaded by this account and will be permanently discarded. Continue?`
-            )
+            ))
           ) {
             return;
           }
@@ -992,6 +1017,27 @@ export default function App() {
     </div>
   );
 
+  // Only the roles the database lets author field records may start one;
+  // anything else would be queued and later given up on.
+  const mayLog = canLogFieldData(currentUser.role);
+  const openNewBorehole = () => {
+    if (mayLog) setIsNewBoreholeModalOpen(true);
+    else void notify(CANNOT_LOG_FIELD_DATA);
+  };
+  const openEventModal = (type?: EventType) => {
+    if (!mayLog) return void notify(CANNOT_LOG_FIELD_DATA);
+    if (type) setSelectedEventType(type);
+    setIsEventModalOpen(true);
+  };
+  const signOutRow = (signedIn || sessionGone) && (
+    <SignOutRow
+      pendingCount={sessionGone ? 0 : pendingSync}
+      parkedCount={sessionGone ? pendingSync + parkedSync : parkedSync}
+      heldForSubscription={heldForSubscription()}
+      onSignOut={handleSignOut}
+    />
+  );
+
   // A device with no boreholes is a real state, not an error: it is exactly what
   // a crew sees the moment their device is linked and the sample job is cleared.
   // Rendering the rig UI here would dereference an undefined active borehole.
@@ -999,17 +1045,29 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col items-center justify-center p-6 text-center">
         <h1 className="text-2xl font-black tracking-tight">PERIPLUS DRILL</h1>
+        {signedIn && (
+          <p className="mt-2 text-xs text-slate-400 font-semibold">
+            Signed in as <span className="text-white">{currentUser.name}</span>
+            {signedInEmail && ` (${signedInEmail})`}
+            {orgName && <> · <span className="text-[#FFD700]">{orgName}</span></>}
+          </p>
+        )}
         {subscriptionBanner}
         <p className="mt-2 mb-6 text-sm text-slate-400 font-semibold max-w-xs">
-          No borehole on this device yet. Create one to start logging pipes.
-          Everything is saved on the rig and uploads when you next have signal.
+          {mayLog
+            ? 'No borehole on this device yet. Create one to start logging pipes. Everything is saved on the rig and uploads when you next have signal.'
+            : CANNOT_LOG_FIELD_DATA}
         </p>
         <button
-          onClick={() => setIsNewBoreholeModalOpen(true)}
-          className="px-6 py-3.5 rounded-xl bg-[#FFD700] text-black font-black uppercase tracking-wider border-b-4 border-yellow-700 active:translate-y-1"
+          onClick={openNewBorehole}
+          disabled={!mayLog}
+          className="px-6 py-3.5 rounded-xl bg-[#FFD700] text-black font-black uppercase tracking-wider border-b-4 border-yellow-700 active:translate-y-1 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Create a borehole
         </button>
+        {signOutRow && (
+          <div className="mt-8 w-full max-w-sm rounded-lg border border-rose-500/40 bg-rose-500/10 p-3">{signOutRow}</div>
+        )}
         <NewBoreholeModal
           isOpen={isNewBoreholeModalOpen}
           onClose={() => setIsNewBoreholeModalOpen(false)}
@@ -1033,7 +1091,8 @@ export default function App() {
         activeBorehole={activeBorehole}
         allBoreholes={boreholes}
         onSelectBorehole={handleSelectBorehole}
-        onOpenNewBorehole={() => setIsNewBoreholeModalOpen(true)}
+        onOpenNewBorehole={openNewBorehole}
+        orgName={orgName}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
         currentUser={currentUser}
         sunlightMode={sunlightMode}
@@ -1105,10 +1164,7 @@ export default function App() {
             onPausePipe={() => setIsPauseModalOpen(true)}
             onResumePipe={handleResumePipe}
             onCancelPipe={handleCancelPipe}
-            onOpenEventModal={(type) => {
-              setSelectedEventType(type);
-              setIsEventModalOpen(true);
-            }}
+            onOpenEventModal={openEventModal}
             onOpenSettings={() => setIsSettingsModalOpen(true)}
             pipeRecords={pipeRecords}
             events={events}
@@ -1131,9 +1187,9 @@ export default function App() {
           <PipeLogView
             borehole={activeBorehole}
             pipeRecords={pipeRecords}
-            // The server refuses an Administrator's writes from the rig app;
-            // corrections from the office go through the dashboard.
-            onEditPipe={currentUser.role === 'Administrator' ? undefined : setEditingPipe}
+            // The server refuses writes from other roles; corrections from
+            // the office go through the dashboard.
+            onEditPipe={mayLog ? setEditingPipe : undefined}
             onExportPDF={() =>
               runExport(() =>
                 generateShiftReportPDF(activeBorehole, pipeRecords, events)
@@ -1152,10 +1208,7 @@ export default function App() {
           <NPTView
             borehole={activeBorehole}
             events={events}
-            onOpenEventModal={(type) => {
-              if (type) setSelectedEventType(type);
-              setIsEventModalOpen(true);
-            }}
+            onOpenEventModal={openEventModal}
             onDeleteEvent={handleDeleteEvent}
             sunlightMode={sunlightMode}
           />

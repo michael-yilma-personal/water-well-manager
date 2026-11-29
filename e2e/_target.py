@@ -34,7 +34,7 @@ its docstring. Device suites go through `require_device_build()`.
 
 What a suite may use: URL, KEY, REF, PASSWORD, the account emails (DRILLER1,
 DRILLER2, ADMIN1, DATALOGGER1, SUPERVISOR1, ACCOUNTS), OUT, start_app(),
-stop_app(), require_device_build().
+stop_app(), require_device_build(), answer_dialog().
 """
 import atexit
 import os
@@ -187,6 +187,22 @@ ACCOUNTS = (DRILLER1, DRILLER2, ADMIN1, DATALOGGER1, SUPERVISOR1)
 
 # Where suites drop screenshots.
 OUT = os.environ.get('E2E_OUT') or tempfile.gettempdir()
+
+
+def answer_dialog(page, accept=True, timeout=10000):
+    """Answer the app's in-page confirmation (role="alertdialog") and return its
+    message. Raises if none appears: a suite that expects to be asked fails."""
+    dlg = page.get_by_role('alertdialog')
+    dlg.wait_for(state='visible', timeout=timeout)
+    message = dlg.locator('#confirm-message').inner_text()
+    shown = dlg.element_handle()
+    # The dialog ignores taps for 300 ms after it appears (RF-173); click after that.
+    page.wait_for_timeout(400)
+    buttons = dlg.get_by_role('button')   # [Cancel, OK] when it asks; [OK] when it only tells
+    (buttons.last if accept else buttons.first).click()
+    # Each request is its own element: an ignored click leaves this one attached (RF-178).
+    page.wait_for_function('(el) => !el.isConnected', arg=shown, timeout=5000)
+    return message
 
 
 def production_source_problem(text, what, require_target=False):

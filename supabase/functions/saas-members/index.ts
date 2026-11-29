@@ -90,6 +90,13 @@ const ports: Ports = {
     return count;
   },
 
+  // The database's own count, one request per member, all sent at once: no
+  // migration, and the per-member SQL stays the only definition of a record.
+  async recordCounts(orgId, userIds) {
+    const counts = await Promise.all(userIds.map((id) => ports.recordCount(orgId, id)));
+    return Object.fromEntries(userIds.map((id, i) => [id, counts[i]]));
+  },
+
   async accounts(ids) {
     const wanted = new Set(ids.map((id) => id.toLowerCase()));
     return (await allAccounts())

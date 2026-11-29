@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuditEntry, Organization, Plan, PlatformApi, PlatformMember } from './api';
 import { ChangePassword, ForgotPassword } from '../saas/PasswordForms';
+import { askConfirm } from '../saas/confirm';
 
 /**
  * The platform administrator's console: organizations, their first
@@ -26,6 +27,9 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // End dates are whole days: entered as a date, sent as the end of that day (UTC), shown as the date.
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
 const endOfDay = (date: string) => `${date}T23:59:59Z`;
+// What org_access() allows now: an active subscription past its end date is no longer full.
+const ACCESS: Record<string, string> = { full: 'Full', read_only: 'Read-only', none: 'No access' };
+const access = (a: string) => ACCESS[a] ?? a;
 
 const ACTIONS = [
   ['start_trial', 'Start trial'], ['activate', 'Activate'], ['extend', 'Extend'], ['change_plan', 'Change plan'],
@@ -192,7 +196,7 @@ function OrgPage({ api, org, plans, me, version, busy, run }: {
   const chosenPlan = plans.find((p) => p.id === plan)?.id ?? plans[0]?.id ?? '';
   const actionLabel = ACTIONS.find(([id]) => id === action)?.[1] ?? action;
 
-  const change = (e: React.FormEvent) => {
+  const change = async (e: React.FormEvent) => {
     e.preventDefault();
     const args: Record<string, unknown> = {};
     if (takesDate && ends) args.ends_at = endOfDay(ends);
@@ -202,7 +206,7 @@ function OrgPage({ api, org, plans, me, version, busy, run }: {
     if (note !== (org.notes ?? '')) args.notes = note;
     if (action === 'suspend' || action === 'cancel') {
       const what = action === 'suspend' ? 'Suspend' : 'Cancel the subscription of';
-      if (!window.confirm(`${what} ${org.name}? Its members lose access until it is reactivated.`)) return;
+      if (!(await askConfirm(`${what} ${org.name}? Its members lose access until it is reactivated.`))) return;
     }
     void run(() => api.updateSubscription(org.id, action, args), `${actionLabel}: done.`);
     // Nothing about the end date carries over to the next action.
@@ -229,11 +233,11 @@ function OrgPage({ api, org, plans, me, version, busy, run }: {
       <section className="flex flex-col gap-2">
         <h2 className={heading}>Subscription</h2>
         <Table
-          head={['Plan', 'Status', 'Started', 'End date', 'Grace days', 'Access', 'User limit override', 'Members', 'Note']}
+          head={['Plan', 'Status', 'Access', 'Started', 'End date', 'Grace days', 'User limit override', 'Members', 'Note']}
           empty=""
           rows={[[
-            org.plan ?? '—', org.status ?? 'No subscription', day(org.startsAt), day(org.endsAt), org.graceDays ?? '—',
-            org.access, org.maxUsersOverride ?? '—', org.members, org.notes || '—',
+            org.plan ?? '—', org.status ?? 'No subscription', access(org.access), day(org.startsAt), day(org.endsAt),
+            org.graceDays ?? '—', org.maxUsersOverride ?? '—', org.members, org.notes || '—',
           ]]}
         />
         <form onSubmit={change} className={card}>
@@ -358,11 +362,11 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
           <section className="flex flex-col gap-2">
             <h2 className={heading}>Organizations</h2>
             <Table
-              head={['Name', 'Plan', 'Status', 'End date', 'Access', 'Members']}
+              head={['Name', 'Plan', 'Status', 'Access', 'End date', 'Members']}
               empty="No organizations yet."
               rows={orgs && orgs.map((o) => [
                 <button onClick={() => go(o.id)} className="font-black underline text-left">{o.name}</button>,
-                o.plan ?? '—', o.status ?? 'No subscription', day(o.endsAt), o.access, o.members,
+                o.plan ?? '—', o.status ?? 'No subscription', access(o.access), day(o.endsAt), o.members,
               ])}
             />
           </section>

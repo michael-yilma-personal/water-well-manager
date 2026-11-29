@@ -26,6 +26,8 @@ export type Ports = {
   membershipsOf(userId: string): Promise<Membership[]>;
   membersOf(orgId: string): Promise<Membership[]>;
   recordCount(orgId: string, userId: string): Promise<number>;
+  /** The record counts of several members at once, by user id; a member with none may be absent. */
+  recordCounts(orgId: string, userIds: string[]): Promise<Record<string, number>>;
   accounts(ids: string[]): Promise<Account[]>;
   accountIdByEmail(email: string): Promise<string | null>;
   createAccount(input: { email: string; password: string; name: string; orgId: string }): Promise<string>;
@@ -126,7 +128,10 @@ export async function handle(req: Request, ports: Ports): Promise<Response> {
 
     if (req.method === 'GET') {
       const rows = await ports.membersOf(org);
-      const accounts = await ports.accounts(rows.map((m) => m.userId));
+      const ids = rows.map((m) => m.userId);
+      const [accounts, counts] = await Promise.all([ports.accounts(ids), ports.recordCounts(org, ids)]);
+      const countOf = (id: string) =>
+        Object.entries(counts).find(([k]) => sameId(k, id))?.[1] ?? 0;
       const members = [];
       for (const m of rows) {
         const account = accounts.find((a) => sameId(a.id, m.userId));
@@ -141,7 +146,7 @@ export async function handle(req: Request, ports: Ports): Promise<Response> {
           status: m.status,
           createdAt: m.createdAt,
           lastSignInAt: known ? account?.lastSignInAt ?? null : null,
-          records: await ports.recordCount(org, m.userId),
+          records: countOf(m.userId),
           isSelf: sameId(m.userId, caller),
         });
       }

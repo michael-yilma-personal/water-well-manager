@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import AdminApp, { Recovery } from './AdminApp';
+import { ConfirmDialog } from '../saas/ConfirmDialog';
 import { recoveryClient, recoverySession } from './saas';
 import '../index.css';
 
@@ -13,6 +14,7 @@ if (container) {
   createRoot(container).render(
     <StrictMode>
       {recoveryClient ? <Recovery client={recoveryClient} session={recoverySession} /> : <AdminApp />}
+      <ConfirmDialog />
     </StrictMode>,
   );
 }

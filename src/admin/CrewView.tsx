@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, RefreshCw, RotateCcw, UserPlus, UserX } from 'lucide-react';
 import { saas } from './saas';
 import type { Member } from '../saas/api';
+import { askConfirm } from '../saas/confirm';
 
 /**
  * Add and remove the members of the active organization.
@@ -86,7 +87,7 @@ function AddForm({ orgId, onAdded }: { orgId: string; onAdded: (notice: string) 
         </label>
         <label className="text-[11px] uppercase tracking-wider font-black text-slate-400">
           Temporary password
-          <input type="text" required minLength={8} value={password}
+          <input type="password" required minLength={8} value={password}
                  onChange={(e) => setPassword(e.target.value)} autoComplete="new-password"
                  placeholder="at least 8 characters" className={`mt-1 ${field}`} />
         </label>
@@ -140,10 +141,12 @@ function AddForm({ orgId, onAdded }: { orgId: string; onAdded: (notice: string) 
 
 export function CrewView({
   orgId,
+  orgName,
   readOnly,
   onBack,
 }: {
   orgId: string;
+  orgName: string;
   /** The subscription has expired: the server allows only listing and deactivating. */
   readOnly: boolean;
   onBack: () => void;
@@ -168,7 +171,8 @@ export function CrewView({
     const message = willDeactivate
       ? `${label(m)} has logged ${m.records} record(s).\n\nTheir membership will be deactivated, so they lose access to this organization, but their records and their name stay in the drilling log. Continue?`
       : `${label(m)} has logged nothing here, so they will be removed from this organization. Continue?`;
-    if (!window.confirm(message)) return;
+    if (!(await askConfirm(message))) return;
+    setBusy(true);
     try {
       // With an expired subscription the server allows deactivating only.
       if (readOnly) await saas.deactivateMember(orgId, m.id);
@@ -181,6 +185,7 @@ export function CrewView({
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
     }
   };
 
@@ -194,7 +199,8 @@ export function CrewView({
         : m.role === 'Administrator'
           ? `\n\nThey will lose access to other crews' records and to this dashboard.`
           : `\n\nTheir access does not change, and their existing records are untouched.`;
-    if (!window.confirm(`Change ${label(m)} from ${m.role} to ${role}?${warning}`)) return;
+    if (!(await askConfirm(`Change ${label(m)} from ${m.role} to ${role}?${warning}`))) return;
+    setBusy(true);
     try {
       await saas.setMemberRole(orgId, m.id, role);
       // The crew list takes seconds to reload (it counts every account's
@@ -204,16 +210,19 @@ export function CrewView({
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
     }
   };
 
   const reactivate = async (m: Member) => {
+    setBusy(true);
     try {
       await saas.reactivateMember(orgId, m.id);
       setNotice(`${label(m)} is active in this organization again.`);
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
     }
   };
 
@@ -224,6 +233,7 @@ export function CrewView({
           <ArrowLeft className="w-4 h-4" /> Boreholes
         </button>
         <h1 className="text-lg font-black">Crew</h1>
+        <span className="text-sm font-black text-[#FFD700]">{orgName}</span>
         <span className="text-xs text-slate-400 font-semibold">
           Accounts that can sign in and log work
         </span>
@@ -248,7 +258,10 @@ export function CrewView({
 
         <AddForm orgId={orgId} onAdded={(text) => { setNotice(text); load(); }} />
 
-        <div className="overflow-x-auto rounded-lg border border-slate-800">
+        {busy && crew && (
+          <p role="status" className="text-xs font-black uppercase tracking-wider text-cyan-300 animate-pulse">Updating…</p>
+        )}
+        <div className={`overflow-x-auto rounded-lg border border-slate-800 ${busy && crew ? 'opacity-50' : ''}`}>
           <table className="w-full text-sm">
             <thead className="bg-slate-900 text-slate-400 text-[11px] uppercase tracking-wider">
               <tr>

@@ -39,6 +39,9 @@ function world(opts: Opts = {}) {
     membershipsOf: async (userId) => memberships.filter((m) => same(m.userId, userId)),
     membersOf: async (orgId) => memberships.filter((m) => same(m.orgId, orgId)),
     recordCount: async (orgId, userId) => (same(orgId, ORG_A) && same(userId, MEMBER_A) ? 3 : 0),
+    // T-1 criterion 3: one call for the whole list; a member with no records is absent from the answer.
+    recordCounts: async (orgId, userIds) => Object.fromEntries(
+      userIds.filter((id) => same(orgId, ORG_A) && same(id, MEMBER_A)).map((id) => [id, 3])),
     accounts: async (ids) => accounts.filter((a) => ids.some((id) => same(id, a.id))),
     accountIdByEmail: async (email) => accounts.find((a) => a.email === email.toLowerCase())?.id ?? null,
     createAccount: async (input) => {
@@ -73,7 +76,7 @@ function world(opts: Opts = {}) {
     }), ports);
     return { status: res.status, body: await res.json().catch(() => null) as any };
   };
-  return { send, writes, accounts, memberships, unchanged: () => JSON.stringify(memberships) === before };
+  return { send, ports, writes, accounts, memberships, unchanged: () => JSON.stringify(memberships) === before };
 }
 
 const newPerson = { org_id: ORG_A, email: 'new@example.com', name: 'New', role: 'member', badgeNumber: 'N-1', password: 'correct horse battery 9' };
@@ -118,6 +121,31 @@ test('GET lists every membership of the organization, whatever its status, and n
   });
   const other = body.members.find((m: any) => m.id === MEMBER_A);
   assert.deepEqual([other.role, other.status, other.records, other.isSelf], ['member', 'deactivated', 3, false]);
+});
+
+test('GET counts the records of all members in one recordCounts call, not one recordCount round trip per member (T-1)', async () => {
+  const w = world();
+  const calls: [string, string[]][] = [];
+  const ports = w.ports;
+  const batched = ports.recordCounts;
+  ports.recordCount = async () => { throw new Error('GET must not count member by member'); };
+  ports.recordCounts = async (orgId, userIds) => { calls.push([orgId, [...userIds]]); return batched(orgId, userIds); };
+  const { status, body } = await w.send('GET', {}, `?org_id=${ORG_A}`);
+  assert.equal(status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], ORG_A);
+  assert.deepEqual(calls[0][1].sort(), [ADMIN_A, MEMBER_A, INVITED_A].sort());
+  assert.deepEqual(body.members.map((m: any) => [m.id, m.records]).sort(), [[ADMIN_A, 0], [MEMBER_A, 3], [INVITED_A, 0]].sort());
+});
+
+test('GET matches recordCounts keys to members whatever their case, and a failed count fails the list rather than reading as 0', async () => {
+  const w = world();
+  w.ports.recordCounts = async () => ({ [MEMBER_A.toUpperCase()]: 3 });
+  const { body } = await w.send('GET', {}, `?org_id=${ORG_A}`);
+  assert.equal(body.members.find((m: any) => same(m.id, MEMBER_A)).records, 3);
+  w.ports.recordCounts = async () => { throw new Error('count failed'); };
+  const failed = await w.send('GET', {}, `?org_id=${ORG_A}`);
+  assert.notEqual(failed.status, 200);
 });
 
 test('POST with an unused email creates the account for that organization and an active membership', async () => {
