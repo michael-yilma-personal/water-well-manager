@@ -36,19 +36,19 @@ function Request({ request, store }: { request: ConfirmRequest; store: ConfirmSt
   });
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-6">
+    <div className="fixed inset-0 z-[100] bg-ink/60 flex items-center justify-center p-6">
       <div ref={box} role="alertdialog" aria-modal="true" aria-describedby="confirm-message"
-           className="w-full max-w-sm rounded-xl border-2 border-slate-600 bg-slate-900 text-white p-5 flex flex-col gap-4 shadow-2xl">
+           className="w-full max-w-sm rounded-xl border border-line bg-surface text-fg p-5 flex flex-col gap-4 shadow-2xl">
         <p id="confirm-message" className="text-sm font-bold whitespace-pre-line">{request.message}</p>
         <div className="flex justify-end gap-2">
           {asks && (
             <button type="button" autoFocus onClick={() => answer(false)}
-                    className="px-4 py-2.5 rounded-lg border border-slate-600 text-slate-200 text-xs font-black uppercase">
+                    className="px-4 py-2.5 min-h-[44px] rounded-lg border border-line text-fg hover:border-brand-400 text-xs font-bold uppercase">
               {request.cancelLabel ?? 'Cancel'}
             </button>
           )}
           <button type="button" autoFocus={!asks} onClick={() => answer(true)}
-                  className="px-4 py-2.5 rounded-lg bg-[#FFD700] text-black text-xs font-black uppercase">
+                  className="px-4 py-2.5 min-h-[44px] rounded-lg bg-brand hover:bg-brand-700 text-white text-xs font-bold uppercase">
             {request.confirmLabel ?? 'OK'}
           </button>
         </div>

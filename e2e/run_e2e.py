@@ -266,17 +266,19 @@ try:
         drill_pipe()
         check(s, 'new pipe uses updated length', pipes()[-1]['pipeLength'] == 6, str(pipes()[-1]['pipeLength']))
 
+        theme = lambda: page.evaluate("document.documentElement.getAttribute('data-theme')")
+        check(s, 'light look by default', ls('wwdm_settings')['sunlightMode'] is True and theme() is None, str(theme()))
         open_settings()
-        page.locator('input[type="checkbox"]').nth(2).check()   # sunlight mode
+        page.locator('input[type="checkbox"]').nth(2).uncheck()   # sunlight mode off: the dark look
         page.click('button:has-text("SAVE SETTINGS")')
         page.wait_for_timeout(600)
-        check(s, 'sunlight mode saved', ls('wwdm_settings')['sunlightMode'] is True)
-        check(s, 'sunlight theme applied', 'bg-black' in (page.locator('#root > div').first.get_attribute('class') or ''))
+        check(s, 'dark look saved', ls('wwdm_settings')['sunlightMode'] is False)
+        check(s, 'dark look applied', theme() == 'dark', str(theme()))
         open_settings()
-        page.locator('input[type="checkbox"]').nth(2).uncheck()
+        page.locator('input[type="checkbox"]').nth(2).check()
         page.click('button:has-text("SAVE SETTINGS")')
         page.wait_for_timeout(600)
-        check(s, 'sunlight mode toggles back', ls('wwdm_settings')['sunlightMode'] is False)
+        check(s, 'light look toggles back', ls('wwdm_settings')['sunlightMode'] is True and theme() is None, str(theme()))
 
         # ---------------------------------------------------------------- users
         s = section('10. User management')

@@ -50,7 +50,6 @@ interface RigControlViewProps {
   pipeRecords: PipeRecord[];
   events: DrillingEvent[];
   currentUser: User;
-  sunlightMode: boolean;
   onGenerateShiftReport: () => void;
   onExportExcel: () => void;
 }
@@ -68,7 +67,6 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
   pipeRecords,
   events,
   currentUser,
-  sunlightMode,
   onGenerateShiftReport,
   onExportExcel,
 }) => {
@@ -173,58 +171,46 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               "Target" line and let START PIPE overlap the cards. */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4 min-h-28 sm:min-h-36">
             <div
-              className={`border-2 p-2 sm:p-4 flex flex-col justify-center items-center rounded-lg shadow-sm transition-colors ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                  : 'bg-white border-[#D1D1D1] text-[#1A1A1A]'
-              }`}
+              className="border border-line bg-surface text-fg p-2 sm:p-4 flex flex-col justify-center items-center rounded-xl shadow-sm transition-colors"
             >
-              <span className="text-[10px] sm:text-[12px] uppercase font-black tracking-wider opacity-70">
+              <span className="type-label text-[10px] sm:text-[12px] uppercase font-semibold text-muted text-center">
                 Current Depth
               </span>
-              <span className="text-2xl sm:text-5xl font-black mt-0.5 sm:mt-1 whitespace-nowrap">
+              <span className="tabular-nums text-2xl sm:text-5xl font-bold mt-0.5 sm:mt-1 whitespace-nowrap">
                 {activeBorehole.currentDepth.toFixed(2)}{' '}
-                <span className="text-sm sm:text-xl font-extrabold">m</span>
+                <span className="text-sm sm:text-xl font-semibold">m</span>
               </span>
-              <span className="text-[9px] sm:text-[10px] font-bold opacity-60 mt-1">
+              <span className="text-[9px] sm:text-[10px] font-medium text-muted mt-1">
                 Target: {activeBorehole.targetDepth}m
               </span>
             </div>
 
             <div
-              className={`border-2 p-2 sm:p-4 flex flex-col justify-center items-center rounded-lg shadow-sm transition-colors ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                  : 'bg-white border-[#D1D1D1] text-[#1A1A1A]'
-              }`}
+              className="border border-line bg-surface text-fg p-2 sm:p-4 flex flex-col justify-center items-center rounded-xl shadow-sm transition-colors"
             >
-              <span className="text-[10px] sm:text-[12px] uppercase font-black tracking-wider opacity-70">
+              <span className="type-label text-[10px] sm:text-[12px] uppercase font-semibold text-muted text-center">
                 Today&apos;s Progress
               </span>
-              <span className="text-2xl sm:text-5xl font-black mt-0.5 sm:mt-1 text-emerald-500 whitespace-nowrap">
+              <span className="text-2xl sm:text-5xl font-bold mt-0.5 sm:mt-1 text-emerald-600 dark:text-emerald-400 whitespace-nowrap tabular-nums">
                 {todayMeters.toFixed(1)}{' '}
-                <span className="text-sm sm:text-xl font-extrabold">m</span>
+                <span className="text-sm sm:text-xl font-semibold">m</span>
               </span>
-              <span className="text-[9px] sm:text-[10px] font-bold opacity-60 mt-1">
+              <span className="text-[9px] sm:text-[10px] font-medium text-muted mt-1">
                 {todayPipes.length} pipes today
               </span>
             </div>
 
             <div
-              className={`border-2 p-2 sm:p-4 flex flex-col justify-center items-center rounded-lg shadow-sm transition-colors ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                  : 'bg-white border-[#D1D1D1] text-[#1A1A1A]'
-              }`}
+              className="border border-line bg-surface text-fg p-2 sm:p-4 flex flex-col justify-center items-center rounded-xl shadow-sm transition-colors"
             >
-              <span className="text-[10px] sm:text-[12px] uppercase font-black tracking-wider opacity-70">
+              <span className="type-label text-[10px] sm:text-[12px] uppercase font-semibold text-muted text-center">
                 Drilling Rate
               </span>
-              <span className="text-2xl sm:text-5xl font-black mt-0.5 sm:mt-1 text-blue-500 whitespace-nowrap">
+              <span className="text-2xl sm:text-5xl font-bold mt-0.5 sm:mt-1 text-blue-600 dark:text-blue-400 whitespace-nowrap tabular-nums">
                 {avgRateAll}{' '}
-                <span className="text-sm sm:text-xl font-extrabold">m/hr</span>
+                <span className="text-sm sm:text-xl font-semibold">m/hr</span>
               </span>
-              <span className="text-[9px] sm:text-[10px] font-bold opacity-60 mt-1">
+              <span className="text-[9px] sm:text-[10px] font-medium text-muted mt-1">
                 Avg across borehole
               </span>
             </div>
@@ -238,10 +224,10 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             account can never drain.
           */}
           {readOnly && (
-            <div className="w-full rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 flex items-start gap-2.5">
-              <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div className="w-full rounded-xl border border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-500/50 dark:bg-amber-500/10 dark:text-amber-100 p-3 flex items-start gap-2.5">
+              <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <div className="text-xs font-black uppercase tracking-wider text-amber-300">
+                <div className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
                   {currentUser.role || 'This account'} - read only
                 </div>
                 <div className="text-[11px] opacity-80 mt-0.5">
@@ -262,17 +248,15 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               disabled={activeTimer.isActive || readOnly}
               className={`w-full sm:flex-1 touch-manipulation select-none min-h-[180px] sm:min-h-[220px] border-b-8 rounded-2xl flex flex-col items-center justify-center gap-2 sm:gap-4 p-4 active:border-b-0 active:translate-y-1 transition-colors duration-150 ${
                 activeTimer.isActive || readOnly
-                  ? 'bg-zinc-300 border-zinc-400 text-zinc-500 cursor-not-allowed opacity-60'
-                  : sunlightMode
-                    ? 'bg-[#FFD700] hover:bg-[#e6c200] border-yellow-800 text-black shadow-2xl shadow-amber-900/40'
-                    : 'bg-[#FFD700] hover:bg-[#e6c200] border-black/20 text-black shadow-xl'
+                  ? 'bg-slate-200 border-slate-300 text-slate-500 dark:bg-navy-800 dark:border-navy-700 dark:text-slate-500 cursor-not-allowed opacity-70'
+                  : 'bg-emerald-600 hover:bg-emerald-700 border-emerald-800 text-white shadow-lg shadow-emerald-900/20'
               }`}
             >
               <span className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tighter leading-none">
                 START PIPE
               </span>
-              <span className="bg-black text-white px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-extrabold uppercase text-xs sm:text-sm tracking-wider flex items-center gap-1.5">
-                <Play className="w-4 h-4 fill-current text-[#FFD700]" />
+              <span className="bg-ink/85 text-white px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-bold uppercase text-xs sm:text-sm tracking-wider flex items-center gap-1.5">
+                <Play className="w-4 h-4 fill-current text-emerald-300" />
                 {activeTimer.isActive
                   ? 'TIMER ACTIVE...'
                   : `AUTO-TIMER READY (+${activeBorehole.defaultPipeLength}m)`}
@@ -290,25 +274,23 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               disabled={!activeTimer.isActive}
               className={`w-full sm:flex-1 touch-manipulation select-none min-h-[180px] sm:min-h-[220px] border-b-8 rounded-2xl flex flex-col items-center justify-center gap-2 sm:gap-4 p-4 active:border-b-0 active:translate-y-1 transition-colors duration-150 ${
                 !activeTimer.isActive
-                  ? 'bg-zinc-300 border-zinc-400 text-zinc-500 cursor-not-allowed opacity-60'
-                  : sunlightMode
-                    ? 'bg-zinc-900 hover:bg-zinc-800 border-amber-400 text-amber-300 shadow-2xl shadow-amber-900/40'
-                    : 'bg-[#1A1A1A] hover:bg-[#2a2a2a] border-black/40 text-white shadow-xl'
+                  ? 'bg-slate-200 border-slate-300 text-slate-500 dark:bg-navy-800 dark:border-navy-700 dark:text-slate-500 cursor-not-allowed opacity-70'
+                  : 'bg-red-600 hover:bg-red-700 border-red-800 text-white shadow-lg shadow-red-900/20'
               }`}
             >
               <span
                 className={`text-4xl sm:text-6xl md:text-7xl font-black tracking-tighter leading-none ${
-                  activeTimer.isActive ? 'text-[#FFD700]' : 'text-zinc-500'
+                  activeTimer.isActive ? 'text-white' : 'text-slate-500'
                 }`}
               >
                 END PIPE
               </span>
               <span
                 className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-extrabold uppercase text-xs sm:text-sm tracking-wider flex items-center gap-1.5 ${
-                  activeTimer.isActive ? 'bg-white/20 text-white' : 'bg-black/10 text-zinc-600'
+                  activeTimer.isActive ? 'bg-ink/85 text-white' : 'bg-black/10 text-slate-600 dark:bg-white/5 dark:text-slate-400'
                 }`}
               >
-                <Square className="w-4 h-4 fill-current text-red-500" />
+                <Square className="w-4 h-4 fill-current text-red-400" />
                 {activeTimer.isActive
                   ? `SAVE PIPE #${activeTimer.pipeNumber}`
                   : 'START A PIPE FIRST'}
@@ -328,10 +310,8 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               }}
               className={`w-full touch-manipulation select-none min-h-[72px] rounded-2xl border-b-4 px-4 py-3 flex items-center justify-center gap-3 active:border-b-0 active:translate-y-1 transition-colors duration-150 ${
                 currentPause
-                  ? 'bg-emerald-500 hover:bg-emerald-400 border-emerald-800 text-black shadow-xl'
-                  : sunlightMode
-                    ? 'bg-zinc-900 border-amber-400 text-amber-300 border-2 hover:bg-zinc-800'
-                    : 'bg-amber-500/15 border-2 border-amber-500 text-amber-300 hover:bg-amber-500/25'
+                  ? 'bg-emerald-600 hover:bg-emerald-700 border-emerald-800 text-white shadow-lg'
+                  : 'bg-amber-50 border-2 border-amber-500 text-amber-900 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25'
               }`}
             >
               {currentPause ? (
@@ -340,10 +320,10 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                 <Pause className="w-7 h-7 fill-current shrink-0" />
               )}
               <span className="flex flex-col items-start leading-tight">
-                <span className="text-2xl sm:text-3xl font-black tracking-tight">
+                <span className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                   {currentPause ? 'RESUME DRILLING' : 'PAUSE'}
                 </span>
-                <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider opacity-80">
+                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider opacity-85">
                   {currentPause
                     ? `Paused ${formatTimerDisplay(pausedForSeconds)} - ${currentPause.reason}`
                     : `Stop the timer on pipe #${activeTimer.pipeNumber}`}
@@ -356,20 +336,18 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
           {activeTimer.isActive && (
             <div
               className={`p-3 sm:p-4 rounded-xl border-2 flex flex-col sm:flex-row items-center justify-between gap-3 ${
-                sunlightMode
-                  ? 'bg-black border-[#FFD700] text-[#FFD700]'
-                  : currentPause
-                    ? 'bg-amber-950/80 border-amber-500 text-amber-200'
-                    : 'bg-emerald-950/80 border-emerald-500 text-emerald-200'
+                currentPause
+                  ? 'bg-amber-50 border-amber-500 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200'
+                  : 'bg-emerald-50 border-emerald-500 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-200'
               }`}
             >
               <div className="flex items-center gap-3">
                 {currentPause ? (
-                  <div className="w-10 h-10 rounded-full bg-amber-500 text-black flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-amber-500 text-ink flex items-center justify-center shrink-0">
                     <Pause className="w-5 h-5 fill-current" />
                   </div>
                 ) : (
-                <div className="relative w-10 h-10 rounded-full bg-emerald-500 text-black font-black flex items-center justify-center text-lg shrink-0">
+                <div className="relative w-10 h-10 rounded-full bg-emerald-500 text-ink font-black flex items-center justify-center text-lg shrink-0">
                   <Flame className="w-6 h-6" />
                   {/* A small live dot instead of the whole banner pulsing. The
                       thing that is actually moving is the elapsed timer; this
@@ -381,7 +359,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                 </div>
                 )}
                 <div>
-                  <div className="font-black text-sm sm:text-base uppercase">
+                  <div className="font-bold text-sm sm:text-base uppercase">
                     {currentPause
                       ? `Pipe #${activeTimer.pipeNumber} paused`
                       : `Drilling Pipe #${activeTimer.pipeNumber} in progress`}
@@ -399,7 +377,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                   <div className="text-[10px] uppercase font-bold opacity-75">
                     Drilling Time
                   </div>
-                  <div className="text-2xl sm:text-3xl font-mono font-black text-[#FFD700]">
+                  <div className="type-data text-2xl sm:text-3xl font-bold">
                     {formatTimerDisplay(elapsedSeconds)}
                   </div>
                 </div>
@@ -411,7 +389,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                 <button
                   onClick={onCancelPipe}
                   title="Stop this pipe without recording depth. It is logged as downtime."
-                  className="px-3 py-2.5 rounded-xl font-black text-xs uppercase bg-transparent border border-white/40 text-white/90 hover:bg-white/10"
+                  className="px-3 py-2.5 min-h-[44px] rounded-xl font-bold text-xs uppercase bg-transparent border border-current hover:bg-black/5 dark:hover:bg-white/10"
                 >
                   Cancel Pipe
                 </button>
@@ -424,10 +402,8 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Breakdown')}
               disabled={readOnly}
-              className={`border-2 font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 rounded-lg transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700] hover:bg-red-950 hover:text-red-300'
-                  : 'bg-white border-[#D1D1D1] text-[#1A1A1A] hover:bg-red-50 hover:border-red-500 hover:text-red-700'
+              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
+                'bg-surface border-line text-fg shadow-sm hover:bg-red-50 hover:border-red-500 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-300'
               }`}
             >
               <AlertTriangle className="w-4 h-4 mr-1.5 text-red-500 shrink-0" />
@@ -437,23 +413,19 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Rod Connection')}
               disabled={readOnly}
-              className={`border-2 font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 rounded-lg transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                  : 'bg-white border-[#D1D1D1] text-[#1A1A1A]'
+              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
+                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
               }`}
             >
-              <Link2 className="w-4 h-4 mr-1.5 text-cyan-500 shrink-0" />
+              <Link2 className="w-4 h-4 mr-1.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
               Rod Conn.
             </button>
 
             <button
               onClick={() => onOpenEventModal('Bit Change')}
               disabled={readOnly}
-              className={`border-2 font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 rounded-lg transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                  : 'bg-white border-[#D1D1D1] text-[#1A1A1A]'
+              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
+                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
               }`}
             >
               <Wrench className="w-4 h-4 mr-1.5 text-amber-500 shrink-0" />
@@ -463,23 +435,19 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Refueling')}
               disabled={readOnly}
-              className={`border-2 font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 rounded-lg transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                  : 'bg-white border-[#D1D1D1] text-[#1A1A1A]'
+              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
+                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
               }`}
             >
-              <Fuel className="w-4 h-4 mr-1.5 text-emerald-500 shrink-0" />
+              <Fuel className="w-4 h-4 mr-1.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               Refueling
             </button>
 
             <button
               onClick={() => onOpenEventModal('Maintenance')}
               disabled={readOnly}
-              className={`border-2 font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 rounded-lg transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                  : 'bg-white border-[#D1D1D1] text-[#1A1A1A]'
+              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
+                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
               }`}
             >
               <Wrench className="w-4 h-4 mr-1.5 text-purple-500 shrink-0" />
@@ -489,23 +457,17 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Water Strike')}
               disabled={readOnly}
-              className={`border-2 font-extrabold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 rounded-lg transition-colors duration-150 active:scale-95 ${
-                sunlightMode
-                  ? 'bg-cyan-950 border-cyan-400 text-cyan-300'
-                  : 'bg-green-50 border-[#4ADE80] text-[#166534]'
-              }`}
+              className="border font-extrabold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 shadow-sm bg-cyan-50 border-cyan-400 text-cyan-900 dark:bg-cyan-950 dark:border-cyan-500 dark:text-cyan-200"
             >
-              <Droplets className="w-4 h-4 mr-1.5 text-cyan-400 shrink-0" />
+              <Droplets className="w-4 h-4 mr-1.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
               Water Strike
             </button>
 
             <button
               onClick={() => onOpenEventModal('Change Formation')}
               disabled={readOnly}
-              className={`border-2 font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 rounded-lg transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                  : 'bg-white border-[#D1D1D1] text-[#1A1A1A]'
+              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
+                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
               }`}
             >
               <Layers className="w-4 h-4 mr-1.5 text-blue-500 shrink-0" />
@@ -515,7 +477,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Take Photo')}
               disabled={readOnly}
-              className="bg-[#3B82F6] hover:bg-blue-600 text-white font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 rounded-lg transition-colors duration-150 active:scale-95 shadow-md"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 shadow-sm"
             >
               <Camera className="w-4 h-4 mr-1.5 shrink-0" />
               Take Photo
@@ -527,25 +489,21 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
         <div className="flex-1 flex flex-col gap-3 sm:gap-4 min-w-[280px]">
           {/* Production Dashboard Card */}
           <div
-            className={`flex-1 rounded-lg p-4 sm:p-5 flex flex-col justify-between shadow-md ${
-              sunlightMode
-                ? 'bg-black border-2 border-[#FFD700] text-[#FFD700]'
-                : 'bg-[#1A1A1A] text-white'
-            }`}
+            className="flex-1 rounded-xl p-4 sm:p-5 flex flex-col justify-between shadow-md bg-navy-900 text-white dark:bg-surface dark:border dark:border-line"
           >
             <div>
               <div className="flex justify-between items-center mb-4 sm:mb-6">
-                <h2 className="font-black uppercase tracking-widest text-xs sm:text-sm text-[#FFD700]">
+                <h2 className="font-bold uppercase tracking-widest text-xs sm:text-sm text-brand-300">
                   Production Dashboard
                 </h2>
-                <span className="text-[10px] opacity-60 font-bold">
+                <span className="text-[10px] text-slate-400 font-medium">
                   UPDATED: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
 
               <div className="space-y-3">
                 <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs opacity-60 font-bold">
+                  <span className="text-xs text-slate-400 font-medium">
                     TOTAL DEPTH
                   </span>
                   <span className="font-bold">
@@ -553,21 +511,21 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs opacity-60 font-bold">
+                  <span className="text-xs text-slate-400 font-medium">
                     AVG RATE
                   </span>
                   <span className="font-bold">{avgRateAll} m/hr</span>
                 </div>
                 <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs opacity-60 font-bold">
+                  <span className="text-xs text-slate-400 font-medium">
                     PROD. TIME
                   </span>
-                  <span className="font-bold text-[#4ADE80]">
+                  <span className="font-bold text-emerald-400">
                     {productiveHoursTotal} hrs
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs opacity-60 font-bold">
+                  <span className="text-xs text-slate-400 font-medium">
                     DOWNTIME
                   </span>
                   <span className="font-bold text-red-400">
@@ -575,7 +533,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs opacity-60 font-bold">
+                  <span className="text-xs text-slate-400 font-medium">
                     PRIMARY BIT
                   </span>
                   <span className="font-bold truncate max-w-[140px]">
@@ -583,10 +541,10 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs opacity-60 font-bold">
+                  <span className="text-xs text-slate-400 font-medium">
                     EST. COMPLETION
                   </span>
-                  <span className="font-bold text-[#FFD700]">
+                  <span className="font-bold text-brand-300">
                     {estCompletionDate}
                   </span>
                 </div>
@@ -596,13 +554,13 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <div className="mt-6 space-y-2">
               <button
                 onClick={onGenerateShiftReport}
-                className="w-full bg-white/10 hover:bg-white/20 text-xs font-black uppercase py-3 rounded tracking-widest transition-colors flex items-center justify-center gap-1.5"
+                className="w-full bg-white/10 hover:bg-white/20 text-xs font-bold uppercase py-3 min-h-[44px] rounded-lg tracking-widest transition-colors flex items-center justify-center gap-1.5"
               >
                 <FileText className="w-4 h-4" /> Generate Shift Report (PDF)
               </button>
               <button
                 onClick={onExportExcel}
-                className="w-full bg-[#FFD700] hover:bg-[#e6c200] text-black text-xs font-black uppercase py-3 rounded tracking-widest transition-colors flex items-center justify-center gap-1.5"
+                className="w-full bg-brand hover:bg-brand-700 text-white text-xs font-bold uppercase py-3 min-h-[44px] rounded-lg tracking-widest transition-colors flex items-center justify-center gap-1.5"
               >
                 <Download className="w-4 h-4" /> Export Borehole Log (XLS)
               </button>
@@ -611,32 +569,24 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
 
           {/* Active Pipe Configuration Card */}
           <div
-            className={`border-2 rounded-lg p-3 sm:p-4 flex flex-col justify-between ${
-              sunlightMode
-                ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                : 'bg-white border-[#D1D1D1] text-[#1A1A1A]'
-            }`}
+            className="border border-line bg-surface text-fg shadow-sm rounded-xl p-3 sm:p-4 flex flex-col justify-between"
           >
-            <span className="text-[10px] font-black uppercase opacity-60 mb-2">
+            <span className="type-label text-[10px] font-semibold uppercase text-muted mb-2">
               Active Pipe Configuration
             </span>
             <div className="flex items-end justify-between">
               <div className="flex flex-col">
-                <span className="text-2xl sm:text-3xl font-black">
+                <span className="type-data text-2xl sm:text-3xl font-bold">
                   {activeBorehole.defaultPipeLength.toFixed(2)}
                   <span className="text-sm">m</span>
                 </span>
-                <span className="text-[10px] font-bold opacity-60">
+                <span className="text-[10px] font-medium text-muted">
                   DRILL PIPE LENGTH
                 </span>
               </div>
               <button
                 onClick={onOpenSettings}
-                className={`p-2 rounded font-black text-[10px] uppercase border transition-colors flex items-center gap-1 ${
-                  sunlightMode
-                    ? 'bg-black text-[#FFD700] border-[#FFD700]'
-                    : 'bg-gray-100 border-gray-300 text-[#1A1A1A] hover:bg-gray-200'
-                }`}
+                className="px-3 min-h-[44px] rounded-lg font-bold text-[10px] uppercase border border-line bg-sunken text-fg hover:border-brand-400 transition-colors flex items-center gap-1"
               >
                 <Settings className="w-3.5 h-3.5" /> Configure
               </button>
@@ -647,11 +597,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
 
       {/* FOOTER BAR: Matches Technical Dashboard / Data Grid footer */}
       <footer
-        className={`h-10 px-3 sm:px-4 flex items-center justify-between text-[10px] font-bold uppercase rounded-lg border ${
-          sunlightMode
-            ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-            : 'bg-[#D1D1D1] text-[#666] border-[#D1D1D1]'
-        }`}
+        className="h-10 px-3 sm:px-4 flex items-center justify-between text-[10px] font-semibold uppercase rounded-xl border border-line bg-sunken text-muted"
       >
         <div className="truncate">
           Rig Hours: {activeBorehole.currentEngineHours.toFixed(1)} | Comp Hours:{' '}
@@ -663,9 +609,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
           </span>
           <span className="hidden md:inline">Op: {currentUser.name}</span>
           <span
-            className={`font-black ${
-              sunlightMode ? 'text-amber-300' : 'text-black'
-            }`}
+            className="font-bold text-fg"
           >
             Strata:{' '}
             {pipeRecords.length > 0

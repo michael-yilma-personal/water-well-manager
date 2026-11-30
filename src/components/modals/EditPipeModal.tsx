@@ -67,11 +67,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
     }
   };
 
-  const field = `w-full p-2.5 rounded-xl border font-bold ${
-    sunlightMode
-      ? 'bg-zinc-900 border-amber-400 text-amber-300 placeholder-amber-500/50'
-      : 'bg-slate-800 border-slate-600 text-white placeholder-slate-400'
-  }`;
+  const field = `w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg placeholder:text-muted`;
   const label = 'flex items-center gap-1.5 text-xs font-black uppercase tracking-wider mb-1';
 
   return (
@@ -84,16 +80,10 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
       label={`Edit pipe ${record.pipeNumber}`}
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden ${
-          sunlightMode
-            ? 'bg-zinc-950 border-amber-400 text-amber-300'
-            : 'bg-slate-900 border-slate-700 text-white'
-        }`}
+        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden bg-surface border-line text-fg`}
       >
         <div
-          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between ${
-            sunlightMode ? 'bg-amber-400 text-black border-amber-500' : 'bg-blue-600 text-white border-blue-700'
-          }`}
+          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-blue-600 text-white border-blue-700`}
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-black/20 flex items-center justify-center">
@@ -118,7 +108,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
 
           <div>
             <label className={label}>
-              <Layers className="w-4 h-4 text-cyan-400" /> Geological Formation / Lithology
+              <Layers className="w-4 h-4 text-cyan-700 dark:text-cyan-400" /> Geological Formation / Lithology
             </label>
             <select value={draft.formation} onChange={(e) => set('formation', e.target.value)} className={field}>
               {withCurrent(FORMATION_OPTIONS, draft.formation).map((o) => (
@@ -130,7 +120,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <label className={label}>
-                <Wrench className="w-4 h-4 text-cyan-400" /> Bit Type
+                <Wrench className="w-4 h-4 text-cyan-700 dark:text-cyan-400" /> Bit Type
               </label>
               <select value={draft.bitType} onChange={(e) => set('bitType', e.target.value)} className={field}>
                 {withCurrent(BIT_TYPE_OPTIONS, draft.bitType).map((o) => (
@@ -153,13 +143,13 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={label}>
-                <Gauge className="w-4 h-4 text-amber-400" /> Air Pressure (PSI)
+                <Gauge className="w-4 h-4 text-amber-700 dark:text-amber-400" /> Air Pressure (PSI)
               </label>
               <input type="number" value={draft.airPressure} onChange={(e) => set('airPressure', Number(e.target.value))} className={field} />
             </div>
             <div>
               <label className={label}>
-                <Gauge className="w-4 h-4 text-orange-400" /> Compressor (PSI)
+                <Gauge className="w-4 h-4 text-orange-700 dark:text-orange-400" /> Compressor (PSI)
               </label>
               <input
                 type="number"
@@ -170,10 +160,10 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
             </div>
           </div>
 
-          <div className={`p-3 rounded-xl border ${draft.waterStrike ? 'border-cyan-500 bg-blue-900/30' : 'border-slate-700'}`}>
+          <div className={`p-3 rounded-xl border ${draft.waterStrike ? 'border-cyan-500 bg-cyan-50 dark:bg-blue-900/30' : 'border-line'}`}>
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2 font-black text-sm uppercase">
-                <Droplets className="w-5 h-5 text-cyan-400" /> Water Strike
+                <Droplets className="w-5 h-5 text-cyan-700 dark:text-cyan-400" /> Water Strike
               </span>
               <button
                 type="button"
@@ -185,7 +175,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
                   })
                 }
                 className={`px-4 py-2 rounded-xl font-black text-xs uppercase ${
-                  draft.waterStrike ? 'bg-cyan-500 text-black' : 'bg-slate-700 text-slate-300'
+                  draft.waterStrike ? 'bg-cyan-600 text-white' : 'bg-sunken text-muted border border-line'
                 }`}
               >
                 {draft.waterStrike ? 'YES' : 'NO'}
@@ -241,7 +231,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
           </div>
 
           {error && (
-            <p className="text-xs font-bold text-rose-300 bg-rose-500/10 border border-rose-500/40 rounded-lg p-2">
+            <p className="text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/40 rounded-lg p-2">
               Not saved: {error}
             </p>
           )}
@@ -250,16 +240,14 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
             <button
               type="submit"
               disabled={busy}
-              className={`flex-1 py-3.5 rounded-2xl font-black text-base uppercase tracking-wider disabled:opacity-50 ${
-                sunlightMode ? 'bg-amber-400 text-black' : 'bg-blue-600 hover:bg-blue-500 text-white'
-              }`}
+              className={`flex-1 py-3.5 rounded-2xl font-black text-base uppercase tracking-wider disabled:opacity-50 bg-blue-600 hover:bg-blue-700 text-white`}
             >
               {busy ? 'Saving…' : 'Save Changes'}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="py-3.5 px-6 rounded-2xl font-bold text-sm bg-slate-800 border border-slate-600 hover:bg-slate-700"
+              className="py-3.5 px-6 rounded-2xl font-bold text-sm bg-surface border border-line text-fg hover:border-brand-400"
             >
               Cancel
             </button>
@@ -274,7 +262,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
                   onClose();
                 }
               }}
-              className="w-full py-3 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 text-red-400 border border-red-500/40 hover:bg-red-500/10"
+              className="w-full py-3 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 text-red-700 dark:text-red-400 border border-red-500/40 hover:bg-red-500/10"
             >
               <Trash2 className="w-4 h-4" /> Delete this pipe
             </button>

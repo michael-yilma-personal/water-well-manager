@@ -65,7 +65,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   ];
 
   const FORMATION_COLORS = [
-    '#FFD700',
+    '#0E8A86',
     '#3B82F6',
     '#10B981',
     '#F59E0B',
@@ -78,11 +78,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     <div className="flex flex-col flex-1 max-w-7xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-4 gap-4">
       {/* Header Banner */}
       <div
-        className={`p-4 rounded-xl border-2 flex items-center justify-between ${
-          sunlightMode
-            ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-            : 'bg-[#1A1A1A] border-[#D1D1D1]/30 text-white'
-        }`}
+        className={`p-4 rounded-xl border flex items-center justify-between bg-surface border-line text-fg shadow-sm`}
       >
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black">
@@ -103,15 +99,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Chart 1: ROP vs Depth */}
         <div
-          className={`p-4 rounded-xl border-2 flex flex-col ${
-            sunlightMode
-              ? 'bg-zinc-950 border-[#FFD700] text-[#FFD700]'
-              : 'bg-white border-[#D1D1D1]'
-          }`}
+          className={`p-4 rounded-xl border flex flex-col bg-surface border-line text-fg shadow-sm`}
         >
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-black text-xs sm:text-sm uppercase tracking-wider flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-[#FFD700]" /> Rate of
+              <TrendingUp className="w-4 h-4 text-accent" /> Rate of
               Penetration (m/hr) vs. Depth (m)
             </h3>
             <span className="text-[10px] font-bold opacity-60">
@@ -127,27 +119,27 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  stroke={sunlightMode ? '#444' : '#E5E7EB'}
+                  stroke={sunlightMode ? '#D9E1E9' : '#22405E'}
                 />
                 <XAxis
                   dataKey="depth"
                   unit="m"
-                  stroke={sunlightMode ? '#FFD700' : '#1A1A1A'}
+                  stroke={sunlightMode ? '#52637A' : '#9AABBE'}
                   fontSize={11}
                   fontWeight={800}
                 />
                 <YAxis
                   unit="m/h"
-                  stroke={sunlightMode ? '#FFD700' : '#1A1A1A'}
+                  stroke={sunlightMode ? '#52637A' : '#9AABBE'}
                   fontSize={11}
                   fontWeight={800}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: sunlightMode ? '#000' : '#1A1A1A',
-                    borderColor: '#FFD700',
+                    backgroundColor: '#0B1F33',
+                    borderColor: '#0E8A86',
                     borderRadius: '8px',
-                    color: '#FFD700',
+                    color: '#FFFFFF',
                     fontWeight: 800,
                   }}
                 />
@@ -155,9 +147,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   type="monotone"
                   dataKey="rate"
                   name="ROP (m/hr)"
-                  stroke="#FFD700"
+                  stroke="#0E8A86"
                   strokeWidth={3}
-                  fill="#FFD700"
+                  fill="#0E8A86"
                   fillOpacity={0.25}
                 />
               </AreaChart>
@@ -167,15 +159,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
         {/* Chart 2: Meters per Formation */}
         <div
-          className={`p-4 rounded-xl border-2 flex flex-col ${
-            sunlightMode
-              ? 'bg-zinc-950 border-[#FFD700] text-[#FFD700]'
-              : 'bg-white border-[#D1D1D1]'
-          }`}
+          className={`p-4 rounded-xl border flex flex-col bg-surface border-line text-fg shadow-sm`}
         >
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-black text-xs sm:text-sm uppercase tracking-wider flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-blue-500" /> Meters Drilled by
+              <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Meters Drilled by
               Geological Formation
             </h3>
             <span className="text-[10px] font-bold opacity-60">
@@ -191,26 +179,26 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  stroke={sunlightMode ? '#444' : '#E5E7EB'}
+                  stroke={sunlightMode ? '#D9E1E9' : '#22405E'}
                 />
                 <XAxis
                   dataKey="name"
-                  stroke={sunlightMode ? '#FFD700' : '#1A1A1A'}
+                  stroke={sunlightMode ? '#52637A' : '#9AABBE'}
                   fontSize={11}
                   fontWeight={800}
                 />
                 <YAxis
                   unit="m"
-                  stroke={sunlightMode ? '#FFD700' : '#1A1A1A'}
+                  stroke={sunlightMode ? '#52637A' : '#9AABBE'}
                   fontSize={11}
                   fontWeight={800}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: sunlightMode ? '#000' : '#1A1A1A',
-                    borderColor: '#FFD700',
+                    backgroundColor: '#0B1F33',
+                    borderColor: '#0E8A86',
                     borderRadius: '8px',
-                    color: '#FFD700',
+                    color: '#FFFFFF',
                     fontWeight: 800,
                   }}
                 />
@@ -237,14 +225,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Time Pie Chart */}
         <div
-          className={`p-4 rounded-xl border-2 flex flex-col items-center justify-center ${
-            sunlightMode
-              ? 'bg-zinc-950 border-[#FFD700] text-[#FFD700]'
-              : 'bg-white border-[#D1D1D1]'
-          }`}
+          className={`p-4 rounded-xl border flex flex-col items-center justify-center bg-surface border-line text-fg shadow-sm`}
         >
           <h3 className="font-black text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <Clock className="w-4 h-4 text-emerald-500" /> Rig Efficiency
+            <Clock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Rig Efficiency
             (Drilling vs Downtime)
           </h3>
           <div className="h-44 w-full">
@@ -268,23 +252,19 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </ResponsiveContainer>
           </div>
           <div className="flex gap-4 text-xs font-black mt-2">
-            <span className="text-emerald-500">
+            <span className="text-emerald-600 dark:text-emerald-400">
               ● Productive: {prodHours} hrs
             </span>
-            <span className="text-red-500">● Downtime: {nptHours} hrs</span>
+            <span className="text-red-600 dark:text-red-400">● Downtime: {nptHours} hrs</span>
           </div>
         </div>
 
         {/* Strata Log List */}
         <div
-          className={`lg:col-span-2 p-4 rounded-xl border-2 flex flex-col ${
-            sunlightMode
-              ? 'bg-zinc-950 border-[#FFD700] text-[#FFD700]'
-              : 'bg-white border-[#D1D1D1]'
-          }`}
+          className={`lg:col-span-2 p-4 rounded-xl border flex flex-col bg-surface border-line text-fg shadow-sm`}
         >
           <h3 className="font-black text-xs uppercase tracking-wider mb-3 flex items-center gap-1.5">
-            <Layers className="w-4 h-4 text-amber-500" /> Subsurface Lithology
+            <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400" /> Subsurface Lithology
             Profile ({borehole.name})
           </h3>
 
@@ -297,14 +277,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   key={r.id}
                   className={`p-2.5 rounded-lg border flex items-center justify-between text-xs font-bold ${
                     r.waterStrike
-                      ? 'bg-cyan-950/50 border-cyan-400 text-cyan-300'
-                      : sunlightMode
-                        ? 'bg-zinc-900 border-zinc-700'
-                        : 'bg-gray-50 border-gray-200 text-gray-800'
+                      ? 'bg-cyan-950/50 border-cyan-400 text-cyan-700 dark:text-cyan-300'
+                      : 'bg-sunken border-line text-fg'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="font-black px-2 py-0.5 rounded bg-black text-[#FFD700]">
+                    <span className="font-black px-2 py-0.5 rounded bg-navy-900 text-brand-300">
                       #{r.pipeNumber}
                     </span>
                     <span className="font-mono">
@@ -316,7 +294,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   </div>
                   <div className="flex items-center gap-3">
                     {r.waterStrike && (
-                      <span className="px-2 py-0.5 rounded bg-cyan-400 text-black font-black uppercase text-[10px] flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded bg-cyan-600 text-white font-black uppercase text-[10px] flex items-center gap-1">
                         <Droplets className="w-3 h-3" /> Water Strike
                       </span>
                     )}

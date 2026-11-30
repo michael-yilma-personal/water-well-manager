@@ -74,6 +74,7 @@ import { NO_ORG_MESSAGE, OrgScreen } from './components/OrgScreen';
 import { SPRING_DEFAULT, CROSSFADE } from './ui/springs';
 import { askConfirm, confirmStore, notify } from './saas/confirm';
 import { useReducedMotion } from './ui/prefs';
+import { BrandLockup } from './ui/Brand';
 
 /** Unsent work on this phone waits for the subscription, as last read. */
 const heldForSubscription = () => (getCachedAccess() ?? 'full') !== 'full';
@@ -86,6 +87,12 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() =>
     storage.getSettings()
   );
+  // `sunlightMode` is the light look (the default); off is the dark look. The
+  // attribute on <html> is what the palette in index.css reads, modals included.
+  useEffect(() => {
+    if (settings.sunlightMode) document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', 'dark');
+  }, [settings.sunlightMode]);
   const [currentUser, setCurrentUser] = useState<User>(
     () => storage.getCurrentUser() || SAMPLE_USERS[0]
   );
@@ -1010,7 +1017,7 @@ export default function App() {
   }
 
   const subscriptionBanner = notice && (
-    <div className="mx-3 mt-2 p-2.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[11px] font-bold">
+    <div className="mx-3 mt-2 p-2.5 rounded-lg border border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 text-[11px] font-bold">
       {notice === 'grace'
         ? `This organization's subscription ended on ${new Date(activeOrg!.endsAt!).toLocaleDateString()}. Renew it to keep uploading.`
         : "This organization's subscription has expired. Records are kept on this device and upload after renewal."}
@@ -1043,17 +1050,19 @@ export default function App() {
   // Rendering the rig UI here would dereference an undefined active borehole.
   if (!activeBorehole) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col items-center justify-center p-6 text-center">
-        <h1 className="text-2xl font-black tracking-tight">PERIPLUS DRILL</h1>
+      <div className="strata-bg min-h-screen bg-canvas text-fg flex flex-col items-center justify-center p-6 text-center">
+        <h1 className="text-2xl">
+          <BrandLockup product="Field" className="w-52" />
+        </h1>
         {signedIn && (
-          <p className="mt-2 text-xs text-slate-400 font-semibold">
-            Signed in as <span className="text-white">{currentUser.name}</span>
+          <p className="mt-2 text-xs text-muted font-semibold">
+            Signed in as <span className="text-fg">{currentUser.name}</span>
             {signedInEmail && ` (${signedInEmail})`}
-            {orgName && <> · <span className="text-[#FFD700]">{orgName}</span></>}
+            {orgName && <> · <span className="text-accent">{orgName}</span></>}
           </p>
         )}
         {subscriptionBanner}
-        <p className="mt-2 mb-6 text-sm text-slate-400 font-semibold max-w-xs">
+        <p className="mt-2 mb-6 text-sm text-muted font-medium max-w-xs">
           {mayLog
             ? 'No borehole on this device yet. Create one to start logging pipes. Everything is saved on the rig and uploads when you next have signal.'
             : CANNOT_LOG_FIELD_DATA}
@@ -1061,12 +1070,12 @@ export default function App() {
         <button
           onClick={openNewBorehole}
           disabled={!mayLog}
-          className="px-6 py-3.5 rounded-xl bg-[#FFD700] text-black font-black uppercase tracking-wider border-b-4 border-yellow-700 active:translate-y-1 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-6 py-3.5 min-h-[48px] rounded-xl bg-brand hover:bg-brand-700 text-white font-bold uppercase tracking-wider shadow-sm active:translate-y-px disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Create a borehole
         </button>
         {signOutRow && (
-          <div className="mt-8 w-full max-w-sm rounded-lg border border-rose-500/40 bg-rose-500/10 p-3">{signOutRow}</div>
+          <div className="mt-8 w-full max-w-sm rounded-xl border border-rose-300 bg-rose-50 dark:border-rose-500/40 dark:bg-rose-500/10 p-3">{signOutRow}</div>
         )}
         <NewBoreholeModal
           isOpen={isNewBoreholeModalOpen}
@@ -1080,11 +1089,7 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-sans select-none antialiased ${
-        sunlightMode
-          ? 'bg-black text-[#FFD700]'
-          : 'bg-[#0A0A0A] text-white'
-      }`}
+      className="min-h-screen flex flex-col font-sans select-none antialiased bg-canvas text-fg"
     >
       {/* Header with Rig Info, Status, Role Switcher, & Theme */}
       <Header
@@ -1118,7 +1123,7 @@ export default function App() {
       {/* Main Content Area */}
       {subscriptionBanner}
       {syncError && (
-        <div className="mx-3 mt-2 p-2.5 rounded border border-rose-500/40 bg-rose-500/10 text-rose-300 text-[11px] font-bold flex items-start justify-between gap-2">
+        <div className="mx-3 mt-2 p-2.5 rounded-lg border border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300 text-[11px] font-bold flex items-start justify-between gap-2">
           <span>{syncError}</span>
           <button
             onClick={() => setSyncError(null)}
@@ -1169,7 +1174,6 @@ export default function App() {
             pipeRecords={pipeRecords}
             events={events}
             currentUser={currentUser}
-            sunlightMode={sunlightMode}
             onGenerateShiftReport={() =>
               runExport(() =>
                 generateShiftReportPDF(activeBorehole, pipeRecords, events)
@@ -1200,7 +1204,6 @@ export default function App() {
                 generateBoreholeExcelReport(activeBorehole, pipeRecords, events)
               )
             }
-            sunlightMode={sunlightMode}
           />
         )}
 
@@ -1210,7 +1213,6 @@ export default function App() {
             events={events}
             onOpenEventModal={openEventModal}
             onDeleteEvent={handleDeleteEvent}
-            sunlightMode={sunlightMode}
           />
         )}
 
