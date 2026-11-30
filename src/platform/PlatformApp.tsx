@@ -15,13 +15,14 @@ type User = { id: string; email?: string };
 type Person = { email: string; name: string; password: string };
 type Run = (work: () => Promise<unknown>, done: string) => Promise<void>;
 
-const field = 'p-2 rounded border border-slate-700 bg-slate-900 text-sm font-bold';
-const label = 'flex flex-col gap-1 text-[11px] uppercase tracking-wider font-black text-slate-400';
-const primary = 'px-4 py-2.5 rounded-lg bg-[#FFD700] text-black font-black uppercase tracking-wider text-xs disabled:opacity-50';
-const plain = 'px-3 py-2 rounded border border-slate-600 text-slate-300 font-black uppercase tracking-wider text-xs';
-const card = 'rounded-lg border border-slate-700 bg-slate-900 p-4 flex flex-wrap items-end gap-3';
-const heading = 'text-sm font-black uppercase tracking-wider text-slate-400';
-const errorBox = 'p-3 rounded border border-rose-500/40 bg-rose-500/10 text-rose-300 text-sm font-bold';
+const field = 'p-2 rounded-lg border border-line bg-surface text-sm font-bold focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30';
+const label = 'flex flex-col gap-1 text-[11px] uppercase tracking-wider font-bold text-muted';
+const primary = 'px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-700 text-white font-bold uppercase tracking-wider text-xs disabled:opacity-50';
+const plain = 'px-3 py-2 rounded-lg border border-line bg-surface text-fg hover:border-brand-400 font-bold uppercase tracking-wider text-xs';
+const onBar = 'px-3 py-2 rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 font-bold uppercase tracking-wider text-xs';
+const card = 'rounded-xl border border-line bg-surface shadow-sm p-4 flex flex-wrap items-end gap-3';
+const heading = 'text-sm font-bold uppercase tracking-wider text-muted';
+const errorBox = 'p-3 rounded-lg border border-rose-300 bg-rose-50 text-rose-800 text-sm font-bold';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // End dates are whole days: entered as a date, sent as the end of that day (UTC), shown as the date.
@@ -39,17 +40,17 @@ const NO_PERSON: Person = { email: '', name: '', password: '' };
 
 function Table({ head, rows, empty }: { head: string[]; rows: React.ReactNode[][] | null; empty: string }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-800">
+    <div className="overflow-x-auto rounded-xl border border-line bg-surface shadow-sm">
       <table className="w-full text-sm">
-        <thead className="bg-slate-900 text-slate-400 text-[11px] uppercase tracking-wider">
-          <tr>{head.map((h) => <th key={h} className="text-left p-3 font-black whitespace-nowrap">{h}</th>)}</tr>
+        <thead className="bg-sunken text-muted text-[11px] uppercase tracking-wider">
+          <tr>{head.map((h) => <th key={h} className="text-left p-3 font-bold whitespace-nowrap">{h}</th>)}</tr>
         </thead>
-        <tbody className="divide-y divide-slate-800">
+        <tbody className="divide-y divide-line">
           {rows?.map((cells, i) => (
             <tr key={i}>{cells.map((c, j) => <td key={j} className="p-3 align-top">{c}</td>)}</tr>
           ))}
           {!rows?.length && (
-            <tr><td colSpan={head.length} className="p-6 text-center text-slate-500">{rows ? empty : 'Loading…'}</td></tr>
+            <tr><td colSpan={head.length} className="p-6 text-center text-muted">{rows ? empty : 'Loading…'}</td></tr>
           )}
         </tbody>
       </table>
@@ -95,8 +96,8 @@ function Audit({ api, orgId, names }: { api: PlatformApi; orgId?: string; names:
             <span className="whitespace-nowrap text-xs">{new Date(a.at).toLocaleString()}</span>,
             <span className="text-xs">{a.actorEmail ?? name(a.actorId)}</span>,
             ...(orgId ? [] : [<span className="text-xs">{a.orgName ?? name(a.orgId)}</span>]),
-            <span className="whitespace-nowrap font-black">{a.action}</span>,
-            <span className="font-mono text-xs break-all text-slate-300">
+            <span className="whitespace-nowrap font-bold">{a.action}</span>,
+            <span className="font-mono text-xs break-all text-fg">
               {a.target ? `${a.targetEmail ?? name(a.target)} ` : ''}{a.details == null ? '' : JSON.stringify(a.details)}
             </span>,
           ])}
@@ -252,7 +253,7 @@ function OrgPage({ api, org, plans, me, version, busy, run }: {
             </label>
           )}
           {takesDate && action !== 'extend' && !ends && (
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-300 pb-2">
+            <label className="flex items-center gap-2 text-xs font-bold text-fg pb-2">
               <input type="checkbox" checked={noEnd} onChange={(e) => setNoEnd(e.target.checked)} /> Remove the end date
             </label>
           )}
@@ -343,12 +344,12 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
       {open && (
         <div className="flex items-center gap-4">
           <button onClick={() => go(null)} className={plain}>← All organizations</button>
-          <h1 className="text-lg font-black">{open.name}</h1>
+          <h1 className="text-lg font-bold">{open.name}</h1>
         </div>
       )}
       {error && <div className={errorBox}>{error}</div>}
       {notice && (
-        <div className="p-3 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-sm font-bold">{notice}</div>
+        <div className="p-3 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-sm font-bold">{notice}</div>
       )}
       {open ? (
         <OrgPage key={open.id} api={api} org={open} plans={plans} me={me} version={version} busy={busy} run={run} />
@@ -365,7 +366,7 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
               head={['Name', 'Plan', 'Status', 'Access', 'End date', 'Members']}
               empty="No organizations yet."
               rows={orgs && orgs.map((o) => [
-                <button onClick={() => go(o.id)} className="font-black underline text-left">{o.name}</button>,
+                <button onClick={() => go(o.id)} className="font-bold underline text-left">{o.name}</button>,
                 o.plan ?? '—', o.status ?? 'No subscription', access(o.access), day(o.endsAt), o.members,
               ])}
             />
@@ -377,7 +378,9 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
   );
 }
 
-function SignIn({ client, title, onIn }: { client: SupabaseClient | null; title: string; onIn: (u: User) => void }) {
+function SignIn({ client, title, logo, onIn }: {
+  client: SupabaseClient | null; title: string; logo?: React.ReactNode; onIn: (u: User) => void;
+}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -395,15 +398,15 @@ function SignIn({ client, title, onIn }: { client: SupabaseClient | null; title:
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
+    <div className="strata-bg min-h-screen flex items-center justify-center p-6">
       <form onSubmit={submit} className="w-full max-w-sm flex flex-col gap-3">
-        <h1 className="text-2xl font-black tracking-tight">{title}</h1>
-        <p className="text-sm text-slate-400 font-semibold mb-3">Platform administrator sign-in.</p>
+        <h1 className="text-2xl font-bold tracking-tight">{logo ?? title}</h1>
+        <p className="text-sm text-muted font-semibold mb-3">Platform administrator sign-in.</p>
         <input type="email" required placeholder="Email" autoComplete="username" value={email}
-               onChange={(e) => setEmail(e.target.value)} className="p-3 rounded border-2 border-white/20 bg-black font-bold" />
+               onChange={(e) => setEmail(e.target.value)} className="p-3 rounded-lg border border-line bg-surface shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 font-bold" />
         <input type="password" required placeholder="Password" autoComplete="current-password" value={password}
-               onChange={(e) => setPassword(e.target.value)} className="p-3 rounded border-2 border-white/20 bg-black font-bold" />
-        {error && <p className="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded p-2">{error}</p>}
+               onChange={(e) => setPassword(e.target.value)} className="p-3 rounded-lg border border-line bg-surface shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 font-bold" />
+        {error && <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 rounded-lg p-2">{error}</p>}
         <button type="submit" disabled={busy} className={`mt-1 py-3 ${primary}`}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <ForgotPassword client={client} redirectTo={new URL('admin.html', window.location.href).href} />
       </form>
@@ -411,7 +414,10 @@ function SignIn({ client, title, onIn }: { client: SupabaseClient | null; title:
   );
 }
 
-export default function PlatformApp({ api, client, title }: { api: PlatformApi; client: SupabaseClient | null; title: string }) {
+/** `logo`, when given, stands for the title on the sign-in screen and the top bar (drawn in white there). */
+export default function PlatformApp({ api, client, title, logo }: {
+  api: PlatformApi; client: SupabaseClient | null; title: string; logo?: React.ReactNode;
+}) {
   // undefined: not known yet.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [admin, setAdmin] = useState<boolean | undefined>(undefined);
@@ -445,24 +451,24 @@ export default function PlatformApp({ api, client, title }: { api: PlatformApi; 
     setUser(null);
   };
 
-  if (user === null) return <SignIn client={client} title={title} onIn={setUser} />;
+  if (user === null) return <SignIn client={client} title={title} logo={logo} onIn={setUser} />;
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <header className="border-b border-slate-800 bg-slate-900 px-6 py-4 flex items-center gap-4 flex-wrap">
-        <h1 className="text-lg font-black">{title}</h1>
-        <span className="text-xs text-slate-400 font-semibold">Platform console</span>
+    <div className="min-h-screen bg-canvas text-fg">
+      <header className="bg-navy-900 text-white [--br-accent:var(--color-brand-300)] px-6 py-3.5 flex items-center gap-4 flex-wrap shadow-md">
+        <h1 className="text-lg font-bold">{logo ?? title}</h1>
+        {!logo && <span className="text-xs text-slate-300 font-medium">Platform console</span>}
         {user && (
           <>
-            <span className="text-xs text-slate-400 font-semibold ml-auto">{user.email}</span>
-            <button onClick={() => setPasswordOpen((o) => !o)} className={plain}>Password</button>
-            <button onClick={signOut} className={plain}>Sign out</button>
+            <span className="text-xs text-slate-300 font-medium ml-auto">{user.email}</span>
+            <button onClick={() => setPasswordOpen((o) => !o)} className={onBar}>Password</button>
+            <button onClick={signOut} className={onBar}>Sign out</button>
           </>
         )}
       </header>
       {user && passwordOpen && <div className="p-6 max-w-sm"><ChangePassword client={client} /></div>}
       {user && admin === true ? <Console key={user.id} api={api} me={user} /> : (
         <div className="p-6 flex flex-col gap-3">
-          {admin === undefined && <p className="text-slate-500">Checking…</p>}
+          {admin === undefined && <p className="text-muted">Checking…</p>}
           {admin === false && !error && <p className="font-bold">This account is not a platform administrator.</p>}
           {error && <div className={errorBox}>Could not check whether this account is a platform administrator: {error}</div>}
         </div>

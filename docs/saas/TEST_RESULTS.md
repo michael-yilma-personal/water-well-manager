@@ -153,3 +153,11 @@ One entry per run that counted, newest first. Format and rules: `docs/saas/WORKF
 | 125 | T-1 after implementation | working tree; `saas-members` from it deployed to staging | `scripts/gate.sh full` (Developer, Lead quick); every suite of `npm run test:e2e`, the seven `e2e/saas` suites, a rendered drive of the six criteria against a staging build (Test Engineer) | **Gate green. Drive 28 of 28. Suites green** except: `parked_badge` 8 of 14 and `run_e2e.py` failing at boot, both the same on `main` (RF-176); `tenant_isolation` 1269 of 1273, the four checks of "one organization, five accounts" (RF-177, owner's data) | Ten suites updated from native dialogs to the in-page dialog (`answer_dialog` in `e2e/_target.py`); no assertion loosened (SR31). |
 | 126 | T-1 after RF-171 to RF-174 | working tree | `scripts/gate.sh full` (Developer); drive 39 of 39 with the RF-171 to RF-174 checks; signout 15, offline_sync 10, cancel_pipe 11, edit_pipe 16, crew 16, data_logger 14, admin_readonly 6, field_orgs 45, platform 33, members 47; unit 376 of 376 (Test Engineer, `answer_dialog` hardened for RF-178) | **All pass** | |
 | 127 | T-1 after RF-179 | working tree | `scripts/gate.sh full` (Developer); edit_pipe 16/16, edit_pipe_live 21/21, admin_readonly 6/6, data_logger 14/14, cancel_pipe 11/11 (Lead) | **All pass** | Final review SR32: no findings. |
+
+## 2026-11-29 — BoreRecord rebrand (B-1)
+
+| # | What | Build | How | Result | Notes |
+|---|---|---|---|---|---|
+| 128 | B-1 tests first | working tree on `brand/borerecord` | `src/brand.test.ts`, `scripts/gate.sh quick` | **Red, as intended**: the 4 brand tests | |
+| 129 | B-1 after implementation | working tree, staging build | `scripts/gate.sh full`; signout 15, crew 16, cancel_pipe 11, edit_pipe 16, pause_pipe 22, data_logger 14, admin_readonly 6, header_layout pass, platform 33, field_orgs 45; theme drive 7/7 (Test Engineer) | **All pass** except `run_e2e.py` at boot (RF-176, unchanged) | `run_e2e.py` theme check and one outbox unit test updated to the new default. |
+| 130 | B-1 after RF-181 to RF-183 | working tree | `scripts/gate.sh full` (Developer), quick (Lead); screenshots checked | **Green** | |

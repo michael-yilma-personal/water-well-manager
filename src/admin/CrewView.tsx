@@ -8,6 +8,7 @@ import { ArrowLeft, RefreshCw, RotateCcw, UserPlus, UserX } from 'lucide-react';
 import { saas } from './saas';
 import type { Member } from '../saas/api';
 import { askConfirm } from '../saas/confirm';
+import { BrandMark } from '../ui/Brand';
 
 /**
  * Add and remove the members of the active organization.
@@ -68,57 +69,57 @@ function AddForm({ orgId, onAdded }: { orgId: string; onAdded: (notice: string) 
     return (
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FFD700] text-black font-black uppercase tracking-wider text-xs"
+        className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-700 text-white font-bold uppercase tracking-wider text-xs"
       >
         <UserPlus className="w-4 h-4" /> Add crew member
       </button>
     );
   }
 
-  const field = 'w-full p-2.5 rounded bg-slate-800 border border-slate-600 text-sm font-semibold';
+  const field = 'w-full p-2.5 rounded-lg bg-surface border border-line text-sm font-semibold';
 
   return (
-    <form onSubmit={submit} className="w-full rounded-lg border border-slate-700 bg-slate-900 p-4">
+    <form onSubmit={submit} className="w-full rounded-lg border border-line bg-surface p-4">
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        <label className="text-[11px] uppercase tracking-wider font-black text-slate-400">
+        <label className="text-[11px] uppercase tracking-wider font-bold text-muted">
           Email
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
                  autoComplete="off" className={`mt-1 ${field}`} />
         </label>
-        <label className="text-[11px] uppercase tracking-wider font-black text-slate-400">
+        <label className="text-[11px] uppercase tracking-wider font-bold text-muted">
           Temporary password
           <input type="password" required minLength={8} value={password}
                  onChange={(e) => setPassword(e.target.value)} autoComplete="new-password"
                  placeholder="at least 8 characters" className={`mt-1 ${field}`} />
         </label>
-        <label className="text-[11px] uppercase tracking-wider font-black text-slate-400">
+        <label className="text-[11px] uppercase tracking-wider font-bold text-muted">
           Full name
           <input type="text" required value={name} onChange={(e) => setName(e.target.value)}
                  placeholder="Joe Kamau" className={`mt-1 ${field}`} />
         </label>
-        <label className="text-[11px] uppercase tracking-wider font-black text-slate-400">
+        <label className="text-[11px] uppercase tracking-wider font-bold text-muted">
           Badge number
           <input type="text" value={badge} onChange={(e) => setBadge(e.target.value)}
                  placeholder="DRL-110" className={`mt-1 ${field}`} />
         </label>
-        <label className="text-[11px] uppercase tracking-wider font-black text-slate-400">
+        <label className="text-[11px] uppercase tracking-wider font-bold text-muted">
           Role
           <select value={role} onChange={(e) => setRole(e.target.value)} className={`mt-1 ${field}`}>
             {ROLES.map((r) => <option key={r}>{r}</option>)}
           </select>
         </label>
         <div className="flex items-end">
-          <p className="text-[11px] text-slate-400 font-semibold leading-snug">{ROLE_HELP[role]}</p>
+          <p className="text-[11px] text-muted font-semibold leading-snug">{ROLE_HELP[role]}</p>
         </div>
       </div>
 
       {error && (
-        <p className="mt-3 text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded p-2">
+        <p className="mt-3 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 rounded-lg p-2">
           {error}
         </p>
       )}
 
-      <p className="mt-3 text-[11px] text-slate-500 font-semibold">
+      <p className="mt-3 text-[11px] text-muted font-semibold">
         Give them this password directly. They sign in once on their phone where
         there is signal, and the device stays linked afterwards. If the email
         already has an account, the person is invited instead and keeps their
@@ -127,11 +128,11 @@ function AddForm({ orgId, onAdded }: { orgId: string; onAdded: (notice: string) 
 
       <div className="mt-3 flex gap-2">
         <button type="submit" disabled={busy}
-                className="px-4 py-2.5 rounded-lg bg-[#FFD700] text-black font-black uppercase tracking-wider text-xs disabled:opacity-50">
+                className="px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-700 text-white font-bold uppercase tracking-wider text-xs disabled:opacity-50">
           {busy ? 'Creating…' : 'Create account'}
         </button>
         <button type="button" onClick={() => { setOpen(false); setError(null); }}
-                className="px-4 py-2.5 rounded-lg border border-slate-600 text-slate-300 font-black uppercase tracking-wider text-xs">
+                className="px-4 py-2.5 rounded-lg border border-line text-fg font-bold uppercase tracking-wider text-xs">
           Cancel
         </button>
       </div>
@@ -227,30 +228,31 @@ export function CrewView({
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <header className="border-b border-slate-800 bg-slate-900 px-6 py-4 flex items-center gap-4 flex-wrap">
-        <button onClick={onBack} className="flex items-center gap-1.5 text-slate-300 font-bold text-sm">
+    <div className="min-h-screen bg-canvas text-fg">
+      <header className="bg-navy-900 text-white px-6 py-3.5 flex items-center gap-4 flex-wrap shadow-md">
+        <BrandMark className="w-7 text-white" />
+        <button onClick={onBack} className="flex items-center gap-1.5 text-slate-200 hover:text-white font-bold text-sm">
           <ArrowLeft className="w-4 h-4" /> Boreholes
         </button>
-        <h1 className="text-lg font-black">Crew</h1>
-        <span className="text-sm font-black text-[#FFD700]">{orgName}</span>
-        <span className="text-xs text-slate-400 font-semibold">
+        <h1 className="text-lg font-bold">Crew</h1>
+        <span className="text-sm font-bold text-brand-300">{orgName}</span>
+        <span className="text-xs text-slate-300 font-medium">
           Accounts that can sign in and log work
         </span>
         <button onClick={load} disabled={busy} title="Reload"
-                className="ml-auto p-2 rounded bg-slate-800 border border-slate-700 disabled:opacity-50">
+                className="ml-auto p-2 rounded-lg bg-white/10 border border-white/15 text-white hover:bg-white/20 disabled:opacity-50">
           <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
         </button>
       </header>
 
       <div className="p-6 flex flex-col gap-4">
         {error && (
-          <div className="p-3 rounded border border-rose-500/40 bg-rose-500/10 text-rose-300 text-sm font-bold">
+          <div className="p-3 rounded-lg border border-rose-300 bg-rose-50 text-rose-800 text-sm font-bold">
             {error}
           </div>
         )}
         {notice && (
-          <div className="p-3 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-sm font-bold flex justify-between gap-3">
+          <div className="p-3 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-sm font-bold flex justify-between gap-3">
             <span>{notice}</span>
             <button onClick={() => setNotice(null)} className="uppercase text-xs underline">Dismiss</button>
           </div>
@@ -259,22 +261,22 @@ export function CrewView({
         <AddForm orgId={orgId} onAdded={(text) => { setNotice(text); load(); }} />
 
         {busy && crew && (
-          <p role="status" className="text-xs font-black uppercase tracking-wider text-cyan-300 animate-pulse">Updating…</p>
+          <p role="status" className="text-xs font-bold uppercase tracking-wider text-cyan-700 animate-pulse">Updating…</p>
         )}
-        <div className={`overflow-x-auto rounded-lg border border-slate-800 ${busy && crew ? 'opacity-50' : ''}`}>
+        <div className={`overflow-x-auto rounded-xl border border-line bg-surface shadow-sm ${busy && crew ? 'opacity-50' : ''}`}>
           <table className="w-full text-sm">
-            <thead className="bg-slate-900 text-slate-400 text-[11px] uppercase tracking-wider">
+            <thead className="bg-sunken text-muted text-[11px] uppercase tracking-wider">
               <tr>
                 {['Name', 'Email', 'Role', 'Badge', 'Records', 'Last sign-in', 'Status', ''].map((h) => (
-                  <th key={h} className="text-left p-3 font-black whitespace-nowrap">{h}</th>
+                  <th key={h} className="text-left p-3 font-bold whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-line">
               {(crew ?? []).map((m) => (
-                <tr key={m.id} className={m.status === 'deactivated' ? 'opacity-50' : 'hover:bg-slate-900/60'}>
-                  <td className="p-3 font-black whitespace-nowrap">
-                    {m.name || '—'}{m.isSelf && <span className="ml-2 text-[10px] text-slate-500">(you)</span>}
+                <tr key={m.id} className={m.status === 'deactivated' ? 'opacity-50' : 'hover:bg-sunken'}>
+                  <td className="p-3 font-bold whitespace-nowrap">
+                    {m.name || '—'}{m.isSelf && <span className="ml-2 text-[10px] text-muted">(you)</span>}
                   </td>
                   <td className="p-3">{m.email}</td>
                   <td className="p-3 whitespace-nowrap">
@@ -283,35 +285,35 @@ export function CrewView({
                     ) : (
                       <select value={m.role} aria-label={`Role for ${label(m)}`}
                               onChange={(e) => changeRole(m, e.target.value)}
-                              className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-sm font-bold">
+                              className="bg-surface border border-line rounded-lg px-2 py-1 text-sm font-bold">
                         {ROLES.map((r) => <option key={r}>{r}</option>)}
                       </select>
                     )}
                   </td>
                   <td className="p-3 whitespace-nowrap">{m.badgeNumber || '—'}</td>
                   <td className="p-3">{m.records}</td>
-                  <td className="p-3 whitespace-nowrap text-xs text-slate-400">
+                  <td className="p-3 whitespace-nowrap text-xs text-muted">
                     {m.lastSignInAt ? new Date(m.lastSignInAt).toLocaleString() : 'never'}
                   </td>
-                  <td className="p-3 whitespace-nowrap text-xs font-black">
+                  <td className="p-3 whitespace-nowrap text-xs font-bold">
                     {m.status === 'deactivated'
-                      ? <span className="text-amber-400">Disabled</span>
+                      ? <span className="text-amber-700">Disabled</span>
                       : m.status === 'invited'
-                        ? <span className="text-blue-300">Invited</span>
-                        : <span className="text-emerald-400">Active</span>}
+                        ? <span className="text-blue-700">Invited</span>
+                        : <span className="text-emerald-700">Active</span>}
                   </td>
                   <td className="p-3 text-right whitespace-nowrap">
                     {m.isSelf ? (
-                      <span className="text-slate-600 text-xs">—</span>
+                      <span className="text-muted/70 text-xs">—</span>
                     ) : m.status === 'deactivated' ? (
                       <button onClick={() => reactivate(m)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-emerald-500/40 text-emerald-300 text-xs font-black uppercase">
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 text-emerald-700 text-xs font-bold uppercase">
                         <RotateCcw className="w-3.5 h-3.5" /> Restore
                       </button>
                     ) : (
                       <button onClick={() => remove(m)}
                               title={readOnly || m.records > 0 ? 'Deactivates the membership; records are kept' : 'Removes them from this organization'}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-rose-500/40 text-rose-300 text-xs font-black uppercase">
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-500/40 text-rose-700 text-xs font-bold uppercase">
                         <UserX className="w-3.5 h-3.5" /> {readOnly || m.records > 0 ? 'Disable' : 'Delete'}
                       </button>
                     )}
@@ -319,13 +321,13 @@ export function CrewView({
                 </tr>
               ))}
               {!crew && !error && (
-                <tr><td colSpan={8} className="p-8 text-center text-slate-500">Loading…</td></tr>
+                <tr><td colSpan={8} className="p-8 text-center text-muted">Loading…</td></tr>
               )}
             </tbody>
           </table>
         </div>
 
-        <p className="text-[11px] text-slate-500 font-semibold max-w-3xl">
+        <p className="text-[11px] text-muted font-semibold max-w-3xl">
           Someone who has logged work is disabled rather than deleted: their pipe
           records name them. Disabling is reversible. Neither changes the
           person&apos;s account or password, or their place in any other organization.

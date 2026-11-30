@@ -45,18 +45,10 @@ export const PausePipeModal: React.FC<PausePipeModalProps> = ({
       label="Pause drilling"
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden ${
-          sunlightMode
-            ? 'bg-zinc-950 border-amber-400 text-amber-300'
-            : 'bg-slate-900 border-slate-700 text-white'
-        }`}
+        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden bg-surface border-line text-fg`}
       >
         <div
-          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between ${
-            sunlightMode
-              ? 'bg-amber-400 text-black border-amber-500'
-              : 'bg-amber-500 text-black border-amber-600'
-          }`}
+          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-amber-400 text-ink border-amber-500`}
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-black/15 flex items-center justify-center">
@@ -90,11 +82,7 @@ export const PausePipeModal: React.FC<PausePipeModalProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Fuel bowser 30 min out"
-              className={`w-full p-3 rounded-xl border font-bold ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-amber-400 text-amber-300 placeholder-amber-500/50'
-                  : 'bg-slate-800 border-slate-600 text-white placeholder-slate-400'
-              }`}
+              className={`w-full p-3 rounded-xl border font-bold bg-surface border-line text-fg placeholder:text-muted`}
             />
           </div>
 
@@ -108,11 +96,7 @@ export const PausePipeModal: React.FC<PausePipeModalProps> = ({
                   key={reason}
                   type="button"
                   onClick={() => choose(reason)}
-                  className={`min-h-[64px] px-3 py-3 rounded-xl border-2 font-black text-sm text-left leading-tight active:scale-95 transition-colors ${
-                    sunlightMode
-                      ? 'bg-zinc-900 border-amber-400 text-amber-300 hover:bg-zinc-800'
-                      : 'bg-slate-800 border-slate-600 hover:border-amber-400 hover:bg-slate-700'
-                  }`}
+                  className={`min-h-[64px] px-3 py-3 rounded-xl border font-black text-sm text-left leading-tight active:scale-95 transition-colors bg-surface border-line text-fg hover:border-brand-400`}
                 >
                   {reason}
                 </button>

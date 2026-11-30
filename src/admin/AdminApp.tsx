@@ -34,6 +34,10 @@ import {
 import { signIn, signOut, getSession } from '../services/auth';
 import { EditPipeModal } from '../components/modals/EditPipeModal';
 import { CrewView } from './CrewView';
+import { BrandLockup, BrandMark } from '../ui/Brand';
+
+// Controls on the navy top bar.
+const onNavy = 'rounded-lg bg-white/10 border border-white/15 text-white hover:bg-white/20';
 import { getSupabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { FORBIDDEN_EVENT, dashboardUrl, saas } from './saas';
 import { ChangePassword, ForgotPassword, RecoverPassword } from '../saas/PasswordForms';
@@ -99,14 +103,16 @@ function SignIn({ onIn }: { onIn: () => void }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+    <div className="strata-bg min-h-screen bg-canvas text-fg flex items-center justify-center p-6">
       <form onSubmit={submit} className="w-full max-w-sm flex flex-col gap-3">
-        <h1 className="text-2xl font-black tracking-tight">Drilling Records</h1>
-        <p className="text-sm text-slate-400 font-semibold mb-3">
+        <h1 className="text-2xl mb-2">
+          <BrandLockup product="Field · Office" className="w-56" />
+        </h1>
+        <p className="text-sm text-muted font-semibold mb-3">
           Administrator sign-in.
         </p>
         {!isSupabaseConfigured() && (
-          <div className="p-3 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold">
+          <div className="p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold">
             No Supabase project is configured for this build.
           </div>
         )}
@@ -117,7 +123,7 @@ function SignIn({ onIn }: { onIn: () => void }) {
           autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="p-3 rounded border-2 border-white/20 bg-black font-bold"
+          className="p-3 rounded-lg border border-line bg-surface shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 font-bold"
         />
         <input
           type="password"
@@ -126,17 +132,17 @@ function SignIn({ onIn }: { onIn: () => void }) {
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="p-3 rounded border-2 border-white/20 bg-black font-bold"
+          className="p-3 rounded-lg border border-line bg-surface shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 font-bold"
         />
         {error && (
-          <p className="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded p-2">
+          <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 rounded-lg p-2">
             {error}
           </p>
         )}
         <button
           type="submit"
           disabled={busy}
-          className="mt-1 py-3 rounded-lg bg-[#FFD700] text-black font-black uppercase tracking-wider disabled:opacity-50"
+          className="mt-1 py-3 rounded-lg bg-brand hover:bg-brand-700 text-white font-bold uppercase tracking-wider disabled:opacity-50"
         >
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
@@ -152,12 +158,12 @@ export function Recovery({ client, session }: { client: SupabaseClient; session:
   // The session comes from the link's tokens only: this client keeps nothing.
   useEffect(() => { void session.then((ok) => setState(ok ? 'ready' : 'expired')); }, [session]);
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+    <div className="min-h-screen bg-canvas text-fg flex items-center justify-center p-6">
       <div className="w-full max-w-sm flex flex-col gap-3">
-        <h1 className="text-2xl font-black tracking-tight">Set a new password</h1>
-        {state === 'checking' && <p className="text-slate-500">Loading…</p>}
+        <h1 className="text-2xl font-bold tracking-tight">Set a new password</h1>
+        {state === 'checking' && <p className="text-muted">Loading…</p>}
         {state === 'expired' && (
-          <p className="text-sm font-bold text-rose-400">
+          <p className="text-sm font-bold text-rose-700">
             This link is invalid or has expired. Ask for a new one with “Forgot password?”.
           </p>
         )}
@@ -169,11 +175,11 @@ export function Recovery({ client, session }: { client: SupabaseClient; session:
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="rounded-lg border border-slate-700 bg-slate-900 p-3">
-      <div className="text-[10px] uppercase tracking-wider font-black text-slate-400">
+    <div className="rounded-lg border border-line bg-surface p-3">
+      <div className="text-[10px] uppercase tracking-wider font-bold text-muted">
         {label}
       </div>
-      <div className={`text-xl font-black ${tone ?? 'text-white'}`}>{value}</div>
+      <div className={`text-xl font-bold ${tone ?? 'text-fg'}`}>{value}</div>
     </div>
   );
 }
@@ -188,7 +194,7 @@ function PausedBadge({ pause }: { pause: AdminEvent }) {
   return (
     <span
       title={pause.title}
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/50 text-amber-300 text-[11px] font-black uppercase whitespace-nowrap"
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-bold uppercase whitespace-nowrap"
     >
       <Pause className="w-3 h-3 fill-current" />
       Paused since {new Date(pause.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -212,8 +218,8 @@ function EventPhoto({ event, orgId }: { event: AdminEvent; orgId: string }) {
     };
   }, [event.photoPath, event.createdBy, orgId]);
 
-  if (!event.photoPath) return <span className="text-slate-600">—</span>;
-  if (!url) return <span className="text-slate-500 text-xs">loading…</span>;
+  if (!event.photoPath) return <span className="text-muted/70">—</span>;
+  if (!url) return <span className="text-muted text-xs">loading…</span>;
 
   return (
     <>
@@ -222,14 +228,14 @@ function EventPhoto({ event, orgId }: { event: AdminEvent; orgId: string }) {
         alt="Site photo"
         title="Click to view full size"
         onClick={async () => setFull(await signedPhotoUrl(orgId, event.createdBy, event.photoPath!, 'full'))}
-        className="h-12 w-16 object-cover rounded border border-slate-600 cursor-zoom-in"
+        className="h-12 w-16 object-cover rounded-lg border border-line cursor-zoom-in"
       />
       {full && (
         <div
           onClick={() => setFull(null)}
           className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-6 cursor-zoom-out"
         >
-          <img src={full} alt="Site photo, full size" className="max-h-full max-w-full rounded" />
+          <img src={full} alt="Site photo, full size" className="max-h-full max-w-full rounded-lg" />
         </div>
       )}
     </>
@@ -291,16 +297,17 @@ function BoreholeDetail({
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <header className="border-b border-slate-800 bg-slate-900 px-6 py-4 flex items-center gap-4 flex-wrap">
-        <button onClick={onBack} className="flex items-center gap-1.5 text-slate-300 font-bold text-sm">
+    <div className="min-h-screen bg-canvas text-fg">
+      <header className="bg-navy-900 text-white px-6 py-3.5 flex items-center gap-4 flex-wrap shadow-md">
+        <BrandMark className="w-7 text-white" />
+        <button onClick={onBack} className="flex items-center gap-1.5 text-slate-200 hover:text-white font-bold text-sm">
           <ArrowLeft className="w-4 h-4" /> All boreholes
         </button>
-        <h1 className="text-lg font-black">{borehole.name}</h1>
-        <span className="text-xs text-slate-400 font-semibold">
+        <h1 className="text-lg font-bold">{borehole.name}</h1>
+        <span className="text-xs text-slate-300 font-medium">
           {borehole.project} · {borehole.client} · {borehole.rigName}
         </span>
-        <span className="text-xs text-slate-400 font-semibold ml-auto">
+        <span className="text-xs text-slate-300 font-medium ml-auto">
           Logged by {profiles.get(borehole.createdBy)?.name ?? 'unknown'}
         </span>
         <div className="flex gap-2">
@@ -308,7 +315,7 @@ function BoreholeDetail({
             onClick={() =>
               generateShiftReportPDF(exportable, live, (events ?? []).filter((e) => !e.deletedAt))
             }
-            className="flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800 border border-slate-600 text-xs font-black uppercase"
+            className={`flex items-center gap-1.5 px-3 py-2 ${onNavy} text-xs font-bold uppercase`}
           >
             <FileText className="w-4 h-4" /> PDF
           </button>
@@ -316,7 +323,7 @@ function BoreholeDetail({
             onClick={() =>
               generateBoreholeExcelReport(exportable, live, (events ?? []).filter((e) => !e.deletedAt))
             }
-            className="flex items-center gap-1.5 px-3 py-2 rounded bg-[#FFD700] text-black text-xs font-black uppercase"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand hover:bg-brand-700 text-white text-xs font-bold uppercase"
           >
             <Download className="w-4 h-4" /> Excel
           </button>
@@ -324,7 +331,7 @@ function BoreholeDetail({
       </header>
 
       {error && (
-        <div className="m-6 p-3 rounded border border-rose-500/40 bg-rose-500/10 text-rose-300 text-sm font-bold">
+        <div className="m-6 p-3 rounded-lg border border-rose-300 bg-rose-50 text-rose-800 text-sm font-bold">
           {error}
         </div>
       )}
@@ -337,25 +344,25 @@ function BoreholeDetail({
         <Stat
           label="Downtime"
           value={`${(nptMinutes / 60).toFixed(1)} hrs`}
-          tone={nptMinutes > 0 ? 'text-rose-400' : undefined}
+          tone={nptMinutes > 0 ? 'text-rose-700' : undefined}
         />
       </div>
 
       {ongoingPause && (
-        <div className="mx-6 mb-4 p-3 rounded border border-amber-500/50 bg-amber-500/10 text-amber-200 text-sm font-bold flex items-center gap-2 flex-wrap">
+        <div className="mx-6 mb-4 p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm font-bold flex items-center gap-2 flex-wrap">
           <Pause className="w-4 h-4 fill-current" />
           Drilling paused on pipe #{ongoingPause.details.pipeNumber ?? '?'} since{' '}
           {new Date(ongoingPause.timestamp).toLocaleString()} ·{' '}
           {ongoingPause.details.pauseReason ?? ongoingPause.title}
           {ongoingPause.details.notes ? ` · "${ongoingPause.details.notes}"` : ''}
-          <span className="text-amber-300/70 font-semibold">
+          <span className="text-amber-800/80 font-semibold">
             — {ongoingPause.operator}. As of the rig&apos;s last upload.
           </span>
         </div>
       )}
 
       {strikes.length > 0 && (
-        <div className="mx-6 mb-4 p-3 rounded border border-cyan-500/40 bg-cyan-500/10 text-cyan-200 text-sm font-bold">
+        <div className="mx-6 mb-4 p-3 rounded-lg border border-cyan-300 bg-cyan-50 text-cyan-900 text-sm font-bold">
           Water struck at{' '}
           {strikes.map((s) => `${s.endDepth.toFixed(1)}m`).join(', ')}
           {strikes[0].waterStrikeDetails?.flowRateLpm
@@ -365,37 +372,37 @@ function BoreholeDetail({
       )}
 
       <section className="px-6 pb-8">
-        <h2 className="text-sm font-black uppercase tracking-wider text-slate-400 mb-2">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-muted mb-2">
           Pipe log {pipes ? `(${live.length})` : ''}
         </h2>
-        <div className="overflow-x-auto rounded-lg border border-slate-800">
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface shadow-sm">
           <table className="w-full text-sm">
-            <thead className="bg-slate-900 text-slate-400 text-[11px] uppercase tracking-wider">
+            <thead className="bg-sunken text-muted text-[11px] uppercase tracking-wider">
               <tr>
                 {['#', 'Interval', 'Length', 'Drilling', 'Paused', 'Rate', 'Formation', 'Bit', 'Water', 'PSI', 'Operator', 'Remarks', ''].map(
                   (h) => (
-                    <th key={h} className="text-left p-2.5 font-black whitespace-nowrap">
+                    <th key={h} className="text-left p-2.5 font-bold whitespace-nowrap">
                       {h}
                     </th>
                   )
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-line">
               {(pipes ?? []).map((p) => (
                 <tr
                   key={p.id}
-                  className={p.deletedAt ? 'line-through opacity-40' : 'hover:bg-slate-900/60'}
+                  className={p.deletedAt ? 'line-through opacity-40' : 'hover:bg-sunken'}
                   title={p.deletedAt ? `Deleted ${new Date(p.deletedAt).toLocaleString()}` : undefined}
                 >
-                  <td className="p-2.5 font-black">#{p.pipeNumber}</td>
+                  <td className="p-2.5 font-bold">#{p.pipeNumber}</td>
                   <td className="p-2.5 whitespace-nowrap font-mono text-xs">
                     {p.startDepth.toFixed(1)}–{p.endDepth.toFixed(1)}m
                   </td>
                   <td className="p-2.5">{p.pipeLength.toFixed(2)}m</td>
                   <td className="p-2.5 whitespace-nowrap">{Math.round(p.durationSeconds / 60)} min</td>
                   <td
-                    className={`p-2.5 whitespace-nowrap ${p.pausedSeconds ? 'text-amber-300 font-bold' : 'text-slate-600'}`}
+                    className={`p-2.5 whitespace-nowrap ${p.pausedSeconds ? 'text-amber-700 font-bold' : 'text-muted/70'}`}
                     title={p.pauses?.map((x) => x.reason).join(', ')}
                   >
                     {p.pausedSeconds
@@ -415,9 +422,9 @@ function BoreholeDetail({
                   </td>
                   <td className="p-2.5 whitespace-nowrap">{p.operator}</td>
                   <td className="p-2.5 max-w-xs">
-                    {p.remarks || <span className="text-slate-600">—</span>}
+                    {p.remarks || <span className="text-muted/70">—</span>}
                     {p.editedAt && (
-                      <div className="text-[11px] text-blue-300 font-semibold mt-0.5">
+                      <div className="text-[11px] text-blue-700 font-semibold mt-0.5">
                         Edited by {profiles.get(p.editedBy ?? '')?.name ?? 'unknown'} ·{' '}
                         {new Date(p.editedAt).toLocaleString()}
                       </div>
@@ -428,7 +435,7 @@ function BoreholeDetail({
                       <button
                         onClick={() => setEditing(p)}
                         aria-label={`Edit pipe ${p.pipeNumber}`}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 border border-slate-600 text-xs font-black uppercase hover:border-blue-400"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface border border-line text-xs font-bold uppercase hover:border-brand-400"
                       >
                         <Pencil className="w-3.5 h-3.5" /> Edit
                       </button>
@@ -438,7 +445,7 @@ function BoreholeDetail({
               ))}
               {pipes && pipes.length === 0 && (
                 <tr>
-                  <td colSpan={13} className="p-6 text-center text-slate-500">
+                  <td colSpan={13} className="p-6 text-center text-muted">
                     No pipe records have reached the server for this borehole yet.
                   </td>
                 </tr>
@@ -461,23 +468,23 @@ function BoreholeDetail({
       />
 
       <section className="px-6 pb-12">
-        <h2 className="text-sm font-black uppercase tracking-wider text-slate-400 mb-2">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-muted mb-2">
           Downtime &amp; events {events ? `(${events.filter((e) => !e.deletedAt).length})` : ''}
         </h2>
-        <div className="overflow-x-auto rounded-lg border border-slate-800">
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface shadow-sm">
           <table className="w-full text-sm">
-            <thead className="bg-slate-900 text-slate-400 text-[11px] uppercase tracking-wider">
+            <thead className="bg-sunken text-muted text-[11px] uppercase tracking-wider">
               <tr>
                 {['When', 'Type', 'Title', 'Depth', 'Duration', 'Downtime', 'Operator', 'Photo'].map((h) => (
-                  <th key={h} className="text-left p-2.5 font-black whitespace-nowrap">
+                  <th key={h} className="text-left p-2.5 font-bold whitespace-nowrap">
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-line">
               {(events ?? []).map((e) => (
-                <tr key={e.id} className={e.deletedAt ? 'line-through opacity-40' : 'hover:bg-slate-900/60'}>
+                <tr key={e.id} className={e.deletedAt ? 'line-through opacity-40' : 'hover:bg-sunken'}>
                   <td className="p-2.5 whitespace-nowrap text-xs">
                     {new Date(e.timestamp).toLocaleString()}
                   </td>
@@ -486,14 +493,14 @@ function BoreholeDetail({
                   <td className="p-2.5 whitespace-nowrap">{e.depthAtEvent?.toFixed(1)}m</td>
                   <td className="p-2.5 whitespace-nowrap">
                     {isOngoingPause(e) ? (
-                      <span className="text-amber-300 font-black uppercase text-xs">Ongoing</span>
+                      <span className="text-amber-700 font-bold uppercase text-xs">Ongoing</span>
                     ) : e.durationMinutes ? (
                       formatMinutes(e.durationMinutes)
                     ) : (
                       '—'
                     )}
                   </td>
-                  <td className={`p-2.5 font-black ${e.isNPT ? 'text-rose-400' : 'text-slate-500'}`}>
+                  <td className={`p-2.5 font-bold ${e.isNPT ? 'text-rose-700' : 'text-muted'}`}>
                     {e.isNPT ? 'YES' : '—'}
                   </td>
                   <td className="p-2.5 whitespace-nowrap">{e.operator}</td>
@@ -504,7 +511,7 @@ function BoreholeDetail({
               ))}
               {events && events.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="p-6 text-center text-slate-500">
+                  <td colSpan={8} className="p-6 text-center text-muted">
                     No events logged.
                   </td>
                 </tr>
@@ -567,49 +574,51 @@ function BoreholeList({
   });
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <header className="border-b border-slate-800 bg-slate-900 px-6 py-4 flex items-center gap-4 flex-wrap">
-        <h1 className="text-lg font-black">Drilling Records</h1>
-        <span className="text-sm font-black text-[#FFD700]">{orgName}</span>
-        <span className="text-xs text-slate-400 font-semibold">
+    <div className="min-h-screen bg-canvas text-fg">
+      <header className="bg-navy-900 text-white px-6 py-3.5 flex items-center gap-4 flex-wrap shadow-md">
+        <h1 className="text-lg">
+          <BrandLockup product="Field · Office" className="w-36" productClassName="text-brand-300" />
+        </h1>
+        <span className="text-sm font-bold text-brand-300">{orgName}</span>
+        <span className="text-xs text-slate-300 font-medium">
           Every borehole reported from the field
         </span>
         <div className="ml-auto flex items-center gap-2">
           {switcher}
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-500" />
+            <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-300" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search project, client, rig, driller…"
-              className="pl-8 pr-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm w-72"
+              className="pl-8 pr-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder:text-slate-400 text-sm w-72 focus:outline-none focus:border-brand-300 focus:ring-2 focus:ring-brand-300/30"
             />
           </div>
           <button
             onClick={load}
             disabled={busy}
             title="Reload"
-            className="p-2 rounded bg-slate-800 border border-slate-700 disabled:opacity-50"
+            className={`p-2 ${onNavy} disabled:opacity-50`}
           >
             <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
           </button>
           {onOpenCrew && (
             <button
               onClick={onOpenCrew}
-              className="flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800 border border-slate-700 text-xs font-black uppercase"
+              className={`flex items-center gap-1.5 px-3 py-2 ${onNavy} text-xs font-bold uppercase`}
             >
               <Users className="w-4 h-4" /> Crew
             </button>
           )}
           <button
             onClick={() => setPasswordOpen((o) => !o)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800 border border-slate-700 text-xs font-black uppercase"
+            className={`flex items-center gap-1.5 px-3 py-2 ${onNavy} text-xs font-bold uppercase`}
           >
             <KeyRound className="w-4 h-4" /> Password
           </button>
           <button
             onClick={onSignOut}
-            className="flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800 border border-slate-700 text-xs font-black uppercase"
+            className={`flex items-center gap-1.5 px-3 py-2 ${onNavy} text-xs font-bold uppercase`}
           >
             <LogOut className="w-4 h-4" /> Sign out
           </button>
@@ -623,7 +632,7 @@ function BoreholeList({
       )}
 
       {error && (
-        <div className="m-6 p-3 rounded border border-rose-500/40 bg-rose-500/10 text-rose-300 text-sm font-bold">
+        <div className="m-6 p-3 rounded-lg border border-rose-300 bg-rose-50 text-rose-800 text-sm font-bold">
           {error}
         </div>
       )}
@@ -631,47 +640,47 @@ function BoreholeList({
       {notice && <div className="px-6 pt-6">{notice}</div>}
 
       <div className="p-6">
-        <div className="overflow-x-auto rounded-lg border border-slate-800">
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface shadow-sm">
           <table className="w-full text-sm">
-            <thead className="bg-slate-900 text-slate-400 text-[11px] uppercase tracking-wider">
+            <thead className="bg-sunken text-muted text-[11px] uppercase tracking-wider">
               <tr>
                 {['Borehole', 'Project', 'Client', 'Rig', 'Depth / Target', 'Status', 'Created by', 'Last received'].map(
                   (h) => (
-                    <th key={h} className="text-left p-3 font-black whitespace-nowrap">
+                    <th key={h} className="text-left p-3 font-bold whitespace-nowrap">
                       {h}
                     </th>
                   )
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-line">
               {filtered.map((b) => (
                 <tr
                   key={b.id}
                   onClick={() => onOpen(b)}
-                  className={`cursor-pointer hover:bg-slate-900/60 ${b.deletedAt ? 'line-through opacity-40' : ''}`}
+                  className={`cursor-pointer hover:bg-sunken ${b.deletedAt ? 'line-through opacity-40' : ''}`}
                 >
-                  <td className="p-3 font-black">{b.name}</td>
+                  <td className="p-3 font-bold">{b.name}</td>
                   <td className="p-3">{b.project}</td>
                   <td className="p-3">{b.client}</td>
                   <td className="p-3 whitespace-nowrap">{b.rigName}</td>
                   <td className="p-3 whitespace-nowrap">
                     {b.currentDepth.toFixed(1)} / {b.targetDepth} m
                   </td>
-                  <td className="p-3 uppercase text-xs font-black">
+                  <td className="p-3 uppercase text-xs font-bold">
                     {pauses.get(b.id) ? <PausedBadge pause={pauses.get(b.id)!} /> : b.status}
                   </td>
                   <td className="p-3 whitespace-nowrap">
                     {profiles.get(b.createdBy)?.name ?? '—'}
                   </td>
-                  <td className="p-3 whitespace-nowrap text-xs text-slate-400">
+                  <td className="p-3 whitespace-nowrap text-xs text-muted">
                     {new Date(b.receivedAt).toLocaleString()}
                   </td>
                 </tr>
               ))}
               {rows && filtered.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-slate-500">
+                  <td colSpan={8} className="p-8 text-center text-muted">
                     {rows.length === 0
                       ? 'No boreholes have synced from the field yet.'
                       : 'No boreholes match that search.'}
@@ -680,7 +689,7 @@ function BoreholeList({
               )}
               {!rows && !error && (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-slate-500">
+                  <td colSpan={8} className="p-8 text-center text-muted">
                     Loading…
                   </td>
                 </tr>
@@ -723,7 +732,7 @@ function Invitations({
       {invited.map((m) => (
         <div
           key={m.orgId}
-          className="p-3 rounded border border-blue-500/40 bg-blue-500/10 text-blue-200 text-sm font-bold flex items-center gap-3 flex-wrap"
+          className="p-3 rounded-lg border border-blue-300 bg-blue-50 text-blue-900 text-sm font-bold flex items-center gap-3 flex-wrap"
         >
           <span>
             You have been invited to join {m.name} as {m.role}.
@@ -731,25 +740,25 @@ function Invitations({
           <button
             onClick={() => answer(m.orgId, true)}
             disabled={busy}
-            className="px-3 py-1.5 rounded bg-[#FFD700] text-black text-xs font-black uppercase disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-700 text-white text-xs font-bold uppercase disabled:opacity-50"
           >
             Accept
           </button>
           <button
             onClick={() => answer(m.orgId, false)}
             disabled={busy}
-            className="px-3 py-1.5 rounded border border-slate-600 text-slate-300 text-xs font-black uppercase disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg border border-line text-fg text-xs font-bold uppercase disabled:opacity-50"
           >
             Decline
           </button>
-          <span className="basis-full text-xs font-semibold text-blue-200/80">
+          <span className="basis-full text-xs font-semibold text-blue-800">
             A phone still on app version 1.1.7 stops uploading new boreholes once you belong to two
             organizations, until the app is updated.
           </span>
         </div>
       ))}
       {error && (
-        <p className="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded p-2">
+        <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 rounded-lg p-2">
           {error}
         </p>
       )}
@@ -772,24 +781,26 @@ function OrgGate({
   onSignOut: () => void;
 }) {
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+    <div className="min-h-screen bg-canvas text-fg flex items-center justify-center p-6">
       <div className="w-full max-w-md flex flex-col gap-3">
-        <h1 className="text-2xl font-black tracking-tight">Drilling Records</h1>
-        <p className="text-sm text-slate-400 font-semibold">{message}</p>
+        <h1 className="text-2xl mb-2">
+          <BrandLockup product="Field · Office" className="w-52" />
+        </h1>
+        <p className="text-sm text-muted font-semibold">{message}</p>
         {choices.map((m) => (
           <button
             key={m.orgId}
             onClick={() => onChoose(m.orgId)}
-            className="p-3 rounded-lg border-2 border-white/20 bg-black text-left font-black"
+            className="p-3 rounded-lg border border-line bg-surface shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 text-left font-bold"
           >
             {m.name}
-            <span className="ml-2 text-xs text-slate-400 font-semibold">{m.role}</span>
+            <span className="ml-2 text-xs text-muted font-semibold">{m.role}</span>
           </button>
         ))}
         {invitations}
         <button
           onClick={onSignOut}
-          className="self-start flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800 border border-slate-700 text-xs font-black uppercase"
+          className="self-start flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-line text-xs font-bold uppercase"
         >
           <LogOut className="w-4 h-4" /> Sign out
         </button>
@@ -860,7 +871,7 @@ export default function AdminApp() {
   };
 
   if (session === 'checking') {
-    return <div className="min-h-screen bg-slate-950 text-slate-500 grid place-items-center">Loading…</div>;
+    return <div className="min-h-screen bg-canvas text-muted grid place-items-center">Loading…</div>;
   }
   if (session === 'out') return <SignIn onIn={() => setSession('in')} />;
 
@@ -868,7 +879,7 @@ export default function AdminApp() {
     return orgError ? (
       <OrgGate message={orgError} choices={[]} onChoose={() => {}} onSignOut={leave} />
     ) : (
-      <div className="min-h-screen bg-slate-950 text-slate-500 grid place-items-center">Loading…</div>
+      <div className="min-h-screen bg-canvas text-muted grid place-items-center">Loading…</div>
     );
   }
 
@@ -967,7 +978,7 @@ export default function AdminApp() {
             aria-label="Organization"
             value={current.orgId}
             onChange={(e) => choose(e.target.value)}
-            className="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm font-bold"
+            className={`px-3 py-2 ${onNavy} text-sm font-bold [&>option]:text-ink`}
           >
             {active.map((m) => (
               <option key={m.orgId} value={m.orgId}>
@@ -981,7 +992,7 @@ export default function AdminApp() {
         (subscription || invited) && (
           <>
             {subscription && (
-              <div className="mb-3 p-3 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 text-sm font-bold">
+              <div className="mb-3 p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm font-bold">
                 {subscription === 'grace'
                   ? `This organization's subscription ended on ${new Date(current.endsAt!).toLocaleDateString()}. Renew it to keep access.`
                   : "This organization's subscription has expired. Records can be read and exported, but not changed."}
