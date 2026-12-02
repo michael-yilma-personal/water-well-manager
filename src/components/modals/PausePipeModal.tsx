@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pause, X } from 'lucide-react';
 import { ModalShell } from '../../ui/ModalShell';
+import { FIELD } from '../../ui/field';
 import { PAUSE_REASONS } from '../../services/pipePause';
 
 interface PausePipeModalProps {
@@ -45,10 +46,10 @@ export const PausePipeModal: React.FC<PausePipeModalProps> = ({
       label="Pause drilling"
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden bg-surface border-line text-fg`}
+        className="w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden bg-surface border-line text-fg"
       >
         <div
-          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-amber-400 text-ink border-amber-500`}
+          className="px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-amber-400 text-ink border-amber-500"
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-black/15 flex items-center justify-center">
@@ -82,7 +83,7 @@ export const PausePipeModal: React.FC<PausePipeModalProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Fuel bowser 30 min out"
-              className={`w-full p-3 rounded-xl border font-bold bg-surface border-line text-fg placeholder:text-muted`}
+              className={`${FIELD} p-3`}
             />
           </div>
 
@@ -96,7 +97,7 @@ export const PausePipeModal: React.FC<PausePipeModalProps> = ({
                   key={reason}
                   type="button"
                   onClick={() => choose(reason)}
-                  className={`min-h-[64px] px-3 py-3 rounded-xl border font-black text-sm text-left leading-tight active:scale-95 transition-colors bg-surface border-line text-fg hover:border-brand-400`}
+                  className="min-h-[64px] px-3 py-3 rounded-xl border font-black text-sm text-left leading-tight active:scale-95 transition-colors bg-surface border-line text-fg hover:border-brand-400"
                 >
                   {reason}
                 </button>

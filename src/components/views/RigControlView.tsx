@@ -35,6 +35,14 @@ import {
 } from 'lucide-react';
 import { drillingSeconds, openPause } from '../../services/pipePause';
 
+const METRIC_CARD =
+  'border border-line bg-surface text-fg p-2 sm:p-4 flex flex-col justify-center items-center rounded-xl shadow-sm transition-colors';
+// START/END PIPE while it cannot be pressed.
+const PIPE_OFF =
+  'bg-slate-200 border-slate-300 text-slate-500 dark:bg-navy-800 dark:border-navy-700 dark:text-slate-500 cursor-not-allowed opacity-70';
+const EVENT_BTN =
+  'border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed bg-surface border-line text-fg shadow-sm';
+
 interface RigControlViewProps {
   activeBorehole: Borehole;
   activeTimer: ActivePipeTimer;
@@ -170,9 +178,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               the content needs 127-155px, so a locked 112px box clipped the
               "Target" line and let START PIPE overlap the cards. */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4 min-h-28 sm:min-h-36">
-            <div
-              className="border border-line bg-surface text-fg p-2 sm:p-4 flex flex-col justify-center items-center rounded-xl shadow-sm transition-colors"
-            >
+            <div className={METRIC_CARD}>
               <span className="type-label text-[10px] sm:text-[12px] uppercase font-semibold text-muted text-center">
                 Current Depth
               </span>
@@ -185,9 +191,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               </span>
             </div>
 
-            <div
-              className="border border-line bg-surface text-fg p-2 sm:p-4 flex flex-col justify-center items-center rounded-xl shadow-sm transition-colors"
-            >
+            <div className={METRIC_CARD}>
               <span className="type-label text-[10px] sm:text-[12px] uppercase font-semibold text-muted text-center">
                 Today&apos;s Progress
               </span>
@@ -200,9 +204,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               </span>
             </div>
 
-            <div
-              className="border border-line bg-surface text-fg p-2 sm:p-4 flex flex-col justify-center items-center rounded-xl shadow-sm transition-colors"
-            >
+            <div className={METRIC_CARD}>
               <span className="type-label text-[10px] sm:text-[12px] uppercase font-semibold text-muted text-center">
                 Drilling Rate
               </span>
@@ -248,7 +250,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               disabled={activeTimer.isActive || readOnly}
               className={`w-full sm:flex-1 touch-manipulation select-none min-h-[180px] sm:min-h-[220px] border-b-8 rounded-2xl flex flex-col items-center justify-center gap-2 sm:gap-4 p-4 active:border-b-0 active:translate-y-1 transition-colors duration-150 ${
                 activeTimer.isActive || readOnly
-                  ? 'bg-slate-200 border-slate-300 text-slate-500 dark:bg-navy-800 dark:border-navy-700 dark:text-slate-500 cursor-not-allowed opacity-70'
+                  ? PIPE_OFF
                   : 'bg-emerald-600 hover:bg-emerald-700 border-emerald-800 text-white shadow-lg shadow-emerald-900/20'
               }`}
             >
@@ -274,15 +276,11 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               disabled={!activeTimer.isActive}
               className={`w-full sm:flex-1 touch-manipulation select-none min-h-[180px] sm:min-h-[220px] border-b-8 rounded-2xl flex flex-col items-center justify-center gap-2 sm:gap-4 p-4 active:border-b-0 active:translate-y-1 transition-colors duration-150 ${
                 !activeTimer.isActive
-                  ? 'bg-slate-200 border-slate-300 text-slate-500 dark:bg-navy-800 dark:border-navy-700 dark:text-slate-500 cursor-not-allowed opacity-70'
+                  ? PIPE_OFF
                   : 'bg-red-600 hover:bg-red-700 border-red-800 text-white shadow-lg shadow-red-900/20'
               }`}
             >
-              <span
-                className={`text-4xl sm:text-6xl md:text-7xl font-black tracking-tighter leading-none ${
-                  activeTimer.isActive ? 'text-white' : 'text-slate-500'
-                }`}
-              >
+              <span className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tighter leading-none">
                 END PIPE
               </span>
               <span
@@ -402,9 +400,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Breakdown')}
               disabled={readOnly}
-              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                'bg-surface border-line text-fg shadow-sm hover:bg-red-50 hover:border-red-500 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-300'
-              }`}
+              className={`${EVENT_BTN} hover:bg-red-50 hover:border-red-500 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-300`}
             >
               <AlertTriangle className="w-4 h-4 mr-1.5 text-red-500 shrink-0" />
               Breakdown
@@ -413,9 +409,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Rod Connection')}
               disabled={readOnly}
-              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
-              }`}
+              className={`${EVENT_BTN} hover:border-brand-400`}
             >
               <Link2 className="w-4 h-4 mr-1.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
               Rod Conn.
@@ -424,9 +418,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Bit Change')}
               disabled={readOnly}
-              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
-              }`}
+              className={`${EVENT_BTN} hover:border-brand-400`}
             >
               <Wrench className="w-4 h-4 mr-1.5 text-amber-500 shrink-0" />
               Bit Change
@@ -435,9 +427,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Refueling')}
               disabled={readOnly}
-              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
-              }`}
+              className={`${EVENT_BTN} hover:border-brand-400`}
             >
               <Fuel className="w-4 h-4 mr-1.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               Refueling
@@ -446,9 +436,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Maintenance')}
               disabled={readOnly}
-              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
-              }`}
+              className={`${EVENT_BTN} hover:border-brand-400`}
             >
               <Wrench className="w-4 h-4 mr-1.5 text-purple-500 shrink-0" />
               Maintenance
@@ -457,7 +445,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Water Strike')}
               disabled={readOnly}
-              className="border font-extrabold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 shadow-sm bg-cyan-50 border-cyan-400 text-cyan-900 dark:bg-cyan-950 dark:border-cyan-500 dark:text-cyan-200"
+              className="border font-extrabold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm bg-cyan-50 border-cyan-400 text-cyan-900 dark:bg-cyan-950 dark:border-cyan-500 dark:text-cyan-200"
             >
               <Droplets className="w-4 h-4 mr-1.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
               Water Strike
@@ -466,9 +454,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Change Formation')}
               disabled={readOnly}
-              className={`border font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-                'bg-surface border-line text-fg shadow-sm hover:border-brand-400'
-              }`}
+              className={`${EVENT_BTN} hover:border-brand-400`}
             >
               <Layers className="w-4 h-4 mr-1.5 text-blue-500 shrink-0" />
               Formation
@@ -477,7 +463,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <button
               onClick={() => onOpenEventModal('Take Photo')}
               disabled={readOnly}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 shadow-sm"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm uppercase flex items-center justify-center p-2.5 min-h-[48px] rounded-xl transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
             >
               <Camera className="w-4 h-4 mr-1.5 shrink-0" />
               Take Photo

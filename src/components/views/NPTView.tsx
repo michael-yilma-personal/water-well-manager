@@ -47,7 +47,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
     <div className="flex flex-col flex-1 max-w-7xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-4 gap-4">
       {/* Header / Summary Card */}
       <div
-        className={`p-4 sm:p-5 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4 bg-surface border-line text-fg shadow-sm`}
+        className="p-4 sm:p-5 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4 bg-surface border-line text-fg shadow-sm"
       >
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-lg bg-red-600 text-white flex items-center justify-center font-black">
@@ -74,7 +74,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div
-          className={`border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm`}
+          className="border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm"
         >
           <span className="text-[10px] uppercase font-black opacity-60">
             Total Downtime
@@ -88,7 +88,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
         </div>
 
         <div
-          className={`border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm`}
+          className="border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm"
         >
           <span className="text-[10px] uppercase font-black opacity-60">
             Breakdowns Recorded
@@ -102,7 +102,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
         </div>
 
         <div
-          className={`border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm`}
+          className="border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm"
         >
           <span className="text-[10px] uppercase font-black opacity-60">
             Bit Replacements
@@ -116,7 +116,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
         </div>
 
         <div
-          className={`border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm`}
+          className="border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm"
         >
           <span className="text-[10px] uppercase font-black opacity-60">
             Water Strikes Logged
@@ -132,7 +132,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
 
       {/* Event Filter & Table */}
       <div
-        className={`rounded-xl border overflow-hidden bg-surface border-line shadow-sm`}
+        className="rounded-xl border overflow-hidden bg-surface border-line shadow-sm"
       >
         <div className="p-3 border-b border-line flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-black uppercase">
@@ -169,7 +169,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr
-                className={`border-b text-xs uppercase tracking-wider font-black bg-sunken text-muted border-line`}
+                className="border-b text-xs uppercase tracking-wider font-black bg-sunken text-muted border-line"
               >
                 <th className="p-3">Time & Date</th>
                 <th className="p-3">Event Type</th>
@@ -181,7 +181,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
               </tr>
             </thead>
             <tbody
-              className={`divide-y text-xs sm:text-sm font-bold divide-line text-fg`}
+              className="divide-y text-xs sm:text-sm font-bold divide-line text-fg"
             >
               {filtered.length === 0 ? (
                 <tr>
@@ -193,9 +193,9 @@ export const NPTView: React.FC<NPTViewProps> = ({
                 filtered.map((evt) => (
                   <tr
                     key={evt.id}
-                    className={`transition-colors hover:bg-sunken`}
+                    className="transition-colors hover:bg-sunken"
                   >
-                    <td className="p-3 font-mono text-xs">
+                    <td className="p-3 type-data text-xs">
                       {evt.timestamp.replace('T', ' ').slice(0, 16)}
                     </td>
                     <td className="p-3">
@@ -219,10 +219,10 @@ export const NPTView: React.FC<NPTViewProps> = ({
                           {evt.durationMinutes ?? 0} mins (NPT)
                         </span>
                       ) : (
-                        <span className="opacity-40">0 mins</span>
+                        <span className="text-muted">0 mins</span>
                       )}
                     </td>
-                    <td className="p-3 font-mono">
+                    <td className="p-3 type-data">
                       {evt.depthAtEvent ? `${evt.depthAtEvent}m` : '—'}
                     </td>
                     <td className="p-3 max-w-sm">

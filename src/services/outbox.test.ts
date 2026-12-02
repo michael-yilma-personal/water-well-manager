@@ -173,10 +173,13 @@ test('deleting a record that never uploaded cancels its pending upsert', async (
   assert.equal(ob.depth(), 0);
 });
 
-test('demo seed data is never enqueued', () => {
+test('demo seed data is never enqueued, and does not trigger a pointless drain', () => {
   harness();
   const ob = new Outbox();
+  let nudges = 0;
+  ob.subscribe(() => nudges++);
   ob.enqueue('upsert', 'borehole', uid('bh-2026-04'), { name: 'Kibera', isDemo: true });
+  assert.equal(nudges, 0);
   ob.enqueue('upsert', 'borehole', uid('bh-real'), { name: 'Real Site' });
 
   assert.equal(ob.depth(), 1, 'only the real borehole is queued');
@@ -208,15 +211,6 @@ test('enqueueing notifies subscribers so uploads can start immediately', async (
   off();
   ob.enqueue('upsert', 'pipeRecord', uid('p-2'), {});
   assert.equal(nudges, 2, 'unsubscribed listeners stop firing');
-});
-
-test('demo data does not trigger a pointless drain', () => {
-  harness();
-  const ob = new Outbox();
-  let nudges = 0;
-  ob.subscribe(() => nudges++);
-  ob.enqueue('upsert', 'borehole', uid('bh-2026-04'), { isDemo: true });
-  assert.equal(nudges, 0);
 });
 
 test('refuses to queue a record whose id is not a uuid', () => {

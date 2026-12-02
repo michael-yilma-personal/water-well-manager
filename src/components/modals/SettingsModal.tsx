@@ -7,6 +7,7 @@ import {
 } from '../../services/storage';
 import { X, Settings, Sun, Volume2, HardDrive, RefreshCw, AlertTriangle, Users } from 'lucide-react';
 import { ModalShell } from '../../ui/ModalShell';
+import { FIELD } from '../../ui/field';
 import { getSupabase } from '../../services/supabaseClient';
 import { ChangePassword } from '../../saas/PasswordForms';
 import { askConfirm } from '../../saas/confirm';
@@ -106,15 +107,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       label="Rig settings"
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-xl border shadow-2xl overflow-hidden bg-surface border-line text-fg`}
+        className="w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden bg-surface border-line text-fg"
       >
         {/* Header */}
         <div
-          className={`px-4 sm:px-6 py-4 border-b-2 flex items-center justify-between bg-navy-900 text-white border-navy-700`}
+          className="px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-navy-900 text-white border-navy-700"
         >
           <div className="flex items-center gap-3">
             <div
-              className={`p-2 rounded font-black text-sm bg-brand text-white`}
+              className="p-2 rounded font-black text-sm bg-brand text-white"
             >
               RIG-CONFIG
             </div>
@@ -191,7 +192,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <select
                 value={defaultFormation}
                 onChange={(e) => setDefaultFormation(e.target.value)}
-                className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
+                className={`${FIELD} p-2.5`}
               >
                 {FORMATION_OPTIONS.map((f) => (
                   <option key={f} value={f}>
@@ -209,7 +210,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onChange={(e) =>
                   setDefaultBitDiameter(Number(e.target.value))
                 }
-                className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
+                className={`${FIELD} p-2.5`}
               >
                 {BIT_DIAMETER_OPTIONS.map((d) => (
                   <option key={d} value={d}>
@@ -227,7 +228,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <select
               value={defaultBitType}
               onChange={(e) => setDefaultBitType(e.target.value)}
-              className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
+              className={`${FIELD} p-2.5`}
             >
               {BIT_TYPE_OPTIONS.map((b) => (
                 <option key={b} value={b}>

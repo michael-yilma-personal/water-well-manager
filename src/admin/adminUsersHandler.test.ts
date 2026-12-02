@@ -552,37 +552,6 @@ test('the caller is authorised from memberships read with the service key, befor
   assert.match(a.events[1], new RegExp(`^read:memberships:.*:user_id=${ADMIN}$`));
 });
 
-test('(Developer\'s choice) a failed lookup of the founding organization lets nobody in: 500, nothing written', async () => {
-  for (const [name, method, body] of REQUESTS(FRESH)) {
-    const a = await call(method, 'token-admin', body, (w) => { w.fail.founding = true; });
-    assert.equal(a.status, 500, name);
-    assert.deepEqual(a.writes, [], name);
-    assert.equal(a.body.users, undefined, name);
-  }
-});
-
-test('(Developer\'s choice) a failed lookup of the memberships lets nobody in and acts on nobody: 500, nothing written', async () => {
-  for (const [name, method, body] of REQUESTS(FRESH)) {
-    const a = await call(method, 'token-admin', body, (w) => { w.fail.memberships = true; });
-    assert.equal(a.status, 500, name);
-    assert.deepEqual(a.writes, [], name);
-    assert.equal(a.body.users, undefined, name);
-  }
-});
-
-test('a failed lookup of the TARGET\'s memberships, after the caller passed, changes nothing', async () => {
-  for (const [name, method, body] of TARGETED(FRESH)) {
-    world = newWorld();
-    // The first read of memberships (the caller's) succeeds; the second (the target's) fails.
-    let reads = 0;
-    Object.defineProperty(world.fail, 'memberships', { get: () => (reads += 1) > 1 });
-    const a = await callIn(method, 'token-admin', body);
-    assert.equal(reads, 2, `${name}: memberships were read ${reads} time(s)`);
-    assert.ok(a.status >= 500, `${name}: ${a.status}`);
-    assert.deepEqual(a.writes, [], name);
-  }
-});
-
 test('the preflight is answered without a session and touches nothing', async () => {
   const a = await call('OPTIONS', null);
   assert.equal(a.status, 200);
@@ -770,22 +739,6 @@ test('creating with a role outside the four, a short password or no email is 400
     const a = await call('POST', 'token-admin', bad);
     assert.equal(a.status, 400, JSON.stringify(bad));
     assert.deepEqual(a.writes, [], JSON.stringify(bad));
-  }
-});
-
-test('an Administrator cannot change their own role or remove their own account: 400, nothing written', async () => {
-  for (const [name, method, body] of [TARGETED(ADMIN)[0], TARGETED(ADMIN)[2]]) {
-    const a = await call(method, 'token-admin', body);
-    assert.equal(a.status, 400, name);
-    assert.deepEqual(a.writes, [], name);
-  }
-});
-
-test('... nor by sending their own id in upper case, which the database takes for the same id', async () => {
-  for (const [name, method, body] of [TARGETED(ADMIN.toUpperCase())[0], TARGETED(ADMIN.toUpperCase())[2]]) {
-    const a = await call(method, 'token-admin', body);
-    assert.deepEqual(a.writes, [], `${name}: wrote ${a.writes.join(' | ')}`);
-    assert.ok(a.status >= 400, `${name}: ${a.status}`);
   }
 });
 
@@ -1068,6 +1021,7 @@ for (const lookup of ['founding', 'memberships'] as const) {
           assertNoLeak(a, error, label);
           assert.deepEqual(a.writes, [], label);
           assert.equal(typeof a.body.error, 'string', `${label}: no message at all`);
+          assert.equal(a.body.users, undefined, `${label}: a list came back`);
           answers.push(a);
         }
         // A fixed message: the same whatever the database said.
@@ -1162,6 +1116,7 @@ for (const [how, spelled] of SPELLINGS) {
       const [name, method, plainBody] = SELF(ADMIN)[i];
       const plain = await call(method, 'token-admin', plainBody);
       assert.equal(plain.status, 400, `${name}, plain id`);
+      assert.deepEqual(plain.writes, [], `${name}, plain id: wrote ${plain.writes.join(' | ')}`);
       const a = await call(method, 'token-admin', SELF(spelled)[i][2]);
       assert.deepEqual(a.writes, [], `${name}: wrote ${a.writes.join(' | ')}`);
       assert.equal(a.status, 400, name);
