@@ -35,19 +35,22 @@ import { signIn, signOut, getSession } from '../services/auth';
 import { EditPipeModal } from '../components/modals/EditPipeModal';
 import { CrewView } from './CrewView';
 import { BrandLockup, BrandMark } from '../ui/Brand';
-
-// Controls on the navy top bar.
-const onNavy = 'rounded-lg bg-white/10 border border-white/15 text-white hover:bg-white/20';
 import { getSupabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { FORBIDDEN_EVENT, dashboardUrl, saas } from './saas';
 import { ChangePassword, ForgotPassword, RecoverPassword } from '../saas/PasswordForms';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Membership } from '../saas/api';
 import { mayActivate, rememberOrg, rememberedOrg, resolveActiveOrg, subscriptionNotice } from '../saas/orgContext';
-import {
-  generateBoreholeExcelReport,
-  generateShiftReportPDF,
-} from '../utils/reports';
+import { notify } from '../saas/confirm';
+
+// Controls on the navy top bar.
+const onNavy = 'rounded-lg bg-white/10 border border-white/15 text-white hover:bg-white/20';
+
+// Loads the report module on demand; a failed load (stale chunk, offline) is shown, not swallowed.
+const withReports = (run: (r: typeof import('../utils/reports')) => void) =>
+  import('../utils/reports').then(run, () =>
+    notify("Couldn't load the report tool. Reload the page and try again.")
+  );
 
 /**
  * The office's view of every crew's drilling record.
@@ -313,7 +316,9 @@ function BoreholeDetail({
         <div className="flex gap-2">
           <button
             onClick={() =>
-              generateShiftReportPDF(exportable, live, (events ?? []).filter((e) => !e.deletedAt))
+              withReports((r) =>
+                r.generateShiftReportPDF(exportable, live, (events ?? []).filter((e) => !e.deletedAt))
+              )
             }
             className={`flex items-center gap-1.5 px-3 py-2 ${onNavy} text-xs font-bold uppercase`}
           >
@@ -321,7 +326,9 @@ function BoreholeDetail({
           </button>
           <button
             onClick={() =>
-              generateBoreholeExcelReport(exportable, live, (events ?? []).filter((e) => !e.deletedAt))
+              withReports((r) =>
+                r.generateBoreholeExcelReport(exportable, live, (events ?? []).filter((e) => !e.deletedAt))
+              )
             }
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand hover:bg-brand-700 text-white text-xs font-bold uppercase"
           >
@@ -396,7 +403,7 @@ function BoreholeDetail({
                   title={p.deletedAt ? `Deleted ${new Date(p.deletedAt).toLocaleString()}` : undefined}
                 >
                   <td className="p-2.5 font-bold">#{p.pipeNumber}</td>
-                  <td className="p-2.5 whitespace-nowrap font-mono text-xs">
+                  <td className="p-2.5 whitespace-nowrap type-data text-xs">
                     {p.startDepth.toFixed(1)}–{p.endDepth.toFixed(1)}m
                   </td>
                   <td className="p-2.5">{p.pipeLength.toFixed(2)}m</td>
@@ -464,7 +471,7 @@ function BoreholeDetail({
           await savePipeCorrection(editing, correction);
           setReloadKey((k) => k + 1);
         }}
-        sunlightMode={false}
+        sunlightMode
       />
 
       <section className="px-6 pb-12">

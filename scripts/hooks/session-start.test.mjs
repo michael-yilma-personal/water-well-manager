@@ -78,21 +78,10 @@ const numbered = (count) => Array.from({ length: count }, (_, i) => `- state ite
 const stateItems = (text) => text.match(/state item \d{3}/g) ?? [];
 
 describe('the injected state is capped at 40 lines', () => {
-  it('a 200-line current state injects at most 40 of its lines', () => {
-    const text = injected(makeProject(statusFile(numbered(200))));
-    const items = stateItems(text);
-    assert.ok(items.length <= 40, `expected at most 40 state lines, got ${items.length}`);
-  });
-
   it('a 200-line current state still injects the start of the state', () => {
     const text = injected(makeProject(statusFile(numbered(200))));
     assert.ok(text.includes('state item 001'), 'the first state line is missing');
     assert.ok(!text.includes('state item 150'), 'a line far past the cap was injected');
-  });
-
-  it('a 41-line current state injects at most 40 of its lines', () => {
-    const text = injected(makeProject(statusFile(numbered(41))));
-    assert.ok(stateItems(text).length <= 40, `got ${stateItems(text).length} state lines`);
   });
 
   it('a short current state is injected whole and in order', () => {
@@ -110,11 +99,6 @@ describe('the injected state is capped at 40 lines', () => {
     const text = injected(makeProject(statusFile(numbered(5))));
     assert.ok(!text.includes('PHASES-SECTION-MARKER'), 'a later section was injected');
     assert.ok(!text.includes('Preamble that is not part'), 'text before the section was injected');
-  });
-
-  it('a short state does not pull in later sections to fill 40 lines', () => {
-    const text = injected(makeProject(statusFile(numbered(2))));
-    assert.ok(!text.includes('PHASES-SECTION-MARKER'), 'a later section was injected');
   });
 });
 
@@ -193,6 +177,7 @@ describe('validation: the whole injection, label included, is at most 40 lines',
       const text = injected(makeProject(statusFile(numbered(count))));
       const lines = text.split('\n').length;
       assert.ok(lines <= 40, `expected at most 40 lines in all, got ${lines}`);
+      assert.ok(stateItems(text).length <= 40, `got ${stateItems(text).length} state lines`);
     });
   }
 

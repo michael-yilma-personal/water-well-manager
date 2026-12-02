@@ -1,7 +1,7 @@
-"""End-to-end regression suite for the Water Well Drilling Manager.
+"""End-to-end regression of the field app on a device that works offline (no account).
 
 Starts its own dev server through _target.start_app(), drives the real UI with Playwright and asserts against the
-persisted localStorage state. Run with:  npm run test:e2e
+persisted localStorage state. Run with:  npm run test:app
 
 Requires:  pip install playwright && playwright install chromium
 """
@@ -39,6 +39,8 @@ try:
 
         page.goto(URL)
         page.wait_for_load_state('networkidle')
+        page.get_by_role('button', name='Work offline for now').click()
+        page.wait_for_timeout(1500)
 
         ls = lambda key: page.evaluate(
             "(k) => { const v = localStorage.getItem(k); if (v === null) return null;"
@@ -90,7 +92,7 @@ try:
         # ---------------------------------------------------------------- nav
         s = section('2. Navigation')
         for tab, marker in [('Pipe Log', 'input[placeholder*="Search pipe"]'),
-                            ('NPT / Events', 'button:has-text("LOG NEW EVENT"), button:has-text("BREAKDOWN")'),
+                            ('Downtime', 'button:has-text("LOG NEW EVENT"), button:has-text("BREAKDOWN")'),
                             ('Analytics', 'svg.recharts-surface'),
                             ('Rig Control', 'button:has-text("START PIPE")')]:
             goto_tab(tab)
@@ -149,15 +151,7 @@ try:
         check(s, 'water-strike filter', rows() == strikes, f'shown={rows()} expected={strikes}')
         page.click('button:has-text("Water Strikes")')
         page.wait_for_timeout(300)
-
-        # delete a single pipe -> only that one goes
-        target = pipes()[-1]
-        ids_before = {r['id'] for r in pipes()}
-        page.locator('button:has(svg.lucide-trash2), button:has-text("Delete")').last.click()
-        page.wait_for_timeout(600)
-        ids_after = {r['id'] for r in pipes()}
-        check(s, 'delete removes exactly one pipe', len(ids_before - ids_after) == 1,
-              f'removed {len(ids_before - ids_after)}')
+        # Deleting one pipe (now from its edit sheet) is edit_pipe_e2e.py's.
 
         # ---------------------------------------------------------------- events
         s = section('5. NPT / events')
@@ -196,7 +190,7 @@ try:
               carried == '' and latest['details'].get('notes') != 'leak canary',
               f'field={carried!r} saved={latest["details"].get("notes")!r}')
 
-        goto_tab('NPT / Events')
+        goto_tab('Downtime')
         page.get_by_role('button', name='Breakdown', exact=True).click()
         page.wait_for_timeout(400)
         breakdowns = len([e for e in events() if e['type'] == 'Breakdown'])
@@ -221,38 +215,27 @@ try:
         check(s, 'no undefined on screen', 'undefined' not in body)
         check(s, 'charts rendered', page.locator('svg.recharts-surface').count() >= 3,
               str(page.locator('svg.recharts-surface').count()))
-        page.screenshot(path='/tmp/e2e_analytics.png', full_page=True)
+        page.screenshot(path=f'{_target.OUT}/e2e_analytics.png', full_page=True)
 
         # ---------------------------------------------------------------- reports
         s = section('7. Reports export')
-        goto_tab('Rig Control')
-        try:
-            with page.expect_download(timeout=15000) as dl:
-                page.click('button:has-text("GENERATE SHIFT REPORT")')
-            pdf = dl.value
-            check(s, 'PDF report downloads', pdf.suggested_filename.endswith('.pdf'), pdf.suggested_filename)
-        except Exception as e:
-            check(s, 'PDF report downloads', False, str(e)[:80])
-        try:
-            with page.expect_download(timeout=15000) as dl:
-                page.click('button:has-text("EXPORT BOREHOLE LOG")')
-            xls = dl.value
-            check(s, 'Excel report downloads', xls.suggested_filename.endswith(('.xlsx', '.xls')), xls.suggested_filename)
-        except Exception as e:
-            check(s, 'Excel report downloads', False, str(e)[:80])
+        # Both screens that offer the exports: Rig Control and the Pipe Log tab.
+        for tab, button, name, ext in [
+            ('Rig Control', 'GENERATE SHIFT REPORT', 'PDF report downloads', ('.pdf',)),
+            ('Rig Control', 'EXPORT BOREHOLE LOG', 'Excel report downloads', ('.xlsx', '.xls')),
+            ('Pipe Log', 'Export PDF Log', 'Pipe Log PDF downloads', ('.pdf',)),
+            ('Pipe Log', 'Export Excel', 'Pipe Log Excel downloads', ('.xlsx', '.xls')),
+        ]:
+            goto_tab(tab)
+            try:
+                with page.expect_download(timeout=15000) as dl:
+                    page.click(f'button:has-text("{button}")')
+                check(s, name, dl.value.suggested_filename.endswith(ext), dl.value.suggested_filename)
+            except Exception as e:
+                check(s, name, False, str(e)[:80])
 
-        # ---------------------------------------------------------------- sync
-        s = section('8. Offline sync')
-        pending = len([r for r in (ls('wwdm_pipe_records') or []) if not r['synced']]) + \
-                  len([e for e in (ls('wwdm_events') or []) if not e['synced']])
-        check(s, 'pending badge matches unsynced count',
-              str(pending) in page.locator('button[title*="offline changes"]').inner_text(),
-              f'pending={pending}')
-        page.click('button[title*="offline changes"]')
-        page.wait_for_timeout(900)
-        after = len([r for r in (ls('wwdm_pipe_records') or []) if not r['synced']]) + \
-                len([e for e in (ls('wwdm_events') or []) if not e['synced']])
-        check(s, 'sync clears the queue', after == 0, f'{pending} -> {after}')
+        # Section 8 (offline sync) moved: a device needs an account to upload; the
+        # badge count and the drain are sync_badge_e2e.py's.
 
         # ---------------------------------------------------------------- settings
         s = section('9. Settings')
@@ -280,38 +263,8 @@ try:
         page.wait_for_timeout(600)
         check(s, 'light look toggles back', ls('wwdm_settings')['sunlightMode'] is True and theme() is None, str(theme()))
 
-        # ---------------------------------------------------------------- users
-        s = section('10. User management')
-        open_settings()
-        page.click('button:has-text("Manage Users")')
-        page.wait_for_timeout(500)
-        MODAL = 'div.fixed.inset-0.z-\\[70\\]'
-        m = page.locator(MODAL)
-        names = lambda: m.locator('div.rounded-lg.border.p-2\\.5 > div > div.font-black').all_inner_texts()
-        m.locator('input[type="text"]').first.fill('E2E Driller')
-        m.locator('select').first.select_option('Supervisor')
-        m.locator('button:has-text("Add User")').click()
-        page.wait_for_timeout(500)
-        check(s, 'user added', 'E2E Driller' in names())
-        m.locator('div.rounded-lg.border.p-2\\.5', has_text='E2E Driller').locator('button:has-text("Set Active")').click()
-        page.wait_for_timeout(400)
-        check(s, 'active user switched', ls('wwdm_current_user_id') is not None and
-              next(u['name'] for u in ls('wwdm_users') if u['id'] == ls('wwdm_current_user_id')) == 'E2E Driller')
-        goto_tab('Rig Control')
-        drill_pipe()
-        check(s, 'new pipe logged under active user', pipes()[-1]['operator'] == 'E2E Driller',
-              pipes()[-1]['operator'])
-        open_settings()
-        page.click('button:has-text("Manage Users")')
-        page.wait_for_timeout(500)
-        m.locator('div.rounded-lg.border.p-2\\.5', has_text='E2E Driller').locator('button:has-text("Delete")').click()
-        page.wait_for_timeout(600)
-        check(s, 'user deleted', 'E2E Driller' not in names())
-        check(s, 'active user fell back', ls('wwdm_current_user_id') in [u['id'] for u in ls('wwdm_users')])
-        m.locator('button:has(svg.lucide-x)').first.click()
-        page.wait_for_timeout(300)
-        page.locator('button:has-text("SAVE SETTINGS"), button:has(svg.lucide-x)').last.click()
-        page.wait_for_timeout(400)
+        # Section 10 (local user management) is gone from the app: the operator is the
+        # signed-in account, operator_identity_e2e.py's.
 
         # ---------------------------------------------------------------- new project
         s = section('11. New borehole project')
@@ -361,10 +314,12 @@ try:
         snapshot = (len(pipes('bh-2026-04')), len(events('bh-2026-04')), len(ls('wwdm_boreholes')))
         page.reload()
         page.wait_for_load_state('networkidle')
+        page.get_by_role('button', name='Work offline for now').click()   # not remembered across a reload
         page.wait_for_timeout(800)
-        check(s, 'data survives reload',
-              (len(pipes('bh-2026-04')), len(events('bh-2026-04')), len(ls('wwdm_boreholes'))) == snapshot,
-              str(snapshot))
+        # The boot after the first one moves the demo ids to uuids (idMigration), so find it by name.
+        kibera = next(b['id'] for b in ls('wwdm_boreholes') if b['name'].startswith('BH-2026-04'))
+        now = (len(pipes(kibera)), len(events(kibera)), len(ls('wwdm_boreholes')))
+        check(s, 'data survives reload', now == snapshot, f'{snapshot} -> {now}')
         check(s, 'active project restored', ls('wwdm_active_borehole_id') == new_bh['id'])
 
         # ---------------------------------------------------------------- delete project
@@ -376,7 +331,7 @@ try:
         check(s, 'project removed', all(b['id'] != new_bh['id'] for b in ls('wwdm_boreholes')))
         check(s, 'its pipes removed', len(pipes(new_bh['id'])) == 0)
         check(s, 'fell back to another project', ls('wwdm_active_borehole_id') != new_bh['id'])
-        check(s, 'other project intact', len(pipes('bh-2026-04')) >= 22)
+        check(s, 'other project intact', len(pipes(kibera)) >= 22)
 
         # ---------------------------------------------------------------- reset
         s = section('15. Reset demo data')
@@ -397,7 +352,7 @@ try:
         check(s, 'no uncaught page errors', not runtime_errors, str(runtime_errors[:2]))
         real_console = [e for e in console_errors if 'favicon' not in e.lower()]
         check(s, 'no console errors', not real_console, str(real_console[:2]))
-        page.screenshot(path='/tmp/e2e_final.png', full_page=True)
+        page.screenshot(path=f'{_target.OUT}/e2e_final.png', full_page=True)
 
         browser.close()
 

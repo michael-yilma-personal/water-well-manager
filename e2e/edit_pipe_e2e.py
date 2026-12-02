@@ -1,8 +1,8 @@
 """A saved pipe can be corrected on the phone, and remarks are kept as typed."""
 import _target
-import os, sys, tempfile
+import sys
 from playwright.sync_api import sync_playwright
-OUT = os.environ.get('E2E_OUT', tempfile.gettempdir())
+OUT = _target.OUT
 results = []
 def check(n, ok, d=''):
     results.append((n, ok)); print(f'{"PASS" if ok else "FAIL"}  {n}' + (f'   -- {d}' if d else ''))

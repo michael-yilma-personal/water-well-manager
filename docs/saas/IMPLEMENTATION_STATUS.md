@@ -42,6 +42,21 @@ Requirements: `docs/SAAS_ARCHITECTURE_PROPOSAL.md`. How the work is run: `docs/s
 | WF-4 | Harden the enforcement after the security review (RF-010 to RF-024) | Done; follow-ups in WF-5 | TEST_RESULTS 10 to 12 |
 | WF-5 | Final fix round: validation failures and second-review findings (RF-025 to RF-037) | Done: verified by the third review | TEST_RESULTS 13, 14 |
 
+### Cleanup before the outside tester (owner, 2026-12-02; staging only)
+
+Owner: one more end-to-end run; simplify and optimise the code; remove duplicate tests and add few; apply style fixes found on the way; go without asking. Branch `cleanup/pre-tester`, based on `brand/borerecord` (pull request 11).
+
+| Id | Task | Status | Evidence |
+|---|---|---|---|
+| C-1 | Simplification, duplicate tests, style, full e2e run | **Done on staging**: reviews SR34, SR35; RF-176 closed, RF-186 to RF-192 fixed or recorded (RF-188, RF-189, RF-192 open) | TEST_RESULTS 131, 132 |
+
+#### C-1 criteria (2026-12-02)
+
+1. No change to behaviour, data, sync, the outbox, RLS, functions or migrations; storage keys and e2e-visible labels unchanged.
+2. Duplicate or redundant tests are removed or merged without losing any distinct assertion; no new suites.
+3. Dead code, duplicated logic and needless complexity found in `src/` are simplified; style inconsistencies left by B-1 are fixed.
+4. `scripts/gate.sh full` green and every maintained e2e suite passes on staging.
+
 ### BoreRecord rebrand (owner, 2026-11-29; staging only)
 
 Owner: rename the product to **BoreRecord**; this app is **BoreRecord Field** (a second product, BoreRecord Pump Test, comes later). Polish the theme: same layouts and wording, logo palette (navy and teal), field colours kept recognisable. Owner's choices: polish with the same layout; light look by default (dark one tap away); phone app named "BoreRecord Field". Branch `brand/borerecord`, based on `saas/staging-test-fixes` (pull request 10).

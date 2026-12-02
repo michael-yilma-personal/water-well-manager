@@ -17,6 +17,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ModalShell } from '../../ui/ModalShell';
+import { FIELD } from '../../ui/field';
 import {
   closeOpenPause,
   drillingSeconds,
@@ -156,11 +157,11 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
       label="End pipe"
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden transition-colors bg-surface border-line text-fg`}
+        className="w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden transition-colors bg-surface border-line text-fg"
       >
         {/* Header Banner */}
         <div
-          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-red-600 text-white border-red-700`}
+          className="px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-red-600 text-white border-red-700"
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-black/20 flex items-center justify-center font-black text-lg">
@@ -187,7 +188,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
         <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
           {/* Automatic Telemetry Card */}
           <div
-            className={`p-4 rounded-xl border grid grid-cols-2 sm:grid-cols-4 gap-3 text-center bg-sunken border-line`}
+            className="p-4 rounded-xl border grid grid-cols-2 sm:grid-cols-4 gap-3 text-center bg-sunken border-line"
           >
             <div>
               <div className="text-xs opacity-75 font-bold uppercase tracking-wider">
@@ -240,7 +241,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
             <select
               value={formation}
               onChange={(e) => setFormation(e.target.value)}
-              className={`w-full p-3 rounded-xl border font-bold text-sm sm:text-base bg-surface border-line text-fg`}
+              className={`${FIELD} p-3 text-sm sm:text-base`}
             >
               {FORMATION_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
@@ -297,7 +298,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                     type="number"
                     value={waterFlowRate}
                     onChange={(e) => setWaterFlowRate(Number(e.target.value))}
-                    className={`w-full p-2.5 rounded-lg border font-bold bg-surface border-line text-fg`}
+                    className={`${FIELD} p-2.5`}
                   />
                 </div>
                 <div>
@@ -309,7 +310,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                     step="0.1"
                     value={staticWaterLevel}
                     onChange={(e) => setStaticWaterLevel(Number(e.target.value))}
-                    className={`w-full p-2.5 rounded-lg border font-bold bg-surface border-line text-fg`}
+                    className={`${FIELD} p-2.5`}
                   />
                 </div>
               </div>
@@ -326,7 +327,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                 type="number"
                 value={airPressure}
                 onChange={(e) => setAirPressure(Number(e.target.value))}
-                className={`w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg`}
+                className={`${FIELD} p-2.5`}
               />
             </div>
             <div>
@@ -337,7 +338,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                 type="number"
                 value={compressorPressure}
                 onChange={(e) => setCompressorPressure(Number(e.target.value))}
-                className={`w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg`}
+                className={`${FIELD} p-2.5`}
               />
             </div>
           </div>
@@ -351,7 +352,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
               <select
                 value={bitType}
                 onChange={(e) => setBitType(e.target.value)}
-                className={`w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg`}
+                className={`${FIELD} p-2.5`}
               >
                 {BIT_TYPE_OPTIONS.map((b) => (
                   <option key={b} value={b}>
@@ -369,7 +370,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="e.g. Hard Quartzite band, smooth rotation..."
-                className={`w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg placeholder:text-muted`}
+                className={`${FIELD} p-2.5`}
               />
             </div>
           </div>
@@ -378,7 +379,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <button
               type="submit"
-              className={`flex-1 py-4 px-6 rounded-2xl font-black text-base sm:text-lg uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-900/20`}
+              className="flex-1 py-4 px-6 rounded-2xl font-black text-base sm:text-lg uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-900/20"
             >
               <CheckCircle2 className="w-6 h-6" />
               SAVE PIPE RECORD

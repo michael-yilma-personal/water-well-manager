@@ -32,6 +32,3 @@ export const useReducedMotion = () =>
  */
 export const useReducedTransparency = () =>
   useMediaQuery('(prefers-reduced-transparency: reduce)');
-
-/** Near-solid backgrounds with a defined, contrasting border. */
-export const useHighContrast = () => useMediaQuery('(prefers-contrast: more)');

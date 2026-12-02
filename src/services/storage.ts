@@ -790,7 +790,6 @@ export class DrillingStorage {
     this.clearActivePipeTimer(boreholeId);
   }
 
-  // Count pending sync records across all collections
   /**
    * How much work is genuinely waiting to reach the server.
    *
@@ -922,44 +921,6 @@ export class DrillingStorage {
   }
 
   /**
-   * Superseded by the outbox and SyncWorker.
-   *
-   * The previous implementation flipped every record's `synced` flag without
-   * making a network call, so the UI reported a successful upload while
-   * nothing had left the device.
-   */
-
-  // Export full backup as JSON
-  static exportAllData(): string {
-    const data = {
-      version: '1.0',
-      exportedAt: new Date().toISOString(),
-      boreholes: this.getBoreholes(),
-      pipeRecords: this.getPipeRecords(),
-      events: this.getEvents(),
-      shiftLogs: this.getShiftLogs(),
-      settings: this.getSettings(),
-    };
-    return JSON.stringify(data, null, 2);
-  }
-
-  // Import JSON backup
-  static importData(jsonString: string): boolean {
-    try {
-      const parsed = JSON.parse(jsonString);
-      if (parsed.boreholes) localStorage.setItem(STORAGE_KEYS.BOREHOLES, JSON.stringify(parsed.boreholes));
-      if (parsed.pipeRecords) localStorage.setItem(STORAGE_KEYS.PIPE_RECORDS, JSON.stringify(parsed.pipeRecords));
-      if (parsed.events) localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(parsed.events));
-      if (parsed.shiftLogs) localStorage.setItem(STORAGE_KEYS.SHIFT_LOGS, JSON.stringify(parsed.shiftLogs));
-      if (parsed.settings) localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(parsed.settings));
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  // Reset demo data to initial factory state
-  /**
    * Drop the seeded sample data, keeping anything the crew actually recorded.
    *
    * Every install seeds a demo borehole with nineteen pipe records so the app
@@ -1028,6 +989,7 @@ export class DrillingStorage {
     return user;
   }
 
+  // Reset demo data to initial factory state
   static resetToDemoData(): void {
     localStorage.removeItem(STORAGE_KEYS.BOREHOLES);
     localStorage.removeItem(STORAGE_KEYS.PIPE_RECORDS);
@@ -1097,20 +1059,11 @@ export class DrillingStorage {
   saveShiftLog(log: ShiftLog): void {
     DrillingStorage.saveShiftLog(log);
   }
-  getActivePipeTimer(boreholeId?: string): ActivePipeTimer {
-    return DrillingStorage.getActivePipeTimer(boreholeId);
-  }
   getActiveTimer(boreholeId?: string): ActivePipeTimer {
     return DrillingStorage.getActiveTimer(boreholeId);
   }
-  saveActivePipeTimer(timer: ActivePipeTimer): void {
-    DrillingStorage.saveActivePipeTimer(timer);
-  }
   saveActiveTimer(timer: ActivePipeTimer): void {
     DrillingStorage.saveActiveTimer(timer);
-  }
-  clearActivePipeTimer(boreholeId?: string): void {
-    DrillingStorage.clearActivePipeTimer(boreholeId);
   }
   clearActiveTimer(boreholeId?: string): void {
     DrillingStorage.clearActiveTimer(boreholeId);
@@ -1135,12 +1088,6 @@ export class DrillingStorage {
   }
   mergeRemote(snapshot: RemoteSnapshot): void {
     DrillingStorage.mergeRemote(snapshot);
-  }
-  exportAllData(): string {
-    return DrillingStorage.exportAllData();
-  }
-  importData(jsonString: string): boolean {
-    return DrillingStorage.importData(jsonString);
   }
   resetToDemoData(): void {
     DrillingStorage.resetToDemoData();

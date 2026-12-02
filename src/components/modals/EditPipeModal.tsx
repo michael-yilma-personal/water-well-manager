@@ -4,6 +4,7 @@ import type { PipeRecord } from '../../types';
 import { BIT_TYPE_OPTIONS, FORMATION_OPTIONS } from '../../services/storage';
 import { correctionOf, type PipeCorrection } from '../../services/pipeCorrection';
 import { ModalShell } from '../../ui/ModalShell';
+import { FIELD } from '../../ui/field';
 import { askConfirm } from '../../saas/confirm';
 
 interface EditPipeModalProps {
@@ -67,7 +68,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
     }
   };
 
-  const field = `w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg placeholder:text-muted`;
+  const field = `${FIELD} p-2.5`;
   const label = 'flex items-center gap-1.5 text-xs font-black uppercase tracking-wider mb-1';
 
   return (
@@ -80,10 +81,10 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
       label={`Edit pipe ${record.pipeNumber}`}
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden bg-surface border-line text-fg`}
+        className="w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden bg-surface border-line text-fg"
       >
         <div
-          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-blue-600 text-white border-blue-700`}
+          className="px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-blue-600 text-white border-blue-700"
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-black/20 flex items-center justify-center">
@@ -240,7 +241,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
             <button
               type="submit"
               disabled={busy}
-              className={`flex-1 py-3.5 rounded-2xl font-black text-base uppercase tracking-wider disabled:opacity-50 bg-blue-600 hover:bg-blue-700 text-white`}
+              className="flex-1 py-3.5 rounded-2xl font-black text-base uppercase tracking-wider disabled:opacity-50 bg-blue-600 hover:bg-blue-700 text-white"
             >
               {busy ? 'Saving…' : 'Save Changes'}
             </button>

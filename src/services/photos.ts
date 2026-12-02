@@ -169,15 +169,6 @@ export async function readLocalPhoto(name: string): Promise<string> {
   return typeof result.data === 'string' ? result.data : '';
 }
 
-export async function localPhotoDataUrl(name: string): Promise<string | null> {
-  try {
-    const b64 = await readLocalPhoto(name);
-    return b64 ? `data:image/jpeg;base64,${b64}` : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Remove both files once they are safely on the server. */
 export async function deleteLocalPhoto(photoId: string): Promise<void> {
   const { full, thumb } = photoNames(photoId);

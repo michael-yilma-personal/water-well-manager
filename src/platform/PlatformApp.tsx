@@ -97,7 +97,7 @@ function Audit({ api, orgId, names }: { api: PlatformApi; orgId?: string; names:
             <span className="text-xs">{a.actorEmail ?? name(a.actorId)}</span>,
             ...(orgId ? [] : [<span className="text-xs">{a.orgName ?? name(a.orgId)}</span>]),
             <span className="whitespace-nowrap font-bold">{a.action}</span>,
-            <span className="font-mono text-xs break-all text-fg">
+            <span className="type-data text-xs break-all text-fg">
               {a.target ? `${a.targetEmail ?? name(a.target)} ` : ''}{a.details == null ? '' : JSON.stringify(a.details)}
             </span>,
           ])}
