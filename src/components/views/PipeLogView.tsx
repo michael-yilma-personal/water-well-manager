@@ -71,7 +71,7 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
     <div className="flex flex-col flex-1 max-w-7xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-4 gap-4">
       {/* Top Controls & Summary Banner */}
       <div
-        className={`p-4 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4 bg-surface border-line text-fg shadow-sm`}
+        className="p-4 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4 bg-surface border-line text-fg shadow-sm"
       >
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-brand text-white flex items-center justify-center font-black">
@@ -114,7 +114,7 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
             placeholder="Search pipe #, strata, driller..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className={`w-full pl-9 pr-3 py-2.5 rounded-lg border font-bold text-xs sm:text-sm bg-surface border-line text-fg`}
+            className="w-full pl-9 pr-3 py-2.5 rounded-lg border font-bold text-xs sm:text-sm bg-surface border-line text-fg"
           />
         </div>
 
@@ -124,7 +124,7 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
           <select
             value={formationFilter}
             onChange={(e) => setFormationFilter(e.target.value)}
-            className={`w-full pl-9 pr-3 py-2.5 rounded-lg border font-bold text-xs sm:text-sm bg-surface border-line text-fg`}
+            className="w-full pl-9 pr-3 py-2.5 rounded-lg border font-bold text-xs sm:text-sm bg-surface border-line text-fg"
           >
             <option value="ALL">All Formations ({uniqueFormations.length})</option>
             {uniqueFormations.map((form) => (
@@ -157,13 +157,13 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
 
       {/* Technical Dashboard / Data Grid Table */}
       <div
-        className={`rounded-xl border overflow-hidden bg-surface border-line shadow-sm`}
+        className="rounded-xl border overflow-hidden bg-surface border-line shadow-sm"
       >
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr
-                className={`border-b text-xs uppercase tracking-wider font-black bg-sunken text-muted border-line`}
+                className="border-b text-xs uppercase tracking-wider font-black bg-sunken text-muted border-line"
               >
                 <th className="p-3">Pipe #</th>
                 <th className="p-3">Depth Interval</th>
@@ -177,7 +177,7 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
               </tr>
             </thead>
             <tbody
-              className={`divide-y text-xs sm:text-sm font-bold divide-line text-fg`}
+              className="divide-y text-xs sm:text-sm font-bold divide-line text-fg"
             >
               {filtered.length === 0 ? (
                 <tr>
@@ -219,7 +219,7 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
                           `#${rec.pipeNumber}`
                         )}
                       </td>
-                      <td className="p-3 font-mono">
+                      <td className="p-3 type-data">
                         {rec.startDepth.toFixed(1)} – {rec.endDepth.toFixed(1)}m
                       </td>
                       <td className="p-3 font-black text-emerald-600 dark:text-emerald-400">
@@ -253,10 +253,10 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
                             {rec.waterStrikeDetails?.flowRateLpm || 120} L/m)
                           </span>
                         ) : (
-                          <span className="opacity-40 font-normal">No</span>
+                          <span className="text-muted font-normal">No</span>
                         )}
                       </td>
-                      <td className="p-3 font-mono text-xs">
+                      <td className="p-3 type-data text-xs">
                         {rec.airPressure}/{rec.compressorPressure}
                       </td>
                       <td className="p-3 max-w-xs">

@@ -79,6 +79,21 @@ import { BrandLockup } from './ui/Brand';
 /** Unsent work on this phone waits for the subscription, as last read. */
 const heldForSubscription = () => (getCachedAccess() ?? 'full') !== 'full';
 
+// The tabs sit in a row, so moving right in the nav has to move the content
+// left - if the panel slid the same way regardless, the bar and the screen
+// would be telling you two different stories about where you just went.
+const TAB_ORDER: NavTab[] = ['rig', 'logs', 'npt', 'analytics'];
+
+/** A borehole's timer with no pipe running. */
+const idleTimer = (boreholeId: string, formation: string): ActivePipeTimer => ({
+  boreholeId,
+  pipeNumber: 1,
+  startTime: '',
+  startDepth: 0,
+  formation,
+  isActive: false,
+});
+
 export default function App() {
   // Storage instance
   const [storage] = useState(() => new DrillingStorage());
@@ -96,7 +111,6 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User>(
     () => storage.getCurrentUser() || SAMPLE_USERS[0]
   );
-  const [users, setUsers] = useState<User[]>(() => storage.getUsers());
   const [boreholes, setBoreholes] = useState<Borehole[]>(() =>
     storage.getBoreholes()
   );
@@ -119,14 +133,7 @@ export default function App() {
   const [activeTimer, setActiveTimer] = useState<ActivePipeTimer>(() =>
     activeBorehole
       ? storage.getActiveTimer(activeBorehole.id)
-      : {
-          boreholeId: '',
-          pipeNumber: 1,
-          startTime: '',
-          startDepth: 0,
-          formation: 'Topsoil',
-          isActive: false,
-        }
+      : idleTimer('', 'Topsoil')
   );
 
   const reducedMotion = useReducedMotion();
@@ -134,11 +141,7 @@ export default function App() {
   // Active navigation tab
   const [activeTab, setActiveTab] = useState<NavTab>('rig');
 
-  // Which way the next view should travel. The tabs sit in a row, so moving
-  // right in the nav has to move the content left - if the panel slid the same
-  // way regardless, the bar and the screen would be telling you two different
-  // stories about where you just went.
-  const TAB_ORDER: NavTab[] = ['rig', 'logs', 'npt', 'analytics'];
+  // Which way the next view should travel (see TAB_ORDER).
   const tabDirection = useRef(1);
   const handleSelectTab = (tab: NavTab) => {
     tabDirection.current =
@@ -367,7 +370,6 @@ export default function App() {
     setCachedAccess(m.access);
     // The role is the one held in this organization, not the profile's.
     const me = DrillingStorage.adoptSignedInUser({ ...who.profile, role: m.role });
-    setUsers([me]);
     setCurrentUser(me);
     if (mustClear) {
       setBoreholes(storage.getBoreholes());
@@ -417,7 +419,6 @@ export default function App() {
           ? storage.getCurrentUser()?.role ?? profile.role
           : profile.role,
       });
-      setUsers([me]);
       setCurrentUser(me);
       if (noOrgBackend.current) void syncWorker.pullNow();
       return 'ok';
@@ -512,11 +513,6 @@ export default function App() {
 
     storage.saveActiveTimer(newTimer);
     setActiveTimer(newTimer);
-  };
-
-  // Handle END PIPE modal open
-  const handleOpenEndPipeModal = () => {
-    setIsEndPipeModalOpen(true);
   };
 
   /**
@@ -676,14 +672,7 @@ export default function App() {
     setActiveBoreholeId(newBh.id);
     setPipeRecords([]);
     setEvents([]);
-    setActiveTimer({
-      boreholeId: newBh.id,
-      pipeNumber: 1,
-      startTime: '',
-      startDepth: 0,
-      formation: settings.defaultFormation || 'Topsoil',
-      isActive: false,
-    });
+    setActiveTimer(idleTimer(newBh.id, settings.defaultFormation || 'Topsoil'));
     setIsNewBoreholeModalOpen(false);
     setActiveTab('rig');
   };
@@ -706,14 +695,7 @@ export default function App() {
       setActiveBoreholeId('');
       setPipeRecords([]);
       setEvents([]);
-      setActiveTimer({
-        boreholeId: '',
-        pipeNumber: 1,
-        startTime: '',
-        startDepth: 0,
-        formation: settings.defaultFormation || 'Topsoil',
-        isActive: false,
-      });
+      setActiveTimer(idleTimer('', settings.defaultFormation || 'Topsoil'));
     }
   };
 
@@ -734,10 +716,6 @@ export default function App() {
     storage.saveSettings(newSet);
     setSettings(newSet);
   };
-
-
-
-
 
   // Handle resetting demo data
   const handleResetDemoData = () => {
@@ -853,7 +831,6 @@ export default function App() {
   }, [activeTab]);
 
   useAndroidBackButton({ closeTopModal, goToRootTab });
-
 
   /**
    * Stop a pipe that was started by mistake.
@@ -1087,6 +1064,11 @@ export default function App() {
     );
   }
 
+  const exportPdf = () =>
+    runExport(() => generateShiftReportPDF(activeBorehole, pipeRecords, events));
+  const exportExcel = () =>
+    runExport(() => generateBoreholeExcelReport(activeBorehole, pipeRecords, events));
+
   return (
     <div
       className="min-h-screen flex flex-col font-sans select-none antialiased bg-canvas text-fg"
@@ -1165,7 +1147,7 @@ export default function App() {
             activeBorehole={activeBorehole}
             activeTimer={activeTimer}
             onStartPipe={handleStartPipe}
-            onOpenEndPipeModal={handleOpenEndPipeModal}
+            onOpenEndPipeModal={() => setIsEndPipeModalOpen(true)}
             onPausePipe={() => setIsPauseModalOpen(true)}
             onResumePipe={handleResumePipe}
             onCancelPipe={handleCancelPipe}
@@ -1174,16 +1156,8 @@ export default function App() {
             pipeRecords={pipeRecords}
             events={events}
             currentUser={currentUser}
-            onGenerateShiftReport={() =>
-              runExport(() =>
-                generateShiftReportPDF(activeBorehole, pipeRecords, events)
-              )
-            }
-            onExportExcel={() =>
-              runExport(() =>
-                generateBoreholeExcelReport(activeBorehole, pipeRecords, events)
-              )
-            }
+            onGenerateShiftReport={exportPdf}
+            onExportExcel={exportExcel}
           />
         )}
 
@@ -1194,16 +1168,8 @@ export default function App() {
             // The server refuses writes from other roles; corrections from
             // the office go through the dashboard.
             onEditPipe={mayLog ? setEditingPipe : undefined}
-            onExportPDF={() =>
-              runExport(() =>
-                generateShiftReportPDF(activeBorehole, pipeRecords, events)
-              )
-            }
-            onExportExcel={() =>
-              runExport(() =>
-                generateBoreholeExcelReport(activeBorehole, pipeRecords, events)
-              )
-            }
+            onExportPDF={exportPdf}
+            onExportExcel={exportExcel}
           />
         )}
 
@@ -1310,8 +1276,6 @@ export default function App() {
           }
         }}
       />
-
-
     </div>
   );
 }

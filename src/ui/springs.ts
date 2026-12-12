@@ -45,45 +45,6 @@ export const SPRING_MOMENTUM = spring(0.8, 0.35);
 /** Drawers and sheets: Apple ships damping 0.8 / response 0.3 here. */
 export const SPRING_SHEET = spring(0.8, 0.3);
 
-/**
- * Momentum projection - where a flick would come to rest, using the same
- * exponential decay as scroll deceleration. Snap to the target nearest the
- * *projected* point, not the release point; that is what makes a flick throw
- * something rather than nudge it.
- */
-export function projectMomentum(
-  velocity: number,
-  decelerationRate = 0.998
-): number {
-  return (velocity / 1000) * decelerationRate / (1 - decelerationRate);
-}
-
-/**
- * Progressive resistance past a boundary. A hard stop reads as frozen; a
- * surface that keeps responding but gives less reads as "there is nothing
- * more here". Used at the top of a sheet's drag range.
- */
-export function rubberband(
-  overshoot: number,
-  dimension: number,
-  constant = 0.55
-): number {
-  return (
-    (overshoot * dimension * constant) /
-    (dimension + constant * Math.abs(overshoot))
-  );
-}
-
-/**
- * Reduced motion does not mean no feedback - it means a non-vestibular
- * equivalent. Callers swap slides and springs for a short cross-fade and keep
- * the opacity changes that carry meaning.
- */
-export function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 export const CROSSFADE = { duration: 0.2, ease: 'easeOut' } as const;
 
 /** The transition to use for `t`, degraded to a cross-fade when asked. */

@@ -9,16 +9,13 @@ scripts/create-user.sh first and remove them with scripts/delete-test-data.sh.
 """
 import _target
 import json
-import os
 import sys
-import tempfile
 import time
-import urllib.parse
 import urllib.request
 
 from playwright.sync_api import sync_playwright
 
-OUT = os.environ.get('E2E_OUT', tempfile.gettempdir())
+OUT = _target.OUT
 URL = _target.URL
 KEY = _target.KEY
 APP = _target.start_app()

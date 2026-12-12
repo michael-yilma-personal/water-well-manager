@@ -9,6 +9,7 @@ import { saas } from './saas';
 import type { Member } from '../saas/api';
 import { askConfirm } from '../saas/confirm';
 import { BrandMark } from '../ui/Brand';
+import { FIELD } from '../ui/field';
 
 /**
  * Add and remove the members of the active organization.
@@ -76,7 +77,7 @@ function AddForm({ orgId, onAdded }: { orgId: string; onAdded: (notice: string) 
     );
   }
 
-  const field = 'w-full p-2.5 rounded-lg bg-surface border border-line text-sm font-semibold';
+  const field = `${FIELD} p-2.5 text-sm`;
 
   return (
     <form onSubmit={submit} className="w-full rounded-lg border border-line bg-surface p-4">

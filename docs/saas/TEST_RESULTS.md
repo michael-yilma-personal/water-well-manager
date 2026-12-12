@@ -161,3 +161,10 @@ One entry per run that counted, newest first. Format and rules: `docs/saas/WORKF
 | 128 | B-1 tests first | working tree on `brand/borerecord` | `src/brand.test.ts`, `scripts/gate.sh quick` | **Red, as intended**: the 4 brand tests | |
 | 129 | B-1 after implementation | working tree, staging build | `scripts/gate.sh full`; signout 15, crew 16, cancel_pipe 11, edit_pipe 16, pause_pipe 22, data_logger 14, admin_readonly 6, header_layout pass, platform 33, field_orgs 45; theme drive 7/7 (Test Engineer) | **All pass** except `run_e2e.py` at boot (RF-176, unchanged) | `run_e2e.py` theme check and one outbox unit test updated to the new default. |
 | 130 | B-1 after RF-181 to RF-183 | working tree | `scripts/gate.sh full` (Developer), quick (Lead); screenshots checked | **Green** | |
+
+## 2026-12-02 — Cleanup before the outside tester (C-1)
+
+| # | What | Build | How | Result | Notes |
+|---|---|---|---|---|---|
+| 131 | C-1 test deduplication | working tree on `cleanup/pre-tester` | `scripts/gate.sh full`; run_e2e 71/71, sync_badge 30/30, pause_pipe 22, edit_pipe 16, pause_live 16, edit_pipe_live 21 (Test Engineer) | **All pass** | Unit 380 → 374 tests, no distinct assertion lost; `parked_badge_e2e.py` merged into `sync_badge_e2e.py`; `run_e2e.py` repaired and added to `test:e2e` as `test:app` (RF-176 closed). |
+| 132 | C-1 after simplification and style | working tree, staging build | `scripts/gate.sh full`; every maintained e2e suite (28, apk excluded) on staging (Test Engineer) | **27 of 28 pass**; newcrew 6/6 after removing a leftover borehole from 2026-11-29; tenant_isolation 1272/1273 (RF-177: the owner's and platform1's accounts) | Dashboard first-load JS 1,363 kB → 637 kB (reports loaded on click). Field app exports tested on both screens (run_e2e 73). Review SR35: no blocking findings. |

@@ -88,8 +88,7 @@ function pdfToBase64(doc: jsPDF): string {
 export async function generateBoreholePDF(
   borehole: Borehole,
   pipeRecords: PipeRecord[],
-  events: DrillingEvent[],
-  shiftLogs: ShiftLog[] = []
+  events: DrillingEvent[]
 ): Promise<void> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
@@ -254,83 +253,6 @@ export async function generateBoreholePDF(
   // Save PDF
   const filename = `${borehole.name.replace(/[^a-zA-Z0-9-_]/g, '_')}_Completion_Report.pdf`;
   await saveReportFile(pdfToBase64(doc), filename, MIME_PDF);
-}
-
-/**
- * Generate a concise Shift PDF Report
- */
-export async function generateShiftPDF(
-  shiftLog: ShiftLog,
-  borehole: Borehole,
-  pipesInShift: PipeRecord[],
-  eventsInShift: DrillingEvent[]
-): Promise<void> {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const primaryColor: [number, number, number] = [15, 32, 67];
-
-  doc.setFillColor(...primaryColor);
-  doc.rect(0, 0, 210, 25, 'F');
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.text('WATER WELL DRILLING SHIFT REPORT', 14, 12);
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Shift Date: ${shiftLog.date} | ${shiftLog.shiftName}`, 14, 19);
-
-  doc.setTextColor(30, 41, 59);
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.text('1. Shift Performance Summary', 14, 36);
-
-  autoTable(doc, {
-    startY: 40,
-    head: [['Metric', 'Value', 'Metric', 'Value']],
-    body: [
-      ['Borehole', borehole.name, 'Rig Name', borehole.rigName],
-      ['Driller on Duty', shiftLog.drillerName, 'Supervisor', shiftLog.supervisorName],
-      ['Start Depth', `${shiftLog.startDepth} m`, 'End Depth', `${shiftLog.endDepth} m`],
-      ['Meters Drilled Today', `${shiftLog.metersDrilledToday} m`, 'Fuel Used', `${shiftLog.fuelUsedLiters} Liters`],
-      ['Productive Hours', `${shiftLog.productiveHours} hrs`, 'Downtime Hours', `${shiftLog.nonProductiveHours} hrs`],
-      ['Shift Notes', shiftLog.notes || 'Normal drilling operations.', '', ''],
-    ],
-    theme: 'grid',
-    headStyles: { fillColor: primaryColor, textColor: 255 },
-    bodyStyles: { fontSize: 9 },
-  });
-
-  const yAfterMeta = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
-  doc.setFont('helvetica', 'bold');
-  doc.text('2. Pipes Drilled During This Shift', 14, yAfterMeta);
-
-  const pipeRows = pipesInShift.map((r) => [
-    `#${r.pipeNumber}`,
-    `${r.startDepth.toFixed(2)} - ${r.endDepth.toFixed(2)}m`,
-    `${r.pipeLength}m`,
-    `${Math.round(r.durationSeconds / 60)} min`,
-    `${r.penetrationRate.toFixed(1)} m/hr`,
-    r.formation,
-    r.bitType,
-    r.waterStrike ? 'YES' : 'No',
-    r.remarks || '',
-  ]);
-
-  autoTable(doc, {
-    startY: yAfterMeta + 4,
-    head: [['Pipe #', 'Depth Range', 'Length', 'Duration', 'Rate (m/hr)', 'Formation', 'Bit', 'Water Strike', 'Remarks']],
-    body: pipeRows.length > 0 ? pipeRows : [['-', 'No pipes logged in this shift', '-', '-', '-', '-', '-', '-', '-']],
-    columnStyles: { 8: { cellWidth: 40 } },
-    theme: 'striped',
-    headStyles: { fillColor: primaryColor, textColor: 255, fontSize: 9 },
-    bodyStyles: { fontSize: 8.5 },
-  });
-
-  await saveReportFile(
-    pdfToBase64(doc),
-    `Shift_Report_${shiftLog.date}_${borehole.name.replace(/[^a-zA-Z0-9-_]/g, '_')}.pdf`,
-    MIME_PDF
-  );
 }
 
 /**

@@ -3,7 +3,8 @@
 The pending count used to refresh only after a drain or a manual tap, never
 when a record was saved, so the header sat on a green "Cloud Synced" while
 records were queued and unsent - the one reassurance a driller must not be
-given falsely.
+given falsely. Parked work (given up on) leaves the queue depth too, which
+once flipped the badge to green over a record still on the phone.
 """
 import _target
 import sys
@@ -14,11 +15,17 @@ OUT = _target.OUT
 
 BADGE = """() => {
   const b = [...document.querySelectorAll('button')]
-    .find(x => /offline|synced|syncing/i.test(x.innerText) || /synchron/i.test(x.title || ''));
+    .find(x => /offline|synced|syncing|not sent/i.test(x.innerText) || /synchron/i.test(x.title || ''));
   if (!b) return null;
-  return { text: b.innerText.trim(), disabled: b.disabled };
+  return { text: b.innerText.trim(), disabled: b.disabled, cls: b.className };
 }"""
 QUEUE = "() => JSON.parse(localStorage.getItem('wwdm_outbox') || '[]').length"
+# One record the server refused for good: retries exhausted, given up on.
+PARK = """() => localStorage.setItem('wwdm_outbox', JSON.stringify([{
+  id: 'op-parked-1', op: 'upsert', entity: 'pipeRecord', entityId: '33333333-3333-4333-8333-333333333333',
+  payload: { id: '33333333-3333-4333-8333-333333333333', pipeNumber: 2 }, attempts: 8,
+  lastError: 'upsert pipe_records: insufficient_privilege', enqueuedAt: new Date().toISOString(),
+  nextAttemptAt: 0, parked: true }]))"""
 
 results = []
 def check(name, ok, detail=''):
@@ -96,6 +103,20 @@ with sync_playwright() as p:
         check(f'[{label}] queue drains once back online', drained, str(page.evaluate(QUEUE)))
         check(f'[{label}] badge returns to synced afterwards',
               'synced' in settled['text'].lower() and settled['disabled'] is True, str(settled))
+
+        # Parked work (given up on) leaves depth(); the badge must stay loud over it.
+        page.evaluate(PARK)
+        page.reload(wait_until='networkidle')
+        page.wait_for_timeout(3000)
+        b = page.evaluate(BADGE)
+        check(f'[{label}] parked: badge renders', b is not None, str(b))
+        if b:
+            check(f'[{label}] parked: does NOT claim synced', 'synced' not in b['text'].lower(), repr(b['text']))
+            check(f'[{label}] parked: names the unsent record', '1' in b['text'], repr(b['text']))
+            check(f'[{label}] parked: reads as failure, not mere offline', 'not sent' in b['text'].lower(), repr(b['text']))
+            check(f'[{label}] parked: is clickable so it can be retried', b['disabled'] is False, str(b['disabled']))
+            check(f'[{label}] parked: is styled as an alert (red)', 'red' in b['cls'], b['cls'][:90])
+        page.screenshot(path=f'{OUT}/parked-{label}.png', clip={'x': 0, 'y': 0, 'width': width, 'height': 110})
         check(f'[{label}] no JS errors', not errs, str(errs[:2]))
         ctx.close()
     browser.close()

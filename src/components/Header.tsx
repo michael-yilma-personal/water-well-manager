@@ -80,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
   const getRoleBadgeColor = (role: UserRole) => {
     switch (role) {
       case 'Driller':
-        return 'bg-amber-500 text-white font-bold';
+        return 'bg-amber-400 text-ink font-bold';
       case 'Data Logger':
         return 'bg-brand-600 text-white font-bold';
       case 'Supervisor':
@@ -226,7 +226,7 @@ export const Header: React.FC<HeaderProps> = ({
                           className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase shrink-0 ${
                             bh.status === 'active'
                               ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30'
-                              : 'bg-slate-500/20 text-muted'
+                              : 'bg-sunken text-muted'
                           }`}
                         >
                           {bh.status}
