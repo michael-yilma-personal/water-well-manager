@@ -42,7 +42,7 @@ import {
   generateShiftReportPDF,
   generateBoreholeExcelReport,
 } from './utils/reports';
-import { playAlertSound, triggerVibration } from './utils/audio';
+import { playAlertSound, setFeedback, triggerVibration } from './utils/audio';
 import { useAndroidBackButton } from './utils/useAndroidBackButton';
 import { getOutbox } from './services/storage';
 import { SyncWorker } from './services/syncWorker';
@@ -108,6 +108,10 @@ export default function App() {
     if (settings.sunlightMode) document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', 'dark');
   }, [settings.sunlightMode]);
+  // Every beep and vibration in the app, buttons included, follows these (RF-188).
+  useEffect(() => {
+    setFeedback(settings.soundEnabled, settings.vibrationEnabled);
+  }, [settings.soundEnabled, settings.vibrationEnabled]);
   const [currentUser, setCurrentUser] = useState<User>(
     () => storage.getCurrentUser() || SAMPLE_USERS[0]
   );
@@ -762,7 +766,7 @@ export default function App() {
       } else {
         setSyncError(null);
       }
-      playAlertSound(true);
+      playAlertSound();
       triggerVibration([80, 40, 80]);
     } finally {
       setIsSyncing(false);

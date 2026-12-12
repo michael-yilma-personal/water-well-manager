@@ -39,11 +39,20 @@ Or build a debug APK straight from the command line:
 
 ```bash
 cd android
-./gradlew assembleDebug
-# APK at: android/app/build/outputs/apk/debug/WaterWellManager-v1.0-debug.apk
+./gradlew assembleProdDebug
+# APK at: android/app/build/outputs/apk/prod/debug/BoreRecord-v1.3.0-prod-debug.apk
 ```
 
-Build outputs are named `WaterWellManager-v<versionName>-<variant>` via `base.archivesName`
+There are two flavours: `prod` (BoreRecord Field) and `staging` (BoreRecord
+Test, `com.jaguarsllc.drillpro.staging`, installs beside it). Plain
+`assembleDebug`/`assembleRelease` always fails: it builds both, and Gradle
+refuses a flavour unless the synced web assets point at that flavour's own
+backend. Use the `assembleProd*` tasks for production, and build the test app
+with `scripts/build-test-apk.sh` and the staging `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY` in the environment; it lands in
+`android/app/build/outputs/apk/staging/release/`.
+
+Build outputs are named `BoreRecord-v<versionName>-<flavour>-<buildType>` via `base.archivesName`
 in `android/app/build.gradle` — the version tracks `versionName` automatically.
 
 Copy that APK to a phone (enable "Install unknown apps") to sideload it.

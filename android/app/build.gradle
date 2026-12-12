@@ -14,8 +14,8 @@ android {
         applicationId "com.jaguarsllc.drillpro"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10
-        versionName "1.2.0"
+        versionCode 11
+        versionName "1.3.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,9 +24,22 @@ android {
         }
     }
     // Name build outputs after the app + version instead of the default "app-release".
-    // Drives both the APKs and the AAB: WaterWellManager-v1.0-release.apk / .aab
+    // Drives both the APKs and the AAB: BoreRecord-v1.3.0-prod-release.apk / .aab
     base {
-        archivesName = "WaterWellManager-v${defaultConfig.versionName}"
+        archivesName = "BoreRecord-v${defaultConfig.versionName}"
+    }
+    // prod is the production app, unchanged. staging is the test app: it installs
+    // beside it ("BoreRecord Test", src/staging/res) and is built against staging
+    // by scripts/build-test-apk.sh.
+    flavorDimensions = ["env"]
+    productFlavors {
+        prod {
+            dimension "env"
+        }
+        staging {
+            dimension "env"
+            applicationIdSuffix ".staging"
+        }
     }
     signingConfigs {
         release {
@@ -45,6 +58,25 @@ android {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.release
             }
+        }
+    }
+}
+
+// Both flavours pack whatever `cap sync` last copied into assets/public (RF-193).
+// Refuse to build a flavour whose web bundle talks to the other backend.
+def PROD_REF = 'bfteveoeodbvjxjlpnwz'
+def STAGING_REF = 'miskkzttkoqlmncqlzrl'
+tasks.configureEach { t ->
+    if (!(t.name ==~ /^pre(Prod|Staging)(Debug|Release)Build$/)) return
+    def staging = t.name.startsWith('preStaging')
+    def web = fileTree('src/main/assets/public') { include '**/*.js', '**/*.html' }
+    t.doFirst {
+        def text = web.files.collect { it.text.toLowerCase() }.join('\n')
+        if (staging && (text.contains(PROD_REF) || !text.contains(STAGING_REF))) {
+            throw new GradleException("The test app's web assets are not the staging build. Build it with scripts/build-test-apk.sh.")
+        }
+        if (!staging && (text.contains(STAGING_REF) || !text.contains(PROD_REF))) {
+            throw new GradleException("The production app's web assets are not the production build. Run the production `npm run build` and `npx cap sync android` first.")
         }
     }
 }
