@@ -3,6 +3,14 @@
  * Works even in bright sunlight where screen visibility may be reduced.
  */
 
+// The device's sound and vibration settings. App keeps them current, so a
+// caller that does not pass `enabled` follows the setting (RF-188).
+const feedback = { sound: true, vibration: true };
+export function setFeedback(sound: boolean, vibration: boolean): void {
+  feedback.sound = sound;
+  feedback.vibration = vibration;
+}
+
 // Simple Web Audio API Synthesizer
 let audioCtx: AudioContext | null = null;
 
@@ -26,7 +34,7 @@ function getAudioContext(): AudioContext | null {
 /**
  * Play a high-contrast industrial start beep (e.g. when START PIPE is pressed)
  */
-export function playStartPipeSound(enabled = true): void {
+export function playStartPipeSound(enabled = feedback.sound): void {
   if (!enabled) return;
   try {
     const ctx = getAudioContext();
@@ -47,8 +55,6 @@ export function playStartPipeSound(enabled = true): void {
 
     osc.start();
     osc.stop(ctx.currentTime + 0.25);
-
-    triggerVibration([50, 40, 50]);
   } catch {
     // Ignore audio errors
   }
@@ -57,7 +63,7 @@ export function playStartPipeSound(enabled = true): void {
 /**
  * Play an alert tone (e.g. for Breakdown or Water Strike)
  */
-export function playAlertSound(enabled = true): void {
+export function playAlertSound(enabled = feedback.sound): void {
   if (!enabled) return;
   try {
     const ctx = getAudioContext();
@@ -79,17 +85,17 @@ export function playAlertSound(enabled = true): void {
 
     osc.start(now);
     osc.stop(now + 0.35);
-
-    triggerVibration([200]);
   } catch {
     // Ignore audio errors
   }
 }
 
 /**
- * Trigger device haptic vibration if supported
+ * Trigger device haptic vibration if supported and vibration is on.
+ * Beeps do not vibrate by themselves; callers vibrate separately.
  */
-export function triggerVibration(pattern: number[] = [40]): void {
+export function triggerVibration(pattern: number[] = [40], enabled = feedback.vibration): void {
+  if (!enabled) return;
   try {
     if ('vibrate' in navigator) {
       navigator.vibrate(pattern);

@@ -1,4 +1,4 @@
-# water-well-manager
+# BoreRecord Field
 
 Field data-capture for water well drilling crews. Pipe-by-pipe logging, downtime
 and event tracking, lithology analytics and PDF/Excel reporting, built to work
@@ -91,7 +91,7 @@ keeps egress inside the free tier.
 ```bash
 npm run build
 npx cap sync android          # required after adding any Capacitor plugin
-cd android && ./gradlew assembleDebug
+cd android && ./gradlew assembleProdDebug
 ```
 
 Debug and release are signed with different keys, so a device holding one must
@@ -107,7 +107,19 @@ keyAlias=<...>
 keyPassword=<...>
 ```
 
-Then `./gradlew assembleRelease` (APK) or `bundleRelease` (AAB for Play).
+Then `./gradlew assembleProdRelease` (APK) or `bundleProdRelease` (AAB for Play).
+Plain `assembleDebug`/`assembleRelease` always fails now: it builds both
+flavours, and Gradle refuses whichever one the synced web assets were not built
+for. Use the `Prod` tasks, or `scripts/build-test-apk.sh` for the test app.
+
+The test app ("BoreRecord Test", `com.jaguarsllc.drillpro.staging`) installs
+beside the production app and is built against staging only:
+
+```bash
+VITE_SUPABASE_URL=https://<staging-ref>.supabase.co \
+VITE_SUPABASE_PUBLISHABLE_KEY=<staging key> scripts/build-test-apk.sh
+```
+
 Bump `versionCode` in `android/app/build.gradle` for every update or installs
 are rejected as downgrades.
 

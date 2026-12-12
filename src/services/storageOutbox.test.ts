@@ -295,6 +295,31 @@ test('switching accounts keeps this phone settings', () => {
   assert.equal(DrillingStorage.getSettings().sunlightMode, false);
 });
 
+// RF-185: phones from before the light default stored the dark look without
+// choosing it. They switch to light once; a later choice of dark is kept.
+test('dark settings from an earlier version switch to light once, then the choice is kept', async () => {
+  const store = harness();
+  store.set('wwdm_settings', JSON.stringify({
+    sunlightMode: false, soundEnabled: false, vibrationEnabled: true, defaultPipeLength: 4.55,
+    defaultFormation: 'Weathered Basalt', defaultBitType: 'DTH Hammer - Button Bit',
+    defaultBitDiameter: 8.5, autoSyncWhenOnline: true,
+  }));
+
+  const first = DrillingStorage.getSettings();
+  assert.equal(first.sunlightMode, true);
+  assert.equal(first.soundEnabled, false, 'only the look is switched');
+
+  DrillingStorage.saveSettings({ ...first, sunlightMode: false });
+  assert.equal(DrillingStorage.getSettings().sunlightMode, false);
+
+  // Next start of the app: a fresh module over the same stored data. The query
+  // string forces a new instance; TypeScript cannot resolve it, hence the cast.
+  const fresh = './storage.ts?restart=rf185';
+  const { DrillingStorage: restarted } = (await import(fresh)) as typeof import('./storage');
+  assert.notEqual(restarted, DrillingStorage, 'must be a fresh module instance');
+  assert.equal(restarted.getSettings().sunlightMode, false);
+});
+
 /**
  * Parked work must not be able to trap a driller in an account.
  *

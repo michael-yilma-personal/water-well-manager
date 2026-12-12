@@ -14,6 +14,7 @@ import {
   playAlertSound,
   triggerVibration,
 } from '../../utils/audio';
+import { localDateKey } from '../../utils/localDate';
 import {
   Clock,
   Play,
@@ -110,9 +111,9 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
   }, [activeTimer.isActive, activeTimer.startTime, activeTimer.pauses]);
 
   // Calculate Today's Drilled Meters & Rates
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDateKey(new Date());
   const todayPipes = pipeRecords.filter(
-    (r) => r.startTime && r.startTime.startsWith(todayStr)
+    (r) => r.startTime && localDateKey(r.startTime) === todayStr
   );
   const todayMeters = todayPipes.reduce((sum, r) => sum + r.pipeLength, 0);
 
@@ -145,13 +146,13 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
   };
 
   const handlePressStart = () => {
-    playStartPipeSound(true);
+    playStartPipeSound();
     triggerVibration([60, 40, 80]);
     onStartPipe();
   };
 
   const handlePressEnd = () => {
-    playAlertSound(true);
+    playAlertSound();
     triggerVibration([100, 50, 150]);
     onOpenEndPipeModal();
   };

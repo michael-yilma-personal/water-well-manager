@@ -70,6 +70,8 @@ const STORAGE_KEYS = {
   ACTIVE_TIMER: 'wwdm_active_timer',
   SETTINGS: 'wwdm_settings',
   PULL_WATERMARK: 'wwdm_pull_watermark',
+  // Set once the light default has been applied (RF-185); never cleared.
+  LIGHT_DEFAULT_APPLIED: 'wwdm_light_default_applied',
 };
 
 export const SAMPLE_USERS: User[] = [
@@ -405,12 +407,21 @@ const DEMO_SHIFT_LOGS: ShiftLog[] = [
 export class DrillingStorage {
   static getSettings(): AppSettings {
     const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+    // Phones from before the light default stored the dark look without
+    // choosing it: switch them to light once. A fresh install is already light.
+    const switched = localStorage.getItem(STORAGE_KEYS.LIGHT_DEFAULT_APPLIED);
+    localStorage.setItem(STORAGE_KEYS.LIGHT_DEFAULT_APPLIED, '1');
     if (!raw) {
       this.saveSettings(DEFAULT_SETTINGS);
       return DEFAULT_SETTINGS;
     }
     try {
-      return JSON.parse(raw);
+      const settings: AppSettings = JSON.parse(raw);
+      if (!switched && !settings.sunlightMode) {
+        settings.sunlightMode = true;
+        this.saveSettings(settings);
+      }
+      return settings;
     } catch {
       return DEFAULT_SETTINGS;
     }

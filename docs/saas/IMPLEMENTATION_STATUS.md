@@ -5,6 +5,7 @@ Requirements: `docs/SAAS_ARCHITECTURE_PROPOSAL.md`. How the work is run: `docs/s
 ## Current state
 
 - **Phase:** Phases 0 to 4 and the first half of Phase 5 are done on staging and **merged to `main` by the owner on 2026-11-29** (pull requests 3 to 9; `main` = `aabdb28`, identical to the Phase 5 branch). Nothing is on production: do not build from `main` for Hostinger, the APK or Netlify until production has the migrations. Phase 6 is **not approved**.
+- **A-1 done on staging** (owner, 2026-12-11): a separate "BoreRecord Test" Android app on staging plus the remaining fixes (RF-185, RF-188, RF-189, RF-192), branch `apk/test-build` from `cleanup/pre-tester`. Pull requests 11 (B-1) and 12 (C-1) await the owner. Test sites: field., office. and console.borerecord.com (staging builds).
 - **T-1 done on staging** (fixes from the owner's staging test run of 2026-11-29), branch `saas/staging-test-fixes` from `main`, pull request awaiting the owner. Next: staging builds of the field app/dashboard and the console for an outside tester (console subdomain `drill-console-test.77builders.com`, created by the owner). Open: RF-176 (two stale old suites), RF-177 (owner's "1080 Ent" on staging). Test site: https://drill-test.77builders.com (a staging build, uploaded by hand to `public_html/drill-test`).
 - **Branches:** pull requests 3 to 9 merged.
 - **Phase 4 is done on staging** (TEST_RESULTS 103 to 116): `saas_platform` applied, `saas-members` deployed, the console at `platform.html`; reviews SR26 and SR27, no blocking finding left. Open for the owner: which account is the platform administrator on production (D4-2; remove its founding membership after creating it, RF-160) and where the console is hosted (not on the Hostinger field-app site, RF-162).
@@ -41,6 +42,25 @@ Requirements: `docs/SAAS_ARCHITECTURE_PROPOSAL.md`. How the work is run: `docs/s
 | DEMO-1 | Static migration check: every table created in `supabase/migrations/` has RLS enabled | Done: RF-001 to RF-006 fixed and verified by the second review | TEST_RESULTS 8, 11 |
 | WF-4 | Harden the enforcement after the security review (RF-010 to RF-024) | Done; follow-ups in WF-5 | TEST_RESULTS 10 to 12 |
 | WF-5 | Final fix round: validation failures and second-review findings (RF-025 to RF-037) | Done: verified by the third review | TEST_RESULTS 13, 14 |
+
+### Test APK and remaining fixes (owner, 2026-12-11; staging only)
+
+Owner: regenerate the APK as a separate test app ("BoreRecord Test") pointed at staging, to be downloaded from borerecord.com/apps, and fix the remaining known issues first. Branch `apk/test-build`, based on `cleanup/pre-tester` (pull request 12).
+
+| Id | Task | Status | Evidence |
+|---|---|---|---|
+| A-1 | Test app flavour, launcher icon and splash, RF-185, RF-188, RF-189, RF-192, version 1.3.0, signed test APK | **Done on staging**: reviews SR36 and re-review, RF-193 to RF-200 fixed | TEST_RESULTS 133 to 135 |
+
+#### A-1 criteria (2026-12-11)
+
+1. One codebase builds two Android apps. The production app is unchanged: appId `com.jaguarsllc.drillpro`, name "BoreRecord Field". A test app has appId `com.jaguarsllc.drillpro.staging` and launcher name "BoreRecord Test", so it installs beside the production app and never replaces it. The web bundle packed into the test app is built with the staging Supabase URL and key, passed explicitly (never from `.env.local`), and contains no production ref.
+2. The launcher icon (adaptive and legacy, every density) and the splash screen show the BoreRecord mark on the brand colours (B-1 leftover).
+3. RF-188: the sound setting (header toggle and Rig Settings) and the vibration setting are obeyed: with sound off no field beep plays; with vibration off the device does not vibrate; with them on, behaviour is as today.
+4. RF-189: "Today's progress" counts the pipes of the device's local calendar day, not the UTC day.
+5. RF-185: on the first start of this version, a device that stored the dark look before the light default switches to light once; after that the person's choice is kept.
+6. RF-192: `newcrew_e2e.py` and `operator_identity_e2e.py` remove the boreholes and rows they create, so a second run passes without manual cleanup.
+7. Version 1.3.0 (`package.json`, Android `versionName`; `versionCode` 11).
+8. No change to sync, the outbox, RLS, functions or migrations; `scripts/gate.sh full` green; the affected e2e suites pass on staging; a signed release APK of the test app is built and installs.
 
 ### Cleanup before the outside tester (owner, 2026-12-02; staging only)
 

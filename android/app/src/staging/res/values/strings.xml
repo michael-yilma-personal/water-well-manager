@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- The test app (staging flavour) installs beside BoreRecord Field under its own name. -->
+<resources>
+    <string name="app_name">BoreRecord Test</string>
+    <string name="title_activity_main">BoreRecord Test</string>
+</resources>

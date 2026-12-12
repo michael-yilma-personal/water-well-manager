@@ -162,6 +162,14 @@ One entry per run that counted, newest first. Format and rules: `docs/saas/WORKF
 | 129 | B-1 after implementation | working tree, staging build | `scripts/gate.sh full`; signout 15, crew 16, cancel_pipe 11, edit_pipe 16, pause_pipe 22, data_logger 14, admin_readonly 6, header_layout pass, platform 33, field_orgs 45; theme drive 7/7 (Test Engineer) | **All pass** except `run_e2e.py` at boot (RF-176, unchanged) | `run_e2e.py` theme check and one outbox unit test updated to the new default. |
 | 130 | B-1 after RF-181 to RF-183 | working tree | `scripts/gate.sh full` (Developer), quick (Lead); screenshots checked | **Green** | |
 
+## 2026-12-11 — Test APK and remaining fixes (A-1)
+
+| # | What | Commit | Command | Result | Notes |
+|---|---|---|---|---|---|
+| 133 | A-1 tests first | working tree on `apk/test-build` | `npm test` (Test Engineer) | **4 red as expected** (RF-188 vibration ×2, RF-189 module missing, RF-185 switch) | |
+| 134 | A-1 after implementation and review fixes | working tree | `scripts/gate.sh full` (staging vars); `npm run test:e2e` on staging; crew and dashboard re-run; sync_badge → newcrew → identity → sync_badge → newcrew | **Green**; 20 of 21 suites in the chain, crew failed once while the Developer edited `index.html` and passed 16/16 on re-run, dashboard 12/12; back-to-back cleanup runs all pass (RF-192, RF-199) | Validation (TE): 8 of 8 criteria pass, RF-185 browser check 11/11. Reviews SR36 and re-review: RF-193 to RF-200 fixed, none open. |
+| 135 | Test APK | working tree | `scripts/build-test-apk.sh`; aapt2, apksigner; emulator install | **Pass**: `com.jaguarsllc.drillpro.staging` 1.3.0 (11), label "BoreRecord Test", signed, staging ref only, installs beside the 1.2.0 production app, opens on the light sign-in screen with the amber icon; `assembleProdRelease` with staging assets refused twice, never UP-TO-DATE | SHA-256 recorded with the upload. Sign-in on the device not completed by the Lead (input went to "Work offline"); sign-in covered by the e2e suites. |
+
 ## 2026-12-02 — Cleanup before the outside tester (C-1)
 
 | # | What | Build | How | Result | Notes |
