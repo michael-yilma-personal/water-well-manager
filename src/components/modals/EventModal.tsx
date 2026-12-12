@@ -201,23 +201,23 @@ export const EventModal: React.FC<EventModalProps> = ({
   const getEventIcon = () => {
     switch (eventType) {
       case 'Breakdown':
-        return <AlertTriangle className="w-6 h-6 text-red-400" />;
+        return <AlertTriangle className="w-6 h-6 text-red-700 dark:text-red-400" />;
       case 'Rod Connection':
-        return <Link2 className="w-6 h-6 text-cyan-400" />;
+        return <Link2 className="w-6 h-6 text-cyan-700 dark:text-cyan-400" />;
       case 'Bit Change':
-        return <Wrench className="w-6 h-6 text-amber-400" />;
+        return <Wrench className="w-6 h-6 text-amber-700 dark:text-amber-400" />;
       case 'Refueling':
-        return <Fuel className="w-6 h-6 text-emerald-400" />;
+        return <Fuel className="w-6 h-6 text-emerald-700 dark:text-emerald-400" />;
       case 'Maintenance':
-        return <Wrench className="w-6 h-6 text-purple-400" />;
+        return <Wrench className="w-6 h-6 text-purple-700 dark:text-purple-400" />;
       case 'Water Strike':
-        return <Droplets className="w-6 h-6 text-cyan-400" />;
+        return <Droplets className="w-6 h-6 text-cyan-700 dark:text-cyan-400" />;
       case 'Change Formation':
-        return <Layers className="w-6 h-6 text-blue-400" />;
+        return <Layers className="w-6 h-6 text-blue-700 dark:text-blue-400" />;
       case 'Take Photo':
-        return <Camera className="w-6 h-6 text-amber-400" />;
+        return <Camera className="w-6 h-6 text-amber-700 dark:text-amber-400" />;
       default:
-        return <Clock className="w-6 h-6 text-white" />;
+        return <Clock className="w-6 h-6 text-fg" />;
     }
   };
 
@@ -231,22 +231,14 @@ export const EventModal: React.FC<EventModalProps> = ({
       label="Log drilling event"
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden transition-colors ${
-          sunlightMode
-            ? 'bg-zinc-950 border-amber-400 text-amber-300'
-            : 'bg-slate-900 border-slate-700 text-white'
-        }`}
+        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden transition-colors bg-surface border-line text-fg`}
       >
         {/* Header */}
         <div
-          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between ${
-            sunlightMode
-              ? 'bg-amber-400 text-black border-amber-500 font-black'
-              : 'bg-slate-800 border-slate-700 text-white'
-          }`}
+          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-sunken border-line text-fg`}
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-black/20">{getEventIcon()}</div>
+            <div className="p-2 rounded-xl bg-surface border border-line">{getEventIcon()}</div>
             <div>
               <h2 className="text-lg sm:text-xl font-black leading-tight uppercase">
                 {eventType} OPERATION
@@ -258,7 +250,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg bg-black/20 hover:bg-black/40"
+            className="p-2 rounded-lg bg-surface border border-line hover:border-brand-400"
           >
             <X className="w-6 h-6" />
           </button>
@@ -276,11 +268,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className={`w-full p-3 rounded-xl border font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                    : 'bg-slate-800 border-slate-600 text-white'
-                }`}
+                className={`w-full p-3 rounded-xl border font-bold bg-surface border-line text-fg`}
               />
             </div>
             <div>
@@ -291,11 +279,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                 type="number"
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                className={`w-full p-3 rounded-xl border font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                    : 'bg-slate-800 border-slate-600 text-white'
-                }`}
+                className={`w-full p-3 rounded-xl border font-bold bg-surface border-line text-fg`}
               />
             </div>
           </div>
@@ -303,7 +287,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           {/* Special Field: REFUELING */}
           {eventType === 'Refueling' && (
             <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/20 space-y-3">
-              <div className="font-black text-sm uppercase text-emerald-400 flex items-center gap-1.5">
+              <div className="font-black text-sm uppercase text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                 <Fuel className="w-4 h-4" /> Refueling Telemetry
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -315,7 +299,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     type="number"
                     value={fuelLiters}
                     onChange={(e) => setFuelLiters(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-lg border bg-slate-800 border-slate-600 text-white font-bold"
+                    className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
                   />
                 </div>
                 <div>
@@ -326,7 +310,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     type="number"
                     value={fuelCost}
                     onChange={(e) => setFuelCost(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-lg border bg-slate-800 border-slate-600 text-white font-bold"
+                    className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
                   />
                 </div>
                 <div>
@@ -338,7 +322,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     step="0.1"
                     value={engineHours}
                     onChange={(e) => setEngineHours(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-lg border bg-slate-800 border-slate-600 text-white font-bold"
+                    className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
                   />
                 </div>
                 <div>
@@ -350,7 +334,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     step="0.1"
                     value={compressorHours}
                     onChange={(e) => setCompressorHours(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-lg border bg-slate-800 border-slate-600 text-white font-bold"
+                    className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
                   />
                 </div>
               </div>
@@ -360,7 +344,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           {/* Special Field: BIT CHANGE */}
           {eventType === 'Bit Change' && (
             <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-950/20 space-y-3">
-              <div className="font-black text-sm uppercase text-amber-400 flex items-center gap-1.5">
+              <div className="font-black text-sm uppercase text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
                 <Wrench className="w-4 h-4" /> Drill Bit Replacement
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -371,7 +355,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                   <select
                     value={newBitType}
                     onChange={(e) => setNewBitType(e.target.value)}
-                    className="w-full p-2.5 rounded-lg border bg-slate-800 border-slate-600 text-white font-bold"
+                    className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
                   >
                     {BIT_TYPE_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
@@ -387,7 +371,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                   <select
                     value={newBitDiameter}
                     onChange={(e) => setNewBitDiameter(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-lg border bg-slate-800 border-slate-600 text-white font-bold"
+                    className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
                   >
                     {BIT_DIAMETER_OPTIONS.map((d) => (
                       <option key={d} value={d}>
@@ -403,7 +387,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           {/* Special Field: WATER STRIKE */}
           {eventType === 'Water Strike' && (
             <div className="p-4 rounded-xl border border-cyan-500/40 bg-cyan-950/20 space-y-3">
-              <div className="font-black text-sm uppercase text-cyan-400 flex items-center gap-1.5">
+              <div className="font-black text-sm uppercase text-cyan-700 dark:text-cyan-400 flex items-center gap-1.5">
                 <Droplets className="w-4 h-4" /> Aquifer Struck Details
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -415,7 +399,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     type="number"
                     value={waterStrikeLpm}
                     onChange={(e) => setWaterStrikeLpm(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-lg border bg-slate-800 border-slate-600 text-white font-bold"
+                    className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
                   />
                 </div>
                 <div>
@@ -427,7 +411,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     step="0.1"
                     value={staticWaterLevel}
                     onChange={(e) => setStaticWaterLevel(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-lg border bg-slate-800 border-slate-600 text-white font-bold"
+                    className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
                   />
                 </div>
               </div>
@@ -437,13 +421,13 @@ export const EventModal: React.FC<EventModalProps> = ({
           {/* Special Field: CHANGE FORMATION */}
           {eventType === 'Change Formation' && (
             <div className="p-4 rounded-xl border border-blue-500/30 bg-blue-950/20 space-y-3">
-              <div className="font-black text-sm uppercase text-blue-400 flex items-center gap-1.5">
+              <div className="font-black text-sm uppercase text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
                 <Layers className="w-4 h-4" /> New Geological Strata
               </div>
               <select
                 value={newFormation}
                 onChange={(e) => setNewFormation(e.target.value)}
-                className="w-full p-3 rounded-xl border bg-slate-800 border-slate-600 text-white font-bold"
+                className="w-full p-3 rounded-xl border bg-surface border-line text-fg font-bold"
               >
                 {FORMATION_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -455,13 +439,13 @@ export const EventModal: React.FC<EventModalProps> = ({
           )}
 
           {/* Special Field: TAKE PHOTO / ATTACH IMAGE */}
-          <div className="p-4 rounded-xl border border-slate-700 space-y-3">
+          <div className="p-4 rounded-xl border border-line space-y-3">
             <label className="flex items-center gap-1.5 text-xs font-bold uppercase">
-              <Camera className="w-4 h-4 text-amber-400" />
+              <Camera className="w-4 h-4 text-amber-700 dark:text-amber-400" />
               Attach Site Photo / Lithology Sample
             </label>
             <div className="flex items-center gap-3">
-              <label className="cursor-pointer py-2 px-4 rounded-lg bg-slate-800 border border-slate-600 hover:bg-slate-700 font-bold text-xs">
+              <label className="cursor-pointer py-2 px-4 rounded-lg bg-surface border border-line text-fg hover:border-brand-400 font-bold text-xs">
                 Upload / Capture Photo
                 <input
                   type="file"
@@ -472,13 +456,13 @@ export const EventModal: React.FC<EventModalProps> = ({
                 />
               </label>
               {photoPreview && (
-                <span className="text-xs text-emerald-400 font-bold">
+                <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold">
                   ✓ Photo Attached
                 </span>
               )}
             </div>
             {photoPreview && (
-              <div className="relative mt-2 rounded-lg overflow-hidden border border-slate-700 max-h-48">
+              <div className="relative mt-2 rounded-lg overflow-hidden border border-line max-h-48">
                 <img
                   src={photoPreview}
                   alt="Site sample"
@@ -502,11 +486,7 @@ export const EventModal: React.FC<EventModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Enter additional details..."
-              className={`w-full p-3 rounded-xl border font-bold text-sm ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                  : 'bg-slate-800 border-slate-600 text-white'
-              }`}
+              className={`w-full p-3 rounded-xl border font-bold text-sm bg-surface border-line text-fg`}
             />
           </div>
 
@@ -514,11 +494,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <button
               type="submit"
-              className={`flex-1 py-4 px-6 rounded-2xl font-black text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 ${
-                sunlightMode
-                  ? 'bg-amber-400 text-black hover:bg-amber-300'
-                  : 'bg-cyan-500 text-black hover:bg-cyan-400 font-black'
-              }`}
+              className={`flex-1 py-4 px-6 rounded-2xl font-black text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 bg-brand text-white hover:bg-brand-700`}
             >
               <CheckCircle2 className="w-5 h-5" />
               SAVE FIELD EVENT
@@ -526,7 +502,7 @@ export const EventModal: React.FC<EventModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="py-4 px-6 rounded-2xl font-bold text-sm bg-slate-800 border border-slate-600 hover:bg-slate-700"
+              className="py-4 px-6 rounded-2xl font-bold text-sm bg-surface border border-line text-fg hover:border-brand-400"
             >
               Cancel
             </button>

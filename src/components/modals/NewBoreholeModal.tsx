@@ -99,27 +99,15 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
       label="New borehole"
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-xl border-2 shadow-2xl overflow-hidden ${
-          sunlightMode
-            ? 'bg-zinc-950 border-[#FFD700] text-[#FFD700]'
-            : 'bg-[#1A1A1A] border-[#D1D1D1]/40 text-white'
-        }`}
+        className={`w-full flex flex-col min-h-0 max-h-full rounded-xl border shadow-2xl overflow-hidden bg-surface border-line text-fg`}
       >
         {/* Header */}
         <div
-          className={`px-4 sm:px-6 py-4 border-b-2 flex items-center justify-between ${
-            sunlightMode
-              ? 'bg-[#FFD700] text-black border-black'
-              : 'bg-black text-white border-[#FFD700]/50'
-          }`}
+          className={`px-4 sm:px-6 py-4 border-b-2 flex items-center justify-between bg-navy-900 text-white border-navy-700`}
         >
           <div className="flex items-center gap-3">
             <div
-              className={`p-2 rounded font-black text-sm ${
-                sunlightMode
-                  ? 'bg-black text-[#FFD700]'
-                  : 'bg-[#FFD700] text-black'
-              }`}
+              className={`p-2 rounded font-black text-sm bg-brand text-white`}
             >
               NEW WELL
             </div>
@@ -154,11 +142,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 placeholder="e.g. BH-2026-08 (Kajiado Well)"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className={`w-full p-3 rounded border-2 font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                    : 'bg-zinc-900 border-zinc-700 text-white'
-                }`}
+                className={`w-full p-3 rounded-lg border font-bold bg-surface border-line text-fg`}
               />
             </div>
             <div>
@@ -171,11 +155,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 placeholder="e.g. Rift Valley Water Project"
                 value={project}
                 onChange={(e) => setProject(e.target.value)}
-                className={`w-full p-3 rounded border-2 font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                    : 'bg-zinc-900 border-zinc-700 text-white'
-                }`}
+                className={`w-full p-3 rounded-lg border font-bold bg-surface border-line text-fg`}
               />
             </div>
           </div>
@@ -190,11 +170,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 placeholder="e.g. Nairobi Water Authority"
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
-                className={`w-full p-3 rounded border-2 font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                    : 'bg-zinc-900 border-zinc-700 text-white'
-                }`}
+                className={`w-full p-3 rounded-lg border font-bold bg-surface border-line text-fg`}
               />
             </div>
             <div>
@@ -205,11 +181,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 type="text"
                 value={rigName}
                 onChange={(e) => setRigName(e.target.value)}
-                className={`w-full p-3 rounded border-2 font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                    : 'bg-zinc-900 border-zinc-700 text-white'
-                }`}
+                className={`w-full p-3 rounded-lg border font-bold bg-surface border-line text-fg`}
               />
             </div>
           </div>
@@ -224,11 +196,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 type="number"
                 value={targetDepth}
                 onChange={(e) => setTargetDepth(Number(e.target.value))}
-                className={`w-full p-3 rounded border-2 font-black text-lg ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                    : 'bg-zinc-900 border-zinc-700 text-white'
-                }`}
+                className={`w-full p-3 rounded-lg border font-black text-lg bg-surface border-line text-fg`}
               />
             </div>
             <div>
@@ -240,11 +208,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 step="0.05"
                 value={defaultPipeLength}
                 onChange={(e) => setDefaultPipeLength(Number(e.target.value))}
-                className={`w-full p-3 rounded border-2 font-black text-lg text-emerald-400 ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-[#FFD700]'
-                    : 'bg-zinc-900 border-zinc-700'
-                }`}
+                className={`w-full p-3 rounded-lg border font-black text-lg text-emerald-700 dark:text-emerald-400 bg-surface border-line`}
               />
             </div>
             <div>
@@ -254,11 +218,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
               <select
                 value={bitDiameter}
                 onChange={(e) => setBitDiameter(Number(e.target.value))}
-                className={`w-full p-3 rounded border-2 font-black text-base ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                    : 'bg-zinc-900 border-zinc-700 text-white'
-                }`}
+                className={`w-full p-3 rounded-lg border font-black text-base bg-surface border-line text-fg`}
               >
                 {BIT_DIAMETER_OPTIONS.map((d) => (
                   <option key={d} value={d}>
@@ -277,11 +237,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
             <select
               value={bitType}
               onChange={(e) => setBitType(e.target.value)}
-              className={`w-full p-3 rounded border-2 font-bold ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                  : 'bg-zinc-900 border-zinc-700 text-white'
-              }`}
+              className={`w-full p-3 rounded-lg border font-bold bg-surface border-line text-fg`}
             >
               {BIT_TYPE_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
@@ -292,22 +248,22 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           </div>
 
           {/* GPS Coordinates */}
-          <div className="p-3 rounded border-2 border-zinc-700 bg-zinc-900/50 space-y-2">
+          <div className="p-3 rounded-xl border border-line bg-sunken space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-cyan-400 flex items-center gap-1">
+              <span className="text-xs font-black uppercase tracking-wider text-cyan-700 dark:text-cyan-400 flex items-center gap-1">
                 <MapPin className="w-4 h-4" /> GPS Field Coordinates
               </span>
               <button
                 type="button"
                 onClick={handleGetLocation}
-                className="px-2.5 py-1 rounded bg-[#FFD700] text-black font-black text-xs uppercase hover:bg-[#e6c200]"
+                className="px-2.5 py-1 rounded-lg bg-brand text-white font-bold text-xs uppercase hover:bg-brand-700 min-h-[36px]"
               >
                 Auto-Detect GPS
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block text-[10px] uppercase font-bold text-gray-400">
+                <label className="block text-[10px] uppercase font-bold text-muted">
                   Latitude
                 </label>
                 <input
@@ -315,11 +271,11 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                   step="0.00001"
                   value={lat}
                   onChange={(e) => setLat(Number(e.target.value))}
-                  className="w-full p-2 rounded bg-black border border-zinc-700 text-white font-mono text-sm"
+                  className="w-full p-2 rounded-lg bg-surface border border-line text-fg font-mono text-sm"
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase font-bold text-gray-400">
+                <label className="block text-[10px] uppercase font-bold text-muted">
                   Longitude
                 </label>
                 <input
@@ -327,18 +283,18 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                   step="0.00001"
                   value={lng}
                   onChange={(e) => setLng(Number(e.target.value))}
-                  className="w-full p-2 rounded bg-black border border-zinc-700 text-white font-mono text-sm"
+                  className="w-full p-2 rounded-lg bg-surface border border-line text-fg font-mono text-sm"
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase font-bold text-gray-400">
+                <label className="block text-[10px] uppercase font-bold text-muted">
                   Elevation (m ASL)
                 </label>
                 <input
                   type="number"
                   value={elevation}
                   onChange={(e) => setElevation(Number(e.target.value))}
-                  className="w-full p-2 rounded bg-black border border-zinc-700 text-white font-mono text-sm"
+                  className="w-full p-2 rounded-lg bg-surface border border-line text-fg font-mono text-sm"
                 />
               </div>
             </div>
@@ -355,11 +311,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 step="0.1"
                 value={engineHoursStart}
                 onChange={(e) => setEngineHoursStart(Number(e.target.value))}
-                className={`w-full p-2.5 rounded border-2 font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                    : 'bg-zinc-900 border-zinc-700 text-white'
-                }`}
+                className={`w-full p-2.5 rounded-lg border font-bold bg-surface border-line text-fg`}
               />
             </div>
             <div>
@@ -373,11 +325,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 onChange={(e) =>
                   setCompressorHoursStart(Number(e.target.value))
                 }
-                className={`w-full p-2.5 rounded border-2 font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-                    : 'bg-zinc-900 border-zinc-700 text-white'
-                }`}
+                className={`w-full p-2.5 rounded-lg border font-bold bg-surface border-line text-fg`}
               />
             </div>
           </div>
@@ -386,18 +334,14 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <button
               type="submit"
-              className={`flex-1 py-3 px-6 rounded font-black text-base uppercase tracking-wider shadow-lg active:scale-95 border-b-4 ${
-                sunlightMode
-                  ? 'bg-[#FFD700] text-black border-black hover:bg-[#e6c200]'
-                  : 'bg-[#FFD700] text-black border-yellow-700 hover:bg-[#e6c200]'
-              }`}
+              className={`flex-1 py-3 px-6 rounded-xl font-black text-base uppercase tracking-wider shadow-sm active:scale-95 border-b-4 bg-brand text-white border-brand-700 hover:bg-brand-700`}
             >
               CREATE BOREHOLE SITE
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="py-3 px-6 rounded font-bold text-sm bg-zinc-800 border-2 border-zinc-700 hover:bg-zinc-700"
+              className="py-3 px-6 rounded-xl font-bold text-sm bg-surface border border-line text-fg hover:border-brand-400"
             >
               Cancel
             </button>

@@ -286,12 +286,13 @@ test('switching accounts resets the pull watermark', () => {
 test('switching accounts keeps this phone settings', () => {
   harness();
   const settings = DrillingStorage.getSettings();
-  DrillingStorage.saveSettings({ ...settings, sunlightMode: true });
+  // false: the default is true, so only a non-default value proves it was kept.
+  DrillingStorage.saveSettings({ ...settings, sunlightMode: false });
 
   DrillingStorage.clearForAccountSwitch();
 
   // Screen brightness and beeps belong to the handset, not the account.
-  assert.equal(DrillingStorage.getSettings().sunlightMode, true);
+  assert.equal(DrillingStorage.getSettings().sunlightMode, false);
 });
 
 /**

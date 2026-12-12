@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import type { Membership } from '../saas/api';
+import { BrandLockup } from '../ui/Brand';
 
 // The same wording as the dashboard's, so support hears one description.
 export const NO_ORG_MESSAGE = {
@@ -57,10 +58,12 @@ export function OrgScreen({
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col items-center justify-center p-5">
+    <div className="strata-bg min-h-screen bg-canvas text-fg flex flex-col items-center justify-center p-5">
       <div className="w-full max-w-sm flex flex-col gap-3">
-        <h1 className="text-2xl font-black tracking-tight">PERIPLUS DRILL</h1>
-        <p className="text-sm text-slate-400 font-semibold">{message}</p>
+        <h1 className="text-2xl mb-2">
+          <BrandLockup product="Field" className="w-52" />
+        </h1>
+        <p className="text-sm text-muted font-semibold">{message}</p>
 
         {memberships
           .filter((m) => m.status === 'active')
@@ -69,10 +72,10 @@ export function OrgScreen({
               key={m.orgId}
               type="button"
               onClick={async () => setError(await onChoose(m.orgId))}
-              className="p-3 rounded-lg border-2 border-white/20 bg-black text-left font-black"
+              className="p-3 min-h-[48px] rounded-xl border border-line bg-surface shadow-sm hover:border-brand-400 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 text-left font-bold"
             >
               {m.name}
-              <span className="ml-2 text-xs text-slate-400 font-semibold">{m.role}</span>
+              <span className="ml-2 text-xs text-muted font-semibold">{m.role}</span>
             </button>
           ))}
 
@@ -81,7 +84,7 @@ export function OrgScreen({
           .map((m) => (
             <div
               key={m.orgId}
-              className="p-3 rounded border border-blue-500/40 bg-blue-500/10 text-blue-200 text-sm font-bold flex items-center gap-3 flex-wrap"
+              className="p-3 rounded-xl border border-blue-300 bg-blue-50 text-blue-900 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-200 text-sm font-bold flex items-center gap-3 flex-wrap"
             >
               <span>
                 You have been invited to join {m.name} as {m.role}.
@@ -90,7 +93,7 @@ export function OrgScreen({
                 type="button"
                 onClick={() => answer(m.orgId, true)}
                 disabled={busy}
-                className="px-3 py-1.5 rounded bg-[#FFD700] text-black text-xs font-black uppercase disabled:opacity-50"
+                className="px-3 py-1.5 min-h-[44px] rounded-lg bg-brand hover:bg-brand-700 text-white text-xs font-bold uppercase disabled:opacity-50"
               >
                 Accept
               </button>
@@ -98,7 +101,7 @@ export function OrgScreen({
                 type="button"
                 onClick={() => answer(m.orgId, false)}
                 disabled={busy}
-                className="px-3 py-1.5 rounded border border-slate-600 text-slate-300 text-xs font-black uppercase disabled:opacity-50"
+                className="px-3 py-1.5 min-h-[44px] rounded-lg border border-current/40 text-xs font-bold uppercase disabled:opacity-50"
               >
                 Decline
               </button>
@@ -106,7 +109,7 @@ export function OrgScreen({
           ))}
 
         {error && (
-          <p className="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded p-2">
+          <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 dark:text-rose-300 dark:bg-rose-500/10 dark:border-rose-500/30 rounded-lg p-2">
             {error}
           </p>
         )}
@@ -115,12 +118,12 @@ export function OrgScreen({
           type="button"
           onClick={onSignOut}
           disabled={pendingCount > 0}
-          className="self-start flex items-center gap-1.5 px-3 py-2 rounded bg-slate-800 border border-slate-700 text-xs font-black uppercase disabled:opacity-50"
+          className="self-start flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg bg-surface border border-line hover:border-brand-400 text-xs font-bold uppercase disabled:opacity-50"
         >
           <LogOut className="w-4 h-4" /> Sign out
         </button>
         {pendingCount > 0 && (
-          <p className="text-[11px] text-slate-500 font-semibold">
+          <p className="text-[11px] text-muted font-semibold">
             {pendingCount} record(s){' '}
             {heldForSubscription
               ? 'are kept on this phone until the subscription is renewed.'

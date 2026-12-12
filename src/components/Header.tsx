@@ -17,7 +17,6 @@ import {
   Moon,
   Volume2,
   VolumeX,
-  Compass,
   MapPin,
   ChevronDown,
   Plus,
@@ -28,6 +27,7 @@ import {
   AlertCircle,
   UserCircle2
 } from 'lucide-react';
+import { BrandMark } from '../ui/Brand';
 
 interface HeaderProps {
   activeBorehole: Borehole;
@@ -80,13 +80,13 @@ export const Header: React.FC<HeaderProps> = ({
   const getRoleBadgeColor = (role: UserRole) => {
     switch (role) {
       case 'Driller':
-        return sunlightMode ? 'bg-amber-400 text-black font-extrabold' : 'bg-amber-500 text-white font-bold';
+        return 'bg-amber-500 text-white font-bold';
       case 'Data Logger':
-        return sunlightMode ? 'bg-teal-400 text-black font-extrabold' : 'bg-teal-600 text-white font-bold';
+        return 'bg-brand-600 text-white font-bold';
       case 'Supervisor':
-        return sunlightMode ? 'bg-blue-400 text-black font-extrabold' : 'bg-blue-600 text-white font-bold';
+        return 'bg-blue-600 text-white font-bold';
       case 'Administrator':
-        return sunlightMode ? 'bg-purple-400 text-black font-extrabold' : 'bg-purple-600 text-white font-bold';
+        return 'bg-purple-600 text-white font-bold';
     }
   };
 
@@ -105,18 +105,16 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header
-      className={`material sticky top-0 z-40 border-b pt-safe transition-colors ${
-        sunlightMode
-          ? 'border-amber-400 text-amber-300 shadow-lg shadow-amber-900/40'
-          : 'border-slate-700/80 text-white shadow-md'
+      className={`material sticky top-0 z-40 border-b border-line pt-safe transition-colors text-fg ${
+        sunlightMode ? 'shadow-sm' : 'shadow-md'
       }`}
       style={
         solid
-          ? { background: sunlightMode ? '#000000' : '#0F172A' }
+          ? { background: 'var(--br-surface)' }
           : {
               // Floating chrome with the rig screen visible through it. The
-              // saturate keeps the gold from going grey behind the blur.
-              background: 'rgba(15, 23, 42, 0.82)',
+              // saturate keeps the colours from going grey behind the blur.
+              background: 'rgba(11, 31, 51, 0.84)',
               backdropFilter: 'blur(24px) saturate(180%)',
               WebkitBackdropFilter: 'blur(24px) saturate(180%)',
               boxShadow: 'inset 0 -1px 0 rgba(255,255,255,0.08), 0 8px 24px rgba(0,0,0,0.35)',
@@ -142,31 +140,17 @@ export const Header: React.FC<HeaderProps> = ({
             controls onto a second row once space runs out. */}
         <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-[168px]">
           <div className="flex items-center gap-2 min-w-0">
-            <div
-              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center font-extrabold shrink-0 ${
-                sunlightMode
-                  ? 'bg-amber-400 text-black border-2 border-white'
-                  : 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-sm'
-              }`}
-            >
-              <Compass className="w-6 h-6" />
+            <div className="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center shrink-0 text-fg">
+              <BrandMark className="w-8 sm:w-9" />
             </div>
             {/* Held back to lg: between 640-1024px this wordmark consumed the
                 space the borehole selector and sync controls both needed. */}
             <div className="hidden lg:block">
-              <h1
-                className={`font-black text-base sm:text-lg tracking-tight leading-none ${
-                  sunlightMode ? 'text-amber-300' : 'text-white'
-                }`}
-              >
-                PERIPLUS DRILL
+              <h1 className="font-extrabold text-base sm:text-lg tracking-tight leading-none text-fg">
+                BoreRecord
               </h1>
-              <p
-                className={`text-[11px] font-semibold tracking-wider uppercase ${
-                  sunlightMode ? 'text-amber-400/80' : 'text-slate-400'
-                }`}
-              >
-                Water Well Systems
+              <p className="text-[11px] font-semibold tracking-wider uppercase text-accent">
+                Field
               </p>
             </div>
           </div>
@@ -180,16 +164,12 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               aria-expanded={showBoreholeMenu}
               haptic
-              className={`flex items-center gap-2 w-full px-3 py-2.5 sm:py-2.5 rounded-xl border font-bold text-xs sm:text-sm min-h-[44px] ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-amber-400 text-amber-300 hover:bg-zinc-800'
-                  : 'bg-slate-800 border-slate-600 text-slate-100 hover:bg-slate-700'
-              }`}
+              className="flex items-center gap-2 w-full px-3 py-2.5 sm:py-2.5 rounded-xl border border-line bg-sunken text-fg hover:border-brand-400 font-semibold text-xs sm:text-sm min-h-[44px]"
             >
-              <MapPin className="w-4 h-4 text-cyan-400 shrink-0" />
+              <MapPin className="w-4 h-4 text-accent shrink-0" />
               <div className="text-left truncate min-w-0 flex-1">
-                <div className="truncate font-black">{activeBorehole.name}</div>
-                <div className="text-[10px] opacity-75 truncate">
+                <div className="truncate font-bold">{activeBorehole.name}</div>
+                <div className="text-[10px] text-muted truncate">
                   {orgName ? `${orgName} · ${activeBorehole.rigName}` : activeBorehole.rigName}
                 </div>
               </div>
@@ -213,13 +193,9 @@ export const Header: React.FC<HeaderProps> = ({
                 animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
                 exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: -4 }}
                 transition={motionSafe(SPRING_DEFAULT, reducedMotion)}
-                className={`absolute left-0 mt-2 w-72 sm:w-80 rounded-xl border shadow-2xl z-50 p-2 ${
-                  sunlightMode
-                    ? 'bg-zinc-950 border-amber-400 text-amber-300'
-                    : 'bg-slate-800 border-slate-600 text-slate-100'
-                }`}
+                className="absolute left-0 mt-2 w-72 sm:w-80 rounded-xl border border-line bg-surface text-fg shadow-xl z-50 p-2"
               >
-                <div className="text-[11px] uppercase tracking-wider font-bold px-2 py-1 opacity-70">
+                <div className="text-[11px] uppercase tracking-wider font-semibold px-2 py-1 text-muted">
                   Select Active Borehole
                 </div>
                 <div className="max-h-64 overflow-y-auto space-y-1 my-1">
@@ -228,12 +204,8 @@ export const Header: React.FC<HeaderProps> = ({
                       key={bh.id}
                       className={`w-full rounded-lg transition-colors ${
                         bh.id === activeBorehole.id
-                          ? sunlightMode
-                            ? 'bg-amber-400 text-black font-extrabold'
-                            : 'bg-blue-600 text-white font-bold'
-                          : sunlightMode
-                            ? 'hover:bg-zinc-800 text-amber-300'
-                            : 'hover:bg-slate-700 text-slate-200'
+                          ? 'bg-brand text-white font-bold'
+                          : 'hover:bg-sunken text-fg'
                       }`}
                     >
                       <Pressable
@@ -253,8 +225,8 @@ export const Header: React.FC<HeaderProps> = ({
                         <span
                           className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase shrink-0 ${
                             bh.status === 'active'
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                              : 'bg-slate-500/20 text-slate-400'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30'
+                              : 'bg-slate-500/20 text-muted'
                           }`}
                         >
                           {bh.status}
@@ -264,17 +236,13 @@ export const Header: React.FC<HeaderProps> = ({
                   ))}
                 </div>
 
-                <div className="border-t border-slate-700/60 pt-2 mt-1 flex gap-2">
+                <div className="border-t border-line pt-2 mt-1 flex gap-2">
                   <Pressable
                     onClick={() => {
                       setShowBoreholeMenu(false);
                       onOpenNewBorehole();
                     }}
-                    className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
-                      sunlightMode
-                        ? 'bg-amber-400 text-black hover:bg-amber-300'
-                        : 'bg-cyan-600 text-white hover:bg-cyan-500'
-                    }`}
+                    className="flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-brand text-white hover:bg-brand-700"
                   >
                     <Plus className="w-4 h-4" /> New Borehole
                   </Pressable>
@@ -283,7 +251,7 @@ export const Header: React.FC<HeaderProps> = ({
                       setShowBoreholeMenu(false);
                       onOpenSettings();
                     }}
-                    className="py-2 px-3 rounded-lg text-xs font-bold bg-slate-700/60 hover:bg-slate-600"
+                    className="py-2 px-3 rounded-lg text-xs font-bold border border-line bg-sunken hover:border-brand-400"
                   >
                     Rig Settings
                   </Pressable>
@@ -309,16 +277,16 @@ export const Header: React.FC<HeaderProps> = ({
             }
             className={`type-data flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-black min-h-[44px] ${
               isSyncing
-                ? 'bg-blue-500/20 text-blue-300 border border-blue-500 animate-pulse'
+                ? 'bg-blue-50 text-blue-700 border border-blue-300 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500 animate-pulse'
                 : parkedSyncCount > 0
                   ? sunlightMode
-                    ? 'bg-red-500 text-white font-extrabold shadow-md'
+                    ? 'bg-red-600 text-white font-extrabold shadow-md'
                     : 'bg-red-500/20 text-red-300 border border-red-500/50 hover:bg-red-500/30'
                   : pendingSyncCount > 0
                     ? sunlightMode
-                      ? 'bg-amber-400 text-black font-extrabold shadow-md'
+                      ? 'bg-amber-400 text-ink font-extrabold shadow-md'
                       : 'bg-amber-500/20 text-amber-300 border border-amber-500/50 hover:bg-amber-500/30'
-                    : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                    : 'bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30'
             }`}
           >
             {isSyncing ? (
@@ -336,12 +304,12 @@ export const Header: React.FC<HeaderProps> = ({
               </>
             ) : pendingSyncCount > 0 ? (
               <>
-                <CloudOff className="w-3.5 h-3.5 text-amber-400" />
+                <CloudOff className={`w-3.5 h-3.5 ${sunlightMode ? 'text-ink' : 'text-amber-400'}`} />
                 <span>{pendingSyncCount} Offline</span>
               </>
             ) : (
               <>
-                <Cloud className="w-3.5 h-3.5 text-emerald-400" />
+                <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 {/* A driller needs to read this at a glance, so the phone gets
                     a short word rather than a bare icon. */}
                 <span className="sm:hidden">Synced</span>
@@ -357,37 +325,28 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label={soundEnabled ? 'Turn field beeps off' : 'Turn field beeps on'}
             aria-pressed={soundEnabled}
             title={soundEnabled ? 'Audio field beeps ON' : 'Audio field beeps OFF'}
-            className={`p-2.5 rounded-xl border min-h-[44px] min-w-[44px] flex items-center justify-center ${
-              sunlightMode
-                ? 'bg-zinc-900 border-amber-400 text-amber-300 hover:bg-zinc-800'
-                : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'
-            }`}
+            className="p-2.5 rounded-xl border border-line bg-sunken text-muted hover:border-brand-400 min-h-[44px] min-w-[44px] flex items-center justify-center"
           >
-            {soundEnabled ? <Volume2 className="w-4 h-4 text-cyan-400" /> : <VolumeX className="w-4 h-4 opacity-50" />}
+            {soundEnabled ? <Volume2 className="w-4 h-4 text-accent" /> : <VolumeX className="w-4 h-4 opacity-60" />}
           </Pressable>
 
-          {/* Sunlight / High Contrast Glove Mode Toggle */}
+          {/* Light / dark look. The light one is the readable one in sun. */}
           <Pressable
             onClick={onToggleSunlightMode}
             haptic
-            aria-label="Sunlight mode"
-            aria-pressed={sunlightMode}
-            title="Toggle Sunlight / High Contrast Mode (Optimized for gloves & bright sunlight)"
-            className={`flex items-center gap-1.5 px-2.5 py-2 rounded-xl border font-black text-xs min-h-[44px] ${
-              sunlightMode
-                ? 'bg-amber-400 text-black border-white shadow-lg'
-                : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'
-            }`}
+            aria-label={sunlightMode ? 'Light look: switch to dark' : 'Dark look: switch to light'}
+            title={sunlightMode ? 'Light look (best in bright sun). Tap for dark.' : 'Dark look. Tap for light (best in bright sun).'}
+            className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-line bg-sunken text-fg hover:border-brand-400 font-bold text-xs min-h-[44px] min-w-[44px] justify-center"
           >
             {sunlightMode ? (
               <>
-                <Sun className="w-4 h-4 text-black shrink-0" />
-                <span className="hidden md:inline">SUNLIGHT MODE ON</span>
+                <Sun className="w-4 h-4 text-amber-500 shrink-0" />
+                <span className="hidden md:inline">Light</span>
               </>
             ) : (
               <>
-                <Moon className="w-4 h-4 text-amber-400 shrink-0" />
-                <span className="hidden md:inline">Sunlight Mode</span>
+                <Moon className="w-4 h-4 text-brand-300 shrink-0" />
+                <span className="hidden md:inline">Dark</span>
               </>
             )}
           </Pressable>
@@ -401,11 +360,7 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               aria-expanded={showUserMenu}
               haptic
-              className={`flex items-center gap-1.5 px-2.5 py-2 rounded-xl border font-bold text-xs min-h-[44px] ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                  : 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700'
-              }`}
+              className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-line bg-sunken text-fg hover:border-brand-400 font-bold text-xs min-h-[44px]"
             >
               <span
                 className={`flex items-center px-1.5 py-0.5 rounded text-[11px] font-black uppercase ${getRoleBadgeColor(
@@ -441,11 +396,7 @@ export const Header: React.FC<HeaderProps> = ({
                 animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
                 exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: -4 }}
                 transition={motionSafe(SPRING_DEFAULT, reducedMotion)}
-                className={`absolute right-0 mt-2 w-64 rounded-xl border shadow-2xl z-50 p-2 ${
-                  sunlightMode
-                    ? 'bg-zinc-950 border-amber-400 text-amber-300'
-                    : 'bg-slate-800 border-slate-600 text-slate-100'
-                }`}
+                className="absolute right-0 mt-2 w-64 rounded-xl border border-line bg-surface text-fg shadow-xl z-50 p-2"
               >
                 {/*
                   One identity, and it is the account that signed in. The list
@@ -454,35 +405,31 @@ export const Header: React.FC<HeaderProps> = ({
                   wiped it a second after it was created, so the driller watched
                   their entry vanish with no explanation.
                 */}
-                <div className="text-[11px] uppercase tracking-wider font-bold px-2 py-1 opacity-70">
+                <div className="text-[11px] uppercase tracking-wider font-semibold px-2 py-1 text-muted">
                   Signed in as
                 </div>
                 <div className="px-2 pb-2 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-bold text-sm truncate">{currentUser.name}</div>
-                    <div className="text-xs opacity-80">
+                    <div className="text-xs text-muted">
                       {currentUser.badgeNumber || 'No badge number'}
                     </div>
                   </div>
                   <span
                     className={`text-[10px] font-extrabold px-2 py-0.5 rounded uppercase shrink-0 ${
                       currentUser.role === 'Driller'
-                        ? 'bg-amber-500/20 text-amber-300'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
                         : currentUser.role === 'Data Logger'
-                          ? 'bg-teal-500/20 text-teal-300'
+                          ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300'
                           : currentUser.role === 'Supervisor'
-                            ? 'bg-blue-500/20 text-blue-300'
-                            : 'bg-purple-500/20 text-purple-300'
+                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300'
+                            : 'bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300'
                     }`}
                   >
                     {currentUser.role}
                   </span>
                 </div>
-                <div
-                  className={`border-t px-2 pt-2 text-[11px] leading-relaxed opacity-75 ${
-                    sunlightMode ? 'border-amber-400/40' : 'border-slate-600'
-                  }`}
-                >
+                <div className="border-t border-line px-2 pt-2 text-[11px] leading-relaxed text-muted">
                   Every record logged here is filed under this account. Crew
                   accounts are managed by an administrator in the dashboard. To
                   hand this phone to another driller, use Rig Settings → Sign Out.

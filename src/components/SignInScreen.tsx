@@ -9,6 +9,7 @@ import { signIn } from '../services/auth';
 import { getOutbox } from '../services/storage';
 import { getSupabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { ForgotPassword } from '../saas/PasswordForms';
+import { BrandLockup } from '../ui/Brand';
 
 // A reset link opens the dashboard's page (D5-2): this phone cannot receive it.
 const dashboardUrl = () => import.meta.env.VITE_DASHBOARD_URL || new URL('admin.html', window.location.href).href;
@@ -55,23 +56,25 @@ export function SignInScreen({
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col items-center justify-center p-5">
+    <div className="strata-bg min-h-screen bg-canvas text-fg flex flex-col items-center justify-center p-5">
       <div className="w-full max-w-sm">
-        <h1 className="text-2xl font-black tracking-tight">PERIPLUS DRILL</h1>
-        <p className="text-sm text-slate-400 font-semibold mb-6">
+        <h1 className="text-2xl mb-4">
+          <BrandLockup product="Field" className="w-60" />
+        </h1>
+        <p className="text-sm text-muted font-medium mb-6">
           Sign in once to link this device to your rig. You will not be asked
           again, and the app keeps working with no signal.
         </p>
 
         {!configured && (
-          <div className="mb-4 p-3 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold">
+          <div className="mb-4 p-3 rounded-lg border border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 text-xs font-bold">
             This build has no Supabase project configured. Data will stay on
             this device only.
           </div>
         )}
 
         <form onSubmit={submit} className="flex flex-col gap-3">
-          <label className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+          <label className="type-label text-[11px] font-semibold uppercase text-muted">
             Email
             <input
               type="email"
@@ -79,11 +82,11 @@ export function SignInScreen({
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full p-3 rounded border-2 border-white/20 bg-black text-white font-bold text-base"
+              className="mt-1 w-full p-3 min-h-[48px] rounded-lg border border-line bg-surface text-fg font-semibold text-base shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30"
             />
           </label>
 
-          <label className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+          <label className="type-label text-[11px] font-semibold uppercase text-muted">
             Password
             <input
               type="password"
@@ -91,12 +94,12 @@ export function SignInScreen({
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full p-3 rounded border-2 border-white/20 bg-black text-white font-bold text-base"
+              className="mt-1 w-full p-3 min-h-[48px] rounded-lg border border-line bg-surface text-fg font-semibold text-base shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30"
             />
           </label>
 
           {error && (
-            <p className="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded p-2">
+            <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 dark:text-rose-300 dark:bg-rose-500/10 dark:border-rose-500/30 rounded-lg p-2">
               {error}
             </p>
           )}
@@ -104,7 +107,7 @@ export function SignInScreen({
           <button
             type="submit"
             disabled={busy || !configured}
-            className="mt-2 w-full py-3.5 rounded-xl bg-[#FFD700] text-black font-black uppercase tracking-wider text-base border-b-4 border-yellow-700 active:translate-y-1 disabled:opacity-50 flex items-center justify-center gap-2"
+            className="mt-2 w-full py-3.5 min-h-[48px] rounded-xl bg-brand hover:bg-brand-700 text-white font-bold uppercase tracking-wider text-base shadow-sm active:translate-y-px disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <LogIn className="w-5 h-5" />
             {busy ? 'Linking device…' : 'Link this device'}
@@ -119,12 +122,12 @@ export function SignInScreen({
         <button
           type="button"
           onClick={onSkip}
-          className="mt-4 w-full py-3 rounded-xl border border-white/20 text-slate-300 font-black uppercase tracking-wider text-xs flex items-center justify-center gap-2"
+          className="mt-4 w-full py-3 min-h-[48px] rounded-xl border border-line bg-surface/70 text-fg hover:border-brand-400 font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-2"
         >
           <WifiOff className="w-4 h-4" />
           Work offline for now
         </button>
-        <p className="mt-2 text-[11px] text-slate-500 font-semibold text-center">
+        <p className="mt-2 text-[11px] text-muted font-medium text-center">
           Records are kept on the device and upload once this device is linked.
         </p>
       </div>

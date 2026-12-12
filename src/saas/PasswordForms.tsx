@@ -12,10 +12,10 @@ import { changePassword, requestReset, setRecoveredPassword } from './password';
  * <form>s, so they can sit inside another form; Enter submits them.
  */
 
-const input = 'p-3 rounded border-2 border-white/20 bg-black text-white font-bold';
-const button = 'py-2.5 rounded-lg bg-[#FFD700] text-black font-black uppercase tracking-wider text-xs disabled:opacity-50';
-const errorText = 'text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded p-2';
-const okText = 'text-xs font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded p-2';
+const input = 'p-3 rounded-lg border border-line bg-surface text-fg font-semibold focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30';
+const button = 'py-2.5 min-h-[44px] rounded-lg bg-brand hover:bg-brand-700 text-white font-bold uppercase tracking-wider text-xs disabled:opacity-50';
+const errorText = 'text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 dark:text-rose-300 dark:bg-rose-500/10 dark:border-rose-500/30 rounded-lg p-2';
+const okText = 'text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 dark:text-emerald-300 dark:bg-emerald-500/10 dark:border-emerald-500/30 rounded-lg p-2';
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Fields = Record<string, { label: string; autoComplete: string; type?: string }>;
@@ -30,7 +30,7 @@ function Block({ fields, values, onChange, submit, busy, error, done, action, no
         <input key={key} type={f.type ?? 'password'} aria-label={f.label} placeholder={f.label} autoComplete={f.autoComplete}
                value={values[key] ?? ''} onChange={(e) => onChange({ ...values, [key]: e.target.value })} className={input} />
       ))}
-      {note && <p className="text-[11px] font-semibold text-slate-400">{note}</p>}
+      {note && <p className="text-[11px] font-medium text-muted">{note}</p>}
       {error && <p className={errorText}>{error}</p>}
       {done && <p className={okText}>{done}</p>}
       <button type="button" disabled={busy} onClick={submit} className={button}>{busy ? 'Please wait…' : action}</button>
@@ -80,7 +80,7 @@ export function ForgotPassword({ client, redirectTo }: { client: SupabaseClient 
   const [v, setV] = useState<Record<string, string>>({});
   const { run, ...state } = useRun();
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="self-start text-xs font-bold text-slate-400 underline">Forgot password?</button>;
+    return <button type="button" onClick={() => setOpen(true)} className="self-start text-xs font-semibold text-accent underline">Forgot password?</button>;
   }
   const submit = () => run(async () => {
     if (!(v.email ?? '').trim()) throw new Error('Enter your email address.');

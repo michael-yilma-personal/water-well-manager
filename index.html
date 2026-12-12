@@ -1,14 +1,19 @@
 <!doctype html>
-<html lang="en" class="bg-[#0A0A0A] text-white">
+<html lang="en" class="bg-canvas text-fg">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
-    <title>DRILL-PRO v4.0 • Technical Dashboard & Rig Data Grid</title>
+    <link rel="icon" type="image/svg+xml" href="./src/assets/borerecord-mark.svg" />
+    <title>BoreRecord Field</title>
+    <script>
+      // The look the person chose, before the first paint (light unless they chose dark).
+      try { if (JSON.parse(localStorage.getItem('wwdm_settings') || '{}').sunlightMode === false) document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}
+    </script>
   </head>
-  <body class="bg-[#0A0A0A] text-white m-0 p-0 overflow-x-hidden">
+  <body class="bg-canvas text-fg m-0 p-0 overflow-x-hidden">
     <div id="root"></div>
     <script id="support-gate">
       // A browser too old for the app bundle gets a message, not a blank page.

@@ -156,19 +156,11 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
       label="End pipe"
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden transition-colors ${
-          sunlightMode
-            ? 'bg-zinc-950 border-amber-400 text-amber-300'
-            : 'bg-slate-900 border-slate-700 text-white'
-        }`}
+        className={`w-full flex flex-col min-h-0 max-h-full rounded-2xl border shadow-2xl overflow-hidden transition-colors bg-surface border-line text-fg`}
       >
         {/* Header Banner */}
         <div
-          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between ${
-            sunlightMode
-              ? 'bg-amber-400 text-black border-amber-500 font-black'
-              : 'bg-gradient-to-r from-orange-600 to-amber-600 text-white'
-          }`}
+          className={`px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-red-600 text-white border-red-700`}
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-black/20 flex items-center justify-center font-black text-lg">
@@ -195,17 +187,13 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
         <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
           {/* Automatic Telemetry Card */}
           <div
-            className={`p-4 rounded-xl border grid grid-cols-2 sm:grid-cols-4 gap-3 text-center ${
-              sunlightMode
-                ? 'bg-zinc-900 border-amber-400/50'
-                : 'bg-slate-800/80 border-slate-700'
-            }`}
+            className={`p-4 rounded-xl border grid grid-cols-2 sm:grid-cols-4 gap-3 text-center bg-sunken border-line`}
           >
             <div>
               <div className="text-xs opacity-75 font-bold uppercase tracking-wider">
                 Start Depth
               </div>
-              <div className="text-lg sm:text-xl font-black text-cyan-400">
+              <div className="text-lg sm:text-xl font-black text-cyan-700 dark:text-cyan-400">
                 {activeTimer.startDepth.toFixed(2)} m
               </div>
             </div>
@@ -213,7 +201,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
               <div className="text-xs opacity-75 font-bold uppercase tracking-wider">
                 End Depth
               </div>
-              <div className="text-lg sm:text-xl font-black text-emerald-400">
+              <div className="text-lg sm:text-xl font-black text-emerald-700 dark:text-emerald-400">
                 {newEndDepth.toFixed(2)} m
               </div>
             </div>
@@ -221,7 +209,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
               <div className="text-xs opacity-75 font-bold uppercase tracking-wider">
                 Drilling Time
               </div>
-              <div className="text-lg sm:text-xl font-black text-amber-400">
+              <div className="text-lg sm:text-xl font-black text-amber-700 dark:text-amber-400">
                 {formatDuration(durationSeconds)}
               </div>
             </div>
@@ -229,14 +217,14 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
               <div className="text-xs opacity-75 font-bold uppercase tracking-wider">
                 Rate (m/hr)
               </div>
-              <div className="text-lg sm:text-xl font-black text-purple-400">
+              <div className="text-lg sm:text-xl font-black text-purple-700 dark:text-purple-400">
                 {penetrationRate.toFixed(1)} m/hr
               </div>
             </div>
           </div>
 
           {pauses.length > 0 && (
-            <div className="p-3 rounded-xl border border-amber-500/50 bg-amber-500/10 text-amber-200 text-xs font-bold">
+            <div className="p-3 rounded-xl border border-amber-500/50 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs font-bold">
               Paused {pauses.length === 1 ? 'once' : `${pauses.length} times`} for{' '}
               {formatDuration(pausedSecs)} ({pauses.map((p) => p.reason).join(', ')}).
               Not counted in drilling time or rate.
@@ -246,17 +234,13 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
           {/* Geological Formation (Lithology) */}
           <div className="space-y-2">
             <label className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
-              <Layers className="w-4 h-4 text-cyan-400" />
+              <Layers className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
               Geological Formation / Lithology
             </label>
             <select
               value={formation}
               onChange={(e) => setFormation(e.target.value)}
-              className={`w-full p-3 rounded-xl border font-bold text-sm sm:text-base ${
-                sunlightMode
-                  ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                  : 'bg-slate-800 border-slate-600 text-white'
-              }`}
+              className={`w-full p-3 rounded-xl border font-bold text-sm sm:text-base bg-surface border-line text-fg`}
             >
               {FORMATION_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
@@ -270,19 +254,15 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
           <div
             className={`p-4 rounded-xl border transition-colors ${
               waterStrike
-                ? sunlightMode
-                  ? 'bg-blue-950/60 border-cyan-400'
-                  : 'bg-blue-900/30 border-blue-500'
-                : sunlightMode
-                  ? 'bg-zinc-900/60 border-amber-400/40'
-                  : 'bg-slate-800/40 border-slate-700'
+                ? 'bg-blue-50 border-blue-400 dark:bg-blue-900/30 dark:border-blue-500'
+                : 'bg-sunken border-line'
             }`}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Droplets
                   className={`w-5 h-5 ${
-                    waterStrike ? 'text-cyan-400' : 'opacity-60'
+                    waterStrike ? 'text-cyan-700 dark:text-cyan-400' : 'opacity-60'
                   }`}
                 />
                 <div>
@@ -299,8 +279,8 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                 onClick={() => setWaterStrike(!waterStrike)}
                 className={`px-4 py-2 rounded-xl font-black text-xs tracking-wider uppercase transition-colors duration-150 active:scale-95 ${
                   waterStrike
-                    ? 'bg-cyan-500 text-black shadow-lg shadow-cyan-500/30'
-                    : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    ? 'bg-cyan-600 text-white shadow-sm'
+                    : 'bg-sunken text-muted border border-line hover:border-brand-400'
                 }`}
               >
                 {waterStrike ? 'YES - STRIKE RECORDED' : 'NO'}
@@ -317,11 +297,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                     type="number"
                     value={waterFlowRate}
                     onChange={(e) => setWaterFlowRate(Number(e.target.value))}
-                    className={`w-full p-2.5 rounded-lg border font-bold ${
-                      sunlightMode
-                        ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                        : 'bg-slate-800 border-slate-600 text-white'
-                    }`}
+                    className={`w-full p-2.5 rounded-lg border font-bold bg-surface border-line text-fg`}
                   />
                 </div>
                 <div>
@@ -333,11 +309,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                     step="0.1"
                     value={staticWaterLevel}
                     onChange={(e) => setStaticWaterLevel(Number(e.target.value))}
-                    className={`w-full p-2.5 rounded-lg border font-bold ${
-                      sunlightMode
-                        ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                        : 'bg-slate-800 border-slate-600 text-white'
-                    }`}
+                    className={`w-full p-2.5 rounded-lg border font-bold bg-surface border-line text-fg`}
                   />
                 </div>
               </div>
@@ -348,32 +320,24 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="flex items-center gap-1.5 text-xs font-bold uppercase mb-1">
-                <Gauge className="w-4 h-4 text-amber-400" /> Air Pressure (PSI)
+                <Gauge className="w-4 h-4 text-amber-700 dark:text-amber-400" /> Air Pressure (PSI)
               </label>
               <input
                 type="number"
                 value={airPressure}
                 onChange={(e) => setAirPressure(Number(e.target.value))}
-                className={`w-full p-2.5 rounded-xl border font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                    : 'bg-slate-800 border-slate-600 text-white'
-                }`}
+                className={`w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg`}
               />
             </div>
             <div>
               <label className="flex items-center gap-1.5 text-xs font-bold uppercase mb-1">
-                <Gauge className="w-4 h-4 text-orange-400" /> Compressor Pressure (PSI)
+                <Gauge className="w-4 h-4 text-orange-700 dark:text-orange-400" /> Compressor Pressure (PSI)
               </label>
               <input
                 type="number"
                 value={compressorPressure}
                 onChange={(e) => setCompressorPressure(Number(e.target.value))}
-                className={`w-full p-2.5 rounded-xl border font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                    : 'bg-slate-800 border-slate-600 text-white'
-                }`}
+                className={`w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg`}
               />
             </div>
           </div>
@@ -382,16 +346,12 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="flex items-center gap-1 text-xs font-bold uppercase mb-1">
-                <Wrench className="w-4 h-4 text-cyan-400" /> Bit Type
+                <Wrench className="w-4 h-4 text-cyan-700 dark:text-cyan-400" /> Bit Type
               </label>
               <select
                 value={bitType}
                 onChange={(e) => setBitType(e.target.value)}
-                className={`w-full p-2.5 rounded-xl border font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-amber-400 text-amber-300'
-                    : 'bg-slate-800 border-slate-600 text-white'
-                }`}
+                className={`w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg`}
               >
                 {BIT_TYPE_OPTIONS.map((b) => (
                   <option key={b} value={b}>
@@ -409,11 +369,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="e.g. Hard Quartzite band, smooth rotation..."
-                className={`w-full p-2.5 rounded-xl border font-bold ${
-                  sunlightMode
-                    ? 'bg-zinc-900 border-amber-400 text-amber-300 placeholder-amber-500/50'
-                    : 'bg-slate-800 border-slate-600 text-white placeholder-slate-400'
-                }`}
+                className={`w-full p-2.5 rounded-xl border font-bold bg-surface border-line text-fg placeholder:text-muted`}
               />
             </div>
           </div>
@@ -422,11 +378,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <button
               type="submit"
-              className={`flex-1 py-4 px-6 rounded-2xl font-black text-base sm:text-lg uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 ${
-                sunlightMode
-                  ? 'bg-amber-400 text-black hover:bg-amber-300 shadow-amber-900/40'
-                  : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 shadow-emerald-900/30'
-              }`}
+              className={`flex-1 py-4 px-6 rounded-2xl font-black text-base sm:text-lg uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-900/20`}
             >
               <CheckCircle2 className="w-6 h-6" />
               SAVE PIPE RECORD
@@ -434,7 +386,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="py-4 px-6 rounded-2xl font-bold text-sm bg-slate-800 border border-slate-600 hover:bg-slate-700"
+              className="py-4 px-6 rounded-2xl font-bold text-sm bg-surface border border-line text-fg hover:border-brand-400"
             >
               Cancel
             </button>

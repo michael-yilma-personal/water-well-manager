@@ -208,7 +208,7 @@ export interface ActivePipeTimer {
 }
 
 export interface AppSettings {
-  sunlightMode: boolean; // High contrast sunlight mode
+  sunlightMode: boolean; // true: the light look (default); false: the dark look
   soundEnabled: boolean;
   vibrationEnabled: boolean;
   defaultPipeLength: number; // Default 4.55 meters

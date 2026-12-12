@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" preserveAspectRatio="xMaxYMid slice" fill="none">
+  <defs>
+    <linearGradient id="fade" x1="560" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5B7896" stop-opacity="0"/>
+      <stop offset="0.45" stop-color="#5B7896" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#5B7896" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="bore" x1="0" y1="60" x2="0" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0E8A86" stop-opacity="0"/>
+      <stop offset="0.12" stop-color="#0E8A86" stop-opacity="0.7"/>
+      <stop offset="0.88" stop-color="#0E8A86" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#0E8A86" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#fade)" stroke-width="1.2">
+    <path d="M560 115 C700 108 780 120 850 110 S960 80 1000 88 S1120 118 1200 120"/>
+    <path d="M560 160 C660 148 740 150 820 168 S920 185 1000 165 S1120 145 1200 150"/>
+    <path d="M560 228 C680 220 760 236 840 236 S940 212 1000 205 S1120 210 1200 222"/>
+    <path d="M560 272 C640 265 700 262 780 280 S900 305 1000 292 S1120 268 1200 270"/>
+  </g>
+  <rect x="1019" y="60" width="2" height="270" fill="url(#bore)"/>
+</svg>

@@ -1,5 +1,63 @@
 @import "tailwindcss";
 
+/* BoreRecord palette. One set of names for both looks: a class such as
+   `bg-surface` or `text-muted` reads the variable of the look the page is in.
+   The field app sets data-theme="dark" on <html> when the person chose the
+   dark look; everything else (and the dashboard and console) is light.
+   `dark:` applies under that attribute. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-ink: #0B1F33;
+  --color-navy-950: #071524;
+  --color-navy-900: #0B1F33;
+  --color-navy-800: #112B44;
+  --color-navy-700: #1A3B59;
+  --color-navy-600: #2A5275;
+  --color-brand-50: #E8F5F4;
+  --color-brand-100: #C9E9E7;
+  --color-brand-300: #6FCFC9;
+  --color-brand-400: #34B3AD;
+  --color-brand-500: #0E8A86;
+  --color-brand-600: #0B7571;
+  --color-brand-700: #095E5B;
+  --color-brand: #0B7571; /* brand-600: white text on it is 5.5:1 */
+}
+
+@theme inline {
+  --color-canvas: var(--br-canvas);
+  --color-surface: var(--br-surface);
+  --color-sunken: var(--br-sunken);
+  --color-line: var(--br-line);
+  --color-fg: var(--br-fg);
+  --color-muted: var(--br-muted);
+  --color-accent: var(--br-accent);
+}
+
+@layer base {
+  :root {
+    --br-canvas: #F4F7FA;
+    --br-surface: #FFFFFF;
+    --br-sunken: #EEF2F6;
+    --br-line: #D9E1E9;
+    --br-fg: #0B1F33;
+    --br-muted: #52637A;
+    /* Teal for text and icons: the brand teal darkened to keep 4.5:1 on white. */
+    --br-accent: #0B7571;
+  }
+
+  [data-theme="dark"] {
+    --br-canvas: #071524;
+    --br-surface: #0F2740;
+    --br-sunken: #0B1F33;
+    --br-line: #22405E;
+    --br-fg: #EEF3F8;
+    --br-muted: #9AABBE;
+    --br-accent: #4CC6BF;
+    color-scheme: dark;
+  }
+}
+
 @layer base {
   :root {
     /* Type: a system face for prose, the mono kept where it earns its place.
@@ -89,16 +147,45 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.2);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 215, 0, 0.4);
+  background: rgba(14, 138, 134, 0.35);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 215, 0, 0.8);
+  background: rgba(14, 138, 134, 0.7);
+}
+
+/* The strata artwork behind the sign-in screens: drawn under the content,
+   never over it, and fainter on the dark look. */
+.strata-bg {
+  position: relative;
+  isolation: isolate;
+}
+
+.strata-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* A band along the bottom of a phone; the right-hand side of a wider screen,
+     beside the centred form rather than under it. */
+  background: url("./assets/borerecord-strata.svg") right bottom / 100% auto no-repeat;
+}
+
+@media (min-width: 768px) {
+  .strata-bg::before {
+    background-position: right center;
+    background-size: min(1200px, 100%) auto;
+  }
+}
+
+[data-theme="dark"] .strata-bg::before {
+  opacity: 0.3;
 }
 
 /* Reduced motion is not "no feedback" - the components swap springs for

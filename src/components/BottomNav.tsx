@@ -62,18 +62,16 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   return (
     <nav
-      className={`material fixed bottom-0 left-0 right-0 z-40 border-t pb-safe ${
-        sunlightMode
-          ? 'border-amber-400 text-amber-300 shadow-2xl shadow-amber-900/40'
-          : 'border-zinc-700/80 text-white shadow-lg'
+      className={`material fixed bottom-0 left-0 right-0 z-40 border-t border-line pb-safe text-fg ${
+        sunlightMode ? 'shadow-[0_-4px_16px_rgba(11,31,51,0.06)]' : 'shadow-lg'
       }`}
       style={
         solid
-          ? { background: sunlightMode ? '#000000' : '#1A1A1A' }
+          ? { background: 'var(--br-surface)' }
           : {
               // Content scrolls underneath rather than being walled off by an
               // opaque strip, so the list reads as continuing past the bar.
-              background: 'rgba(20, 20, 20, 0.82)',
+              background: 'rgba(11, 31, 51, 0.86)',
               backdropFilter: 'blur(24px) saturate(180%)',
               WebkitBackdropFilter: 'blur(24px) saturate(180%)',
               // A bright top edge is light catching the lip of the material.
@@ -97,12 +95,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               // the press state is what confirms the hit, not the tab change.
               className={`relative flex-1 min-h-[56px] py-2.5 sm:py-3 px-1 flex flex-col items-center justify-center ${
                 isActive
-                  ? sunlightMode
-                    ? 'text-black font-black'
-                    : 'text-[#FFD700] font-extrabold'
-                  : sunlightMode
-                    ? 'text-[#FFD700]/80 font-bold'
-                    : 'text-zinc-400 font-semibold'
+                  ? 'text-accent font-bold'
+                  : 'text-muted font-semibold'
               }`}
             >
               {/* One indicator that travels between tabs rather than four that
@@ -112,11 +106,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 <motion.span
                   layoutId="bottom-nav-indicator"
                   transition={motionSafe(SPRING_DEFAULT, reducedMotion)}
-                  className={`absolute inset-x-1 inset-y-0.5 rounded-lg -z-10 ${
-                    sunlightMode
-                      ? 'bg-[#FFD700]'
-                      : 'bg-zinc-800 border-t-2 border-[#FFD700]'
-                  }`}
+                  className="absolute inset-x-1 inset-y-0.5 rounded-lg -z-10 bg-brand-50 border-t-2 border-brand dark:bg-brand-500/15"
                 />
               )}
               <div className="relative">
@@ -129,11 +119,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                     animate={{ scale: 1, opacity: 1 }}
                     transition={motionSafe(SPRING_MOMENTUM, reducedMotion)}
                     key={tab.badge}
-                    className={`type-data absolute -top-1.5 -right-3.5 px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                      sunlightMode
-                        ? 'bg-red-600 text-white'
-                        : 'bg-[#FFD700] text-black'
-                    }`}
+                    className="type-data absolute -top-1.5 -right-3.5 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-brand text-white"
                   >
                     {tab.badge}
                   </motion.span>

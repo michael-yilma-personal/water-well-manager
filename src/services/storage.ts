@@ -130,7 +130,7 @@ function withIds<T extends { id?: string }>(list: T[], prefix: string): { list: 
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  sunlightMode: false,
+  sunlightMode: true,
   soundEnabled: true,
   vibrationEnabled: true,
   defaultPipeLength: 4.55,

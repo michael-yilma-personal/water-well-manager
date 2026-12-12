@@ -106,27 +106,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       label="Rig settings"
     >
       <div
-        className={`w-full flex flex-col min-h-0 max-h-full rounded-xl border-2 shadow-2xl overflow-hidden ${
-          sunlightMode
-            ? 'bg-zinc-950 border-[#FFD700] text-[#FFD700]'
-            : 'bg-[#1A1A1A] border-[#D1D1D1]/40 text-white'
-        }`}
+        className={`w-full flex flex-col min-h-0 max-h-full rounded-xl border shadow-2xl overflow-hidden bg-surface border-line text-fg`}
       >
         {/* Header */}
         <div
-          className={`px-4 sm:px-6 py-4 border-b-2 flex items-center justify-between ${
-            sunlightMode
-              ? 'bg-[#FFD700] text-black border-black'
-              : 'bg-black text-white border-[#FFD700]/50'
-          }`}
+          className={`px-4 sm:px-6 py-4 border-b-2 flex items-center justify-between bg-navy-900 text-white border-navy-700`}
         >
           <div className="flex items-center gap-3">
             <div
-              className={`p-2 rounded font-black text-sm ${
-                sunlightMode
-                  ? 'bg-black text-[#FFD700]'
-                  : 'bg-[#FFD700] text-black'
-              }`}
+              className={`p-2 rounded font-black text-sm bg-brand text-white`}
             >
               RIG-CONFIG
             </div>
@@ -149,9 +137,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
           {/* Primary Setting: Drill Pipe Length */}
-          <div className="p-4 rounded-lg border-2 border-[#FFD700] bg-black/40 space-y-2">
+          <div className="p-4 rounded-xl border border-brand/40 bg-brand-50 dark:bg-brand-500/10 space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-black uppercase text-[#FFD700] tracking-wider">
+              <label className="text-xs font-bold uppercase text-accent tracking-wider">
                 Drill Pipe Length (Meters) *
               </label>
               <span className="text-xs opacity-75 font-bold">
@@ -169,7 +157,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 required
                 value={defaultPipeLength}
                 onChange={(e) => setDefaultPipeLength(Number(e.target.value))}
-                className="flex-1 min-w-0 p-3 rounded border-2 border-white/30 bg-black font-black text-2xl text-emerald-400"
+                className="flex-1 min-w-0 p-3 rounded-lg border border-line bg-surface font-bold text-2xl text-emerald-700 dark:text-emerald-400"
               />
               <div className="flex gap-1 shrink-0">
                 {[3.0, 4.55, 6.0].map((val) => (
@@ -177,10 +165,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     key={val}
                     type="button"
                     onClick={() => setDefaultPipeLength(val)}
-                    className={`px-3 py-3 rounded font-black text-xs uppercase border ${
+                    className={`px-3 py-3 rounded-lg font-black text-xs uppercase border ${
                       defaultPipeLength === val
-                        ? 'bg-[#FFD700] text-black border-[#FFD700]'
-                        : 'bg-zinc-800 text-white border-zinc-700'
+                        ? 'bg-brand text-white border-brand'
+                        : 'bg-surface text-fg border-line'
                     }`}
                   >
                     {val}m
@@ -203,7 +191,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <select
                 value={defaultFormation}
                 onChange={(e) => setDefaultFormation(e.target.value)}
-                className="w-full p-2.5 rounded border-2 bg-zinc-900 border-zinc-700 font-bold"
+                className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
               >
                 {FORMATION_OPTIONS.map((f) => (
                   <option key={f} value={f}>
@@ -221,7 +209,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onChange={(e) =>
                   setDefaultBitDiameter(Number(e.target.value))
                 }
-                className="w-full p-2.5 rounded border-2 bg-zinc-900 border-zinc-700 font-bold"
+                className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
               >
                 {BIT_DIAMETER_OPTIONS.map((d) => (
                   <option key={d} value={d}>
@@ -239,7 +227,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <select
               value={defaultBitType}
               onChange={(e) => setDefaultBitType(e.target.value)}
-              className="w-full p-2.5 rounded border-2 bg-zinc-900 border-zinc-700 font-bold"
+              className="w-full p-2.5 rounded-lg border bg-surface border-line text-fg font-bold"
             >
               {BIT_TYPE_OPTIONS.map((b) => (
                 <option key={b} value={b}>
@@ -250,8 +238,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Audio & Haptic Options */}
-          <div className="p-3 rounded border-2 border-zinc-700 bg-zinc-900/40 space-y-3">
-            <div className="text-xs font-black uppercase text-gray-400">
+          <div className="p-3 rounded-xl border border-line bg-sunken space-y-3">
+            <div className="text-xs font-black uppercase text-muted">
               Field Rig Alerts & Glove Mode
             </div>
             <div className="flex items-center justify-between">
@@ -260,7 +248,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="checkbox"
                 checked={soundEnabled}
                 onChange={(e) => setSoundEnabled(e.target.checked)}
-                className="w-5 h-5 accent-[#FFD700]"
+                className="w-5 h-5 accent-brand"
               />
             </div>
             <div className="flex items-center justify-between">
@@ -271,18 +259,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="checkbox"
                 checked={vibrationEnabled}
                 onChange={(e) => setVibrationEnabled(e.target.checked)}
-                className="w-5 h-5 accent-[#FFD700]"
+                className="w-5 h-5 accent-brand"
               />
             </div>
             <div className="flex items-center justify-between">
               <span className="font-bold text-sm">
-                High Contrast Sunlight Mode
+                Light look (best in bright sun)
               </span>
               <input
                 type="checkbox"
                 checked={sunlight}
                 onChange={(e) => setSunlight(e.target.checked)}
-                className="w-5 h-5 accent-[#FFD700]"
+                className="w-5 h-5 accent-brand"
               />
             </div>
           </div>
@@ -293,10 +281,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             and adopting the signed-in profile wiped them seconds later. Only an
             administrator can mint a real account, and only from the dashboard.
           */}
-          <div className="p-3 rounded border-2 border-zinc-700 bg-zinc-900/40 flex items-start gap-2.5">
-            <Users className="w-4 h-4 text-gray-400 shrink-0 mt-0.5" />
+          <div className="p-3 rounded-xl border border-line bg-sunken flex items-start gap-2.5">
+            <Users className="w-4 h-4 text-muted shrink-0 mt-0.5" />
             <div>
-              <div className="text-xs font-black uppercase text-gray-400">
+              <div className="text-xs font-black uppercase text-muted">
                 Crew Accounts
               </div>
               <div className="text-[11px] opacity-70">
@@ -307,15 +295,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {getSupabase() && (
-            <div className="p-3 rounded border-2 border-zinc-700 bg-zinc-900/40 space-y-2">
-              <div className="text-xs font-black uppercase text-gray-400">Change Password</div>
+            <div className="p-3 rounded-xl border border-line bg-sunken space-y-2">
+              <div className="text-xs font-black uppercase text-muted">Change Password</div>
               <ChangePassword client={getSupabase()} />
             </div>
           )}
 
           {/* Advanced / Destructive Actions */}
-          <div className="pt-3 border-t border-zinc-800">
-            <div className="mb-2 flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-rose-400">
+          <div className="pt-3 border-t border-line">
+            <div className="mb-2 flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-rose-700 dark:text-rose-400">
               <AlertTriangle className="w-3.5 h-3.5" />
               Advanced / Destructive Actions
             </div>
@@ -323,7 +311,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="rounded-lg border border-rose-500/40 bg-gradient-to-br from-rose-500/15 to-red-600/10 p-3 space-y-3 shadow-inner">
               <div className="flex justify-between items-center gap-2">
                 <div>
-                  <div className="text-xs font-black uppercase text-rose-300">Reset Demo Data</div>
+                  <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Reset Demo Data</div>
                   <div className="text-[11px] opacity-70">Restore factory sample logs.</div>
                 </div>
                 <button
@@ -338,7 +326,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClose();
                     }
                   }}
-                  className="px-3 py-1.5 rounded text-xs font-black bg-red-600/20 text-red-400 border border-red-500/50 hover:bg-red-600/40"
+                  className="px-3 py-1.5 rounded text-xs font-black bg-red-600/20 text-red-700 dark:text-red-400 border border-red-500/50 hover:bg-red-600/40"
                 >
                   Reset Demo Data
                 </button>
@@ -347,7 +335,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {organizations.length > 1 && (
                 <div className="flex justify-between items-center gap-2">
                   <div>
-                    <div className="text-xs font-black uppercase text-rose-300">Switch Organization</div>
+                    <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Switch Organization</div>
                     <div className="text-[11px] opacity-70">
                       {switchRefused
                         ? switchRefused
@@ -380,7 +368,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setSwitchRefused(refused ?? '');
                       if (refused === null) onClose();
                     }}
-                    className="max-w-[45%] px-2 py-1.5 rounded text-xs font-black bg-black text-white border border-white/20 disabled:opacity-50"
+                    className="max-w-[45%] px-2 py-1.5 rounded-lg text-xs font-black bg-surface text-fg border border-line disabled:opacity-50"
                   >
                     {organizations.map((o) => (
                       <option key={o.orgId} value={o.orgId}>
@@ -394,9 +382,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {onAnswerInvitation &&
                 invitations.map((m) => (
                   <div key={m.orgId} className="flex justify-between items-center gap-2">
-                    <div className="text-[11px] font-bold text-blue-200">
+                    <div className="text-[11px] font-bold text-blue-800 dark:text-blue-200">
                       You have been invited to join {m.name} as {m.role}.
-                      {inviteError?.orgId === m.orgId && <div className="text-rose-400">{inviteError.message}</div>}
+                      {inviteError?.orgId === m.orgId && <div className="text-rose-700 dark:text-rose-400">{inviteError.message}</div>}
                     </div>
                     <div className="flex gap-1.5">
                       {[true, false].map((accept) => (
@@ -415,8 +403,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               setInviteBusy(false);
                             }
                           }}
-                          className={`px-3 py-1.5 rounded text-xs font-black uppercase disabled:opacity-50 ${
-                            accept ? 'bg-[#FFD700] text-black' : 'border border-slate-600 text-slate-300'
+                          className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase disabled:opacity-50 ${
+                            accept ? 'bg-brand text-white' : 'border border-line text-fg'
                           }`}
                         >
                           {accept ? 'Accept' : 'Decline'}
@@ -438,7 +426,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <div className="flex justify-between items-center gap-2">
                 <div>
-                  <div className="text-xs font-black uppercase text-rose-300">Delete Current Project</div>
+                  <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Delete Current Project</div>
                   <div className="text-[11px] opacity-70">Removes this project and all related records.</div>
                 </div>
                 <button
@@ -453,7 +441,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClose();
                     }
                   }}
-                  className="px-3 py-1.5 rounded text-xs font-black bg-rose-600/20 text-rose-400 border border-rose-500/50 hover:bg-rose-600/40"
+                  className="px-3 py-1.5 rounded text-xs font-black bg-rose-600/20 text-rose-700 dark:text-rose-400 border border-rose-500/50 hover:bg-rose-600/40"
                 >
                   Delete Project
                 </button>
@@ -465,14 +453,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="pt-2 flex gap-3">
             <button
               type="submit"
-              className="flex-1 py-3 px-6 rounded font-black text-base uppercase tracking-wider bg-[#FFD700] text-black border-b-4 border-yellow-700 hover:bg-[#e6c200] active:translate-y-1 transition-colors duration-150"
+              className="flex-1 py-3 px-6 rounded-xl font-bold text-base uppercase tracking-wider bg-brand text-white border-b-4 border-brand-700 hover:bg-brand-700 active:translate-y-px transition-colors duration-150"
             >
               SAVE SETTINGS
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="py-3 px-6 rounded font-bold text-sm bg-zinc-800 border-2 border-zinc-700 hover:bg-zinc-700"
+              className="py-3 px-6 rounded-xl font-bold text-sm bg-surface border border-line text-fg hover:border-brand-400"
             >
               Cancel
             </button>
@@ -497,7 +485,7 @@ export const SignOutRow: React.FC<{
 }> = ({ pendingCount, parkedCount, heldForSubscription, onSignOut }) => (
   <div className="flex justify-between items-center gap-2 text-left">
     <div>
-      <div className="text-xs font-black uppercase text-rose-300">Sign Out / Switch Driller</div>
+      <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Sign Out / Switch Driller</div>
       <div className="text-[11px] opacity-70">
         {pendingCount > 0
           ? pendingWorkText(pendingCount, heldForSubscription)
@@ -523,10 +511,10 @@ export const SignOutRow: React.FC<{
             : 'Sign out and clear this phone? Records already uploaded stay safe on the server and return when you sign in again.';
         if (await askConfirm(warning)) onSignOut();
       }}
-      className={`px-3 py-1.5 rounded text-xs font-black border ${
+      className={`px-3 py-1.5 rounded-lg text-xs font-black border ${
         pendingCount > 0
-          ? 'bg-zinc-700/40 text-zinc-500 border-zinc-600/50 cursor-not-allowed'
-          : 'bg-red-600/20 text-red-400 border-red-500/50 hover:bg-red-600/40'
+          ? 'bg-sunken text-muted border-line cursor-not-allowed'
+          : 'bg-red-600/20 text-red-700 dark:text-red-400 border-red-500/50 hover:bg-red-600/40'
       }`}
     >
       Sign Out

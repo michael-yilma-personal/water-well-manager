@@ -42,6 +42,21 @@ Requirements: `docs/SAAS_ARCHITECTURE_PROPOSAL.md`. How the work is run: `docs/s
 | WF-4 | Harden the enforcement after the security review (RF-010 to RF-024) | Done; follow-ups in WF-5 | TEST_RESULTS 10 to 12 |
 | WF-5 | Final fix round: validation failures and second-review findings (RF-025 to RF-037) | Done: verified by the third review | TEST_RESULTS 13, 14 |
 
+### BoreRecord rebrand (owner, 2026-11-29; staging only)
+
+Owner: rename the product to **BoreRecord**; this app is **BoreRecord Field** (a second product, BoreRecord Pump Test, comes later). Polish the theme: same layouts and wording, logo palette (navy and teal), field colours kept recognisable. Owner's choices: polish with the same layout; light look by default (dark one tap away); phone app named "BoreRecord Field". Branch `brand/borerecord`, based on `saas/staging-test-fixes` (pull request 10).
+
+| Id | Task | Status | Evidence |
+|---|---|---|---|
+| B-1 | Rebrand and theme polish | Done on staging (TEST_RESULTS 128 to 130; RF-181 to RF-185). Left: Android launcher icons and splash at the next APK build | — |
+
+#### B-1 criteria (2026-11-29)
+
+1. Every user-visible old name (PERIPLUS DRILL, DRILL-PRO, Drill, Drilling Records as a product name, Water Well Manager) becomes BoreRecord: the field app "BoreRecord Field", the dashboard "BoreRecord Field · Office", the console "BoreRecord Console"; page titles, sign-in screens, headers, Android app name (`strings.xml`, `capacitor.config.ts` appName) "BoreRecord Field". The Android/Capacitor **appId stays `com.jaguarsllc.drillpro`** so installed phones update in place and keep unsent work. Storage keys, database names and e2e-visible functional labels (START PIPE, END PIPE, tab names, button texts) do not change.
+2. The logo (navy bars, teal stem with a dot, "BoreRecord" wordmark) is an SVG in the repo, used in the sign-in screens and headers of all three apps, and as the favicon (mark only).
+3. A light, polished look is the default for a new device (navy #0B1F33-like text, teal #0E8A86-like primary, white/very light surfaces, soft borders and shadows, one consistent type scale and radius); the existing dark look remains available through the same toggle and is tidied to the same palette. A device that already chose a mode keeps it. Field status colours (go/stop/warning, breakdown, synced/not sent) stay clearly distinct and high-contrast; touch targets stay at least 44 px.
+4. No change to behaviour, data, sync or the outbox; all suites keep passing.
+
 ### Staging test fixes (owner, 2026-11-29; staging only)
 
 From the owner's (Cowork) test run on the staging test site, 36 tests: 31 pass. The Lead's triage: C4, the C8 plan step and B4 were the test plan's mistakes, not defects. Staging cleaned up before starting: Test Company B, its rows, and tester1, drillerb, adminb, adminc, platform1 removed; driller1 back to one membership. "1080 Ent" and the owner's own account were left alone.

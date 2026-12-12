@@ -90,9 +90,9 @@ export const ModalShell: React.FC<ModalShellProps> = ({
             onClick={onClose}
             style={
               reducedTransparency
-                ? { background: 'rgba(0,0,0,0.92)' }
+                ? { background: 'rgba(7,21,36,0.8)' }
                 : {
-                    background: 'rgba(0,0,0,0.72)',
+                    background: 'rgba(7,21,36,0.6)',
                     backdropFilter: 'blur(6px)',
                     WebkitBackdropFilter: 'blur(6px)',
                   }

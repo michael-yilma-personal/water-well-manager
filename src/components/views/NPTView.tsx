@@ -17,7 +17,6 @@ interface NPTViewProps {
   events: DrillingEvent[];
   onOpenEventModal: (type?: EventType) => void;
   onDeleteEvent: (id: string) => void;
-  sunlightMode: boolean;
 }
 
 export const NPTView: React.FC<NPTViewProps> = ({
@@ -25,7 +24,6 @@ export const NPTView: React.FC<NPTViewProps> = ({
   events,
   onOpenEventModal,
   onDeleteEvent,
-  sunlightMode,
 }) => {
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
 
@@ -49,11 +47,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
     <div className="flex flex-col flex-1 max-w-7xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-4 gap-4">
       {/* Header / Summary Card */}
       <div
-        className={`p-4 sm:p-5 rounded-xl border-2 flex flex-col md:flex-row items-center justify-between gap-4 ${
-          sunlightMode
-            ? 'bg-zinc-900 border-[#FFD700] text-[#FFD700]'
-            : 'bg-[#1A1A1A] border-[#D1D1D1]/30 text-white'
-        }`}
+        className={`p-4 sm:p-5 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4 bg-surface border-line text-fg shadow-sm`}
       >
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-lg bg-red-600 text-white flex items-center justify-center font-black">
@@ -71,7 +65,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
 
         <button
           onClick={() => onOpenEventModal('Breakdown')}
-          className="w-full md:w-auto px-4 py-2.5 rounded-lg bg-[#FFD700] hover:bg-[#e6c200] text-black font-black text-xs uppercase flex items-center justify-center gap-1.5 shadow-lg"
+          className="w-full md:w-auto px-4 py-2.5 min-h-[44px] rounded-lg bg-brand hover:bg-brand-700 text-white font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow-sm"
         >
           <Plus className="w-4 h-4" /> Log Field Event / Breakdown
         </button>
@@ -80,16 +74,12 @@ export const NPTView: React.FC<NPTViewProps> = ({
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div
-          className={`border-2 p-3 rounded-lg flex flex-col justify-between ${
-            sunlightMode
-              ? 'bg-black border-[#FFD700] text-[#FFD700]'
-              : 'bg-white border-[#D1D1D1] text-black'
-          }`}
+          className={`border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm`}
         >
           <span className="text-[10px] uppercase font-black opacity-60">
             Total Downtime
           </span>
-          <span className="text-3xl font-black text-red-500 mt-1">
+          <span className="text-3xl font-black text-red-600 dark:text-red-400 mt-1">
             {totalNPTHours} <span className="text-base font-bold">hrs</span>
           </span>
           <span className="text-[10px] font-bold opacity-60">
@@ -98,11 +88,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
         </div>
 
         <div
-          className={`border-2 p-3 rounded-lg flex flex-col justify-between ${
-            sunlightMode
-              ? 'bg-black border-[#FFD700] text-[#FFD700]'
-              : 'bg-white border-[#D1D1D1] text-black'
-          }`}
+          className={`border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm`}
         >
           <span className="text-[10px] uppercase font-black opacity-60">
             Breakdowns Recorded
@@ -116,16 +102,12 @@ export const NPTView: React.FC<NPTViewProps> = ({
         </div>
 
         <div
-          className={`border-2 p-3 rounded-lg flex flex-col justify-between ${
-            sunlightMode
-              ? 'bg-black border-[#FFD700] text-[#FFD700]'
-              : 'bg-white border-[#D1D1D1] text-black'
-          }`}
+          className={`border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm`}
         >
           <span className="text-[10px] uppercase font-black opacity-60">
             Bit Replacements
           </span>
-          <span className="text-3xl font-black text-amber-500 mt-1">
+          <span className="text-3xl font-black text-amber-600 dark:text-amber-400 mt-1">
             {bitChangeCount}
           </span>
           <span className="text-[10px] font-bold opacity-60">
@@ -134,16 +116,12 @@ export const NPTView: React.FC<NPTViewProps> = ({
         </div>
 
         <div
-          className={`border-2 p-3 rounded-lg flex flex-col justify-between ${
-            sunlightMode
-              ? 'bg-black border-[#FFD700] text-[#FFD700]'
-              : 'bg-white border-[#D1D1D1] text-black'
-          }`}
+          className={`border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm`}
         >
           <span className="text-[10px] uppercase font-black opacity-60">
             Water Strikes Logged
           </span>
-          <span className="text-3xl font-black text-cyan-500 mt-1">
+          <span className="text-3xl font-black text-cyan-600 dark:text-cyan-400 mt-1">
             {waterStrikeCount}
           </span>
           <span className="text-[10px] font-bold opacity-60">
@@ -154,23 +132,19 @@ export const NPTView: React.FC<NPTViewProps> = ({
 
       {/* Event Filter & Table */}
       <div
-        className={`rounded-xl border-2 overflow-hidden shadow-lg ${
-          sunlightMode
-            ? 'bg-zinc-950 border-[#FFD700]'
-            : 'bg-white border-[#D1D1D1]'
-        }`}
+        className={`rounded-xl border overflow-hidden bg-surface border-line shadow-sm`}
       >
-        <div className="p-3 border-b-2 flex items-center justify-between">
+        <div className="p-3 border-b border-line flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-black uppercase">
             <Filter className="w-4 h-4 opacity-60" /> Filter Event Type:
           </div>
           <div className="flex gap-1.5 flex-wrap">
             <button
               onClick={() => setTypeFilter('ALL')}
-              className={`px-3 py-1 rounded text-xs font-black uppercase border ${
+              className={`px-3 py-1 rounded-lg text-xs font-black uppercase border ${
                 typeFilter === 'ALL'
-                  ? 'bg-[#FFD700] text-black border-[#FFD700]'
-                  : 'bg-zinc-800 text-white border-zinc-700'
+                  ? 'bg-brand text-white border-brand'
+                  : 'bg-surface text-fg border-line'
               }`}
             >
               All ({events.length})
@@ -179,10 +153,10 @@ export const NPTView: React.FC<NPTViewProps> = ({
               <button
                 key={type}
                 onClick={() => setTypeFilter(type)}
-                className={`px-3 py-1 rounded text-xs font-black uppercase border ${
+                className={`px-3 py-1 rounded-lg text-xs font-black uppercase border ${
                   typeFilter === type
-                    ? 'bg-[#FFD700] text-black border-[#FFD700]'
-                    : 'bg-zinc-800 text-white border-zinc-700'
+                    ? 'bg-brand text-white border-brand'
+                    : 'bg-surface text-fg border-line'
                 }`}
               >
                 {type}
@@ -195,11 +169,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr
-                className={`border-b-2 text-xs uppercase tracking-wider font-black ${
-                  sunlightMode
-                    ? 'bg-zinc-900 text-[#FFD700] border-[#FFD700]'
-                    : 'bg-[#1A1A1A] text-white border-black'
-                }`}
+                className={`border-b text-xs uppercase tracking-wider font-black bg-sunken text-muted border-line`}
               >
                 <th className="p-3">Time & Date</th>
                 <th className="p-3">Event Type</th>
@@ -211,11 +181,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
               </tr>
             </thead>
             <tbody
-              className={`divide-y text-xs sm:text-sm font-bold ${
-                sunlightMode
-                  ? 'divide-yellow-500/20 text-amber-200'
-                  : 'divide-gray-200 text-gray-900'
-              }`}
+              className={`divide-y text-xs sm:text-sm font-bold divide-line text-fg`}
             >
               {filtered.length === 0 ? (
                 <tr>
@@ -227,11 +193,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
                 filtered.map((evt) => (
                   <tr
                     key={evt.id}
-                    className={`transition-colors ${
-                      sunlightMode
-                        ? 'hover:bg-zinc-900/60'
-                        : 'hover:bg-gray-50'
-                    }`}
+                    className={`transition-colors hover:bg-sunken`}
                   >
                     <td className="p-3 font-mono text-xs">
                       {evt.timestamp.replace('T', ' ').slice(0, 16)}
@@ -240,10 +202,10 @@ export const NPTView: React.FC<NPTViewProps> = ({
                       <span
                         className={`px-2 py-1 rounded font-black text-xs uppercase ${
                           evt.type === 'Breakdown'
-                            ? 'bg-red-500/20 text-red-500 border border-red-500/40'
+                            ? 'bg-red-50 text-red-700 border border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/40'
                             : evt.type === 'Water Strike'
-                              ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40'
-                              : 'bg-amber-500/20 text-amber-500 border border-amber-500/40'
+                              ? 'bg-cyan-50 text-cyan-800 border border-cyan-300 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500/40'
+                              : 'bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40'
                         }`}
                       >
                         {evt.type}
@@ -251,9 +213,9 @@ export const NPTView: React.FC<NPTViewProps> = ({
                     </td>
                     <td className="p-3 font-black">
                       {evt.type === 'Drilling Paused' && !evt.details?.resumedAt ? (
-                        <span className="text-amber-500 uppercase">Paused now</span>
+                        <span className="text-amber-600 dark:text-amber-400 uppercase">Paused now</span>
                       ) : evt.isNPT ? (
-                        <span className="text-red-500">
+                        <span className="text-red-600 dark:text-red-400">
                           {evt.durationMinutes ?? 0} mins (NPT)
                         </span>
                       ) : (
@@ -283,7 +245,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
                             onDeleteEvent(evt.id);
                           }
                         }}
-                        className="p-1.5 rounded hover:bg-red-500/20 text-red-400 transition-colors"
+                        className="p-1.5 rounded hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
