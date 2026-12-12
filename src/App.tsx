@@ -546,9 +546,20 @@ export default function App() {
    * Drilling Paused event is queued straight away - not at END PIPE - so the
    * office can see a stopped rig as soon as the phone has signal.
    */
-  const handlePausePipe = (reason: string, note: string) => {
+  const handlePausePipe = (reason: string, note: string, pressedIso: string) => {
     if (!activeBorehole || !activeTimer.isActive || isPaused(activeTimer) || refuseFieldData()) return;
-    const nowIso = new Date().toISOString();
+    // The pause starts when PAUSE was pressed (when the sheet opened), not when
+    // a reason was picked: the seconds spent on the sheet are not drilling.
+    // Never earlier than the pipe's start or the end of its last pause.
+    const earliest = Math.max(
+      Date.parse(activeTimer.startTime),
+      ...(activeTimer.pauses ?? []).map((p) => Date.parse(p.end ?? p.start))
+    );
+    const pressedMs = Date.parse(pressedIso);
+    const nowIso =
+      pressedMs >= earliest && pressedMs <= Date.now()
+        ? pressedIso
+        : new Date().toISOString();
     const eventId = createRecordId('ev');
     storage.saveEvent({
       id: eventId,
@@ -848,11 +859,14 @@ export default function App() {
   const handleCancelPipe = async () => {
     if (!activeBorehole || !activeTimer.isActive) return;
     const startedAt = new Date(activeTimer.startTime);
+    // The pipe is cancelled at the press. The confirmation that follows shows
+    // the minutes of that moment, and the time it stays open changes nothing.
+    const pressedIso = new Date().toISOString();
     // Pauses are already logged as downtime of their own; counting them here
     // too would report the same minutes twice.
     const minutes = Math.max(
       1,
-      Math.round(drillingSeconds(activeTimer, Date.now()) / 60)
+      Math.round(drillingSeconds(activeTimer, Date.parse(pressedIso)) / 60)
     );
     if (
       !(await askConfirm(
@@ -865,14 +879,14 @@ export default function App() {
     }
 
     const pausedAtCancel = openPause(activeTimer);
-    if (pausedAtCancel) finishPauseEvent(pausedAtCancel, new Date().toISOString());
+    if (pausedAtCancel) finishPauseEvent(pausedAtCancel, pressedIso);
 
     storage.saveEvent({
       id: createRecordId('ev'),
       boreholeId: activeBorehole.id,
       type: 'General Note',
       title: `Pipe #${activeTimer.pipeNumber} cancelled before completion`,
-      timestamp: new Date().toISOString(),
+      timestamp: pressedIso,
       durationMinutes: minutes,
       isNPT: true,
       operator: currentUser.name,
@@ -1008,6 +1022,11 @@ export default function App() {
   // Only the roles the database lets author field records may start one;
   // anything else would be queued and later given up on.
   const mayLog = canLogFieldData(currentUser.role);
+  // End Pipe starts its pressure fields from this borehole's latest pipe.
+  const previousPipe = pipeRecords.reduce<PipeRecord | undefined>(
+    (latest, r) => (!latest || r.pipeNumber > latest.pipeNumber ? r : latest),
+    undefined
+  );
   const openNewBorehole = () => {
     if (mayLog) setIsNewBoreholeModalOpen(true);
     else void notify(CANNOT_LOG_FIELD_DATA);
@@ -1101,6 +1120,7 @@ export default function App() {
           })
         }
         pendingSyncCount={pendingSync}
+        isOnline={isOnline}
         parkedSyncCount={parkedSync}
         isSyncing={isSyncing}
         onSyncNow={handleManualSync}
@@ -1169,6 +1189,7 @@ export default function App() {
           <PipeLogView
             borehole={activeBorehole}
             pipeRecords={pipeRecords}
+            events={events}
             // The server refuses writes from other roles; corrections from
             // the office go through the dashboard.
             onEditPipe={mayLog ? setEditingPipe : undefined}
@@ -1180,6 +1201,7 @@ export default function App() {
         {activeTab === 'npt' && (
           <NPTView
             borehole={activeBorehole}
+            pipeRecords={pipeRecords}
             events={events}
             onOpenEventModal={openEventModal}
             onDeleteEvent={handleDeleteEvent}
@@ -1213,6 +1235,7 @@ export default function App() {
         onClose={() => setIsEndPipeModalOpen(false)}
         activeTimer={activeTimer}
         borehole={activeBorehole}
+        previousPipe={previousPipe}
         onSavePipe={handleSavePipeRecord}
         sunlightMode={sunlightMode}
       />

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Borehole, PipeRecord } from '../../types';
+import { Borehole, DrillingEvent, PipeRecord } from '../../types';
+import { listWaterStrikes, strikePipeIds } from '../../utils/waterStrikes';
 import {
   FileText,
   Pencil,
@@ -16,6 +17,8 @@ import {
 interface PipeLogViewProps {
   borehole: Borehole;
   pipeRecords: PipeRecord[];
+  /** Water Strike events count as strikes too; see utils/waterStrikes. */
+  events: DrillingEvent[];
   /**
    * Opens a pipe for editing (delete lives in there too). Absent when this
    * account may not edit - an Administrator on the rig app.
@@ -28,6 +31,7 @@ interface PipeLogViewProps {
 export const PipeLogView: React.FC<PipeLogViewProps> = ({
   borehole,
   pipeRecords,
+  events,
   onEditPipe,
   onExportPDF,
   onExportExcel,
@@ -41,9 +45,14 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
     new Set(pipeRecords.map((r) => r.formation))
   );
 
+  // One definition of a strike for the count, the filter and the row badge:
+  // a pipe saved with one, or a Water Strike event that falls on the pipe.
+  const strikes = listWaterStrikes(pipeRecords, events);
+  const pipesWithStrike = strikePipeIds(strikes);
+
   // Filter records
   const filtered = pipeRecords.filter((rec) => {
-    if (showWaterStrikesOnly && !rec.waterStrike) return false;
+    if (showWaterStrikesOnly && !pipesWithStrike.has(rec.id)) return false;
     if (formationFilter !== 'ALL' && rec.formation !== formationFilter)
       return false;
     if (search) {
@@ -65,7 +74,7 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
     totalSeconds > 0
       ? (totalMeters / (totalSeconds / 3600)).toFixed(1)
       : '0.0';
-  const strikeCount = pipeRecords.filter((r) => r.waterStrike).length;
+  const strikeCount = strikes.length;
 
   return (
     <div className="flex flex-col flex-1 max-w-7xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-4 gap-4">
@@ -187,7 +196,8 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
                 </tr>
               ) : (
                 filtered.map((rec) => {
-                  const isStrike = rec.waterStrike;
+                  const rowStrikes = strikes.filter((s) => s.pipeId === rec.id);
+                  const isStrike = rowStrikes.length > 0;
                   return (
                     // The whole row is the edit target. A pencil in a last
                     // column sat two screen-widths off a phone's right edge,
@@ -249,8 +259,12 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
                       <td className="p-3">
                         {isStrike ? (
                           <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-cyan-600 text-white font-black text-[11px] uppercase">
-                            <Droplets className="w-3.5 h-3.5" /> Strike (
-                            {rec.waterStrikeDetails?.flowRateLpm || 120} L/m)
+                            <Droplets className="w-3.5 h-3.5" />{' '}
+                            {rowStrikes.length > 1
+                              ? `${rowStrikes.length} Strikes`
+                              : rowStrikes[0].flowRateLpm !== undefined
+                                ? `Strike (${rowStrikes[0].flowRateLpm} L/m)`
+                                : 'Strike'}
                           </span>
                         ) : (
                           <span className="text-muted font-normal">No</span>

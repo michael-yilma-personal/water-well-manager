@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { Borehole, DrillingEvent, PipeRecord, ShiftLog } from '../types';
 import { MIME_PDF, MIME_XLSX, saveReportFile } from './fileExport';
+import { listWaterStrikes, strikePipeIds } from './waterStrikes';
 
 export interface StrataBand {
   formation: string;
@@ -120,9 +121,15 @@ export async function generateBoreholePDF(
   const totalSeconds = pipeRecords.reduce((acc, r) => acc + r.durationSeconds, 0);
   const avgPenRate =
     totalSeconds > 0 ? (totalDepth / (totalSeconds / 3600)).toFixed(2) : '0.00';
-  const waterStrikeRecords = pipeRecords.filter((r) => r.waterStrike);
+  // The same strikes every screen counts: marked pipes and Water Strike events.
+  const strikes = listWaterStrikes(pipeRecords, events);
+  const pipesWithStrike = strikePipeIds(strikes);
   const waterStrikeDepth =
-    waterStrikeRecords.length > 0 ? `${waterStrikeRecords[0].endDepth} m` : 'None Recorded';
+    strikes.length === 0
+      ? 'None Recorded'
+      : strikes.length === 1
+        ? `${strikes[0].depth} m`
+        : `${strikes[0].depth} m (shallowest of ${strikes.length})`;
 
   autoTable(doc, {
     startY: 42,
@@ -137,7 +144,9 @@ export async function generateBoreholePDF(
         'GPS Coordinates',
         `${borehole.gpsCoordinates.lat.toFixed(5)}, ${borehole.gpsCoordinates.lng.toFixed(5)}`,
         'Elevation (m)',
-        `${borehole.gpsCoordinates.elevation || 0} m ASL`,
+        borehole.gpsCoordinates.elevation !== undefined
+          ? `${borehole.gpsCoordinates.elevation} m ASL`
+          : 'Not recorded',
       ],
     ],
     theme: 'grid',
@@ -184,7 +193,7 @@ export async function generateBoreholePDF(
     `${r.penetrationRate.toFixed(1)}`,
     r.formation,
     r.bitType,
-    r.waterStrike ? 'YES (Strike)' : 'No',
+    pipesWithStrike.has(r.id) ? 'YES (Strike)' : 'No',
     r.operator,
     r.remarks || '',
   ]);
@@ -265,6 +274,8 @@ export async function generateExcelReport(
   shiftLogs: ShiftLog[] = []
 ): Promise<void> {
   const wb = XLSX.utils.book_new();
+  // The same strikes every screen counts: marked pipes and Water Strike events.
+  const strikes = listWaterStrikes(pipeRecords, events);
 
   // Sheet 1: Borehole Summary
   const summaryData = [
@@ -281,9 +292,10 @@ export async function generateExcelReport(
     ['Primary Bit Type', borehole.bitType],
     ['Bit Diameter (in)', borehole.bitDiameter],
     ['GPS Coordinates', `${borehole.gpsCoordinates.lat}, ${borehole.gpsCoordinates.lng}`],
-    ['Elevation ASL (m)', borehole.gpsCoordinates.elevation || 0],
+    ['Elevation ASL (m)', borehole.gpsCoordinates.elevation ?? ''],
     ['Status', borehole.status.toUpperCase()],
     ['Total Pipes Drilled', pipeRecords.length],
+    ['Water Strikes', strikes.length],
     [
       'Avg Penetration Rate (m/hr)',
       pipeRecords.length > 0
@@ -298,6 +310,9 @@ export async function generateExcelReport(
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Borehole Summary');
 
   // Sheet 2: Pipe Log
+  // A pipe's strike columns come from its shallowest strike, whether it was
+  // saved on the pipe or logged as a Water Strike event that falls on it.
+  const strikeOfPipe = (id: string) => strikes.find((s) => s.pipeId === id);
   const pipeTable = pipeRecords.map((r) => ({
     'Pipe #': r.pipeNumber,
     'Start Depth (m)': r.startDepth,
@@ -310,9 +325,9 @@ export async function generateExcelReport(
     'Pause Reasons': r.pauses?.map((p) => p.reason).join('; ') ?? '',
     'Penetration Rate (m/hr)': r.penetrationRate,
     'Geological Formation': r.formation,
-    'Water Strike?': r.waterStrike ? 'YES' : 'No',
-    'Water Strike Flow (L/min)': r.waterStrikeDetails?.flowRateLpm || '',
-    'Static Water Level (m)': r.waterStrikeDetails?.staticWaterLevel || '',
+    'Water Strike?': strikeOfPipe(r.id) ? 'YES' : 'No',
+    'Water Strike Flow (L/min)': strikeOfPipe(r.id)?.flowRateLpm ?? '',
+    'Static Water Level (m)': strikeOfPipe(r.id)?.staticWaterLevel ?? '',
     'Air Pressure (PSI)': r.airPressure,
     'Compressor Pressure (PSI)': r.compressorPressure,
     'Bit Type': r.bitType,
@@ -329,11 +344,11 @@ export async function generateExcelReport(
     'Event Type': ev.type,
     Title: ev.title,
     'Depth at Event (m)': ev.depthAtEvent,
-    'Duration (min)': ev.durationMinutes || 0,
+    'Duration (min)': ev.durationMinutes ?? '',
     'Downtime / Drilling': ev.isNPT ? 'Downtime' : 'Operational',
     Operator: ev.operator,
-    'Fuel Liters': ev.details.fuelLiters || '',
-    'Water Strike L/min': ev.details.waterStrikeLpm || '',
+    'Fuel Liters': ev.details.fuelLiters ?? '',
+    'Water Strike L/min': ev.details.waterStrikeLpm ?? '',
     Notes: ev.details.notes || '',
   }));
   const wsEvents = XLSX.utils.json_to_sheet(eventTable);

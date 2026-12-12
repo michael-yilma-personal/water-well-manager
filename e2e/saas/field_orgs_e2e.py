@@ -31,6 +31,7 @@ import members_e2e as m
 from dashboard_orgs_e2e import seen
 from members_e2e import check, fx
 
+import _forms
 import _target
 import tenant_fixture as tf
 from playwright.sync_api import sync_playwright
@@ -81,6 +82,7 @@ def log_offline(ctx, page, well):
     page.get_by_text('START PIPE', exact=True).click()
     page.wait_for_timeout(700)
     page.get_by_text('END PIPE', exact=True).click()
+    _forms.fill_end_pipe(page)
     page.get_by_text('SAVE PIPE RECORD').click()
     waited(page, QUEUED)
     return stored(page, 'wwdm_outbox')

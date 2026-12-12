@@ -1,6 +1,7 @@
 """Offline -> online end-to-end through the real app UI against the project named by _target."""
 import _target
 import json, urllib.request, sys
+import _forms
 from playwright.sync_api import sync_playwright
 
 OUT = _target.OUT
@@ -97,6 +98,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(900)
         page.locator('input[placeholder*="Quartzite"], textarea[placeholder*="Quartzite"]').first.fill(
             f'OFFLINE PIPE {i + 1}')
+        _forms.fill_end_pipe(page)
         page.get_by_text('SAVE PIPE RECORD').click()
         page.wait_for_timeout(1200)
         logged.append(i + 1)
@@ -123,7 +125,9 @@ with sync_playwright() as p:
     page.wait_for_timeout(1000)
 
     # tap the sync button in the header
-    page.locator('button:has-text("Offline"), button:has-text("Synced"), button:has-text("Sync")').first.click()
+    # Back online the unsent work reads "N Pending" (RF-208); "N Offline" only without a connection.
+    page.locator('button:has-text("Pending"), button:has-text("Offline"), button:has-text("Synced"),'
+                 ' button:has-text("Sync")').first.click()
     page.wait_for_timeout(6000)
 
     after_state = page.evaluate("""() => ({

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Borehole } from '../../types';
 import {
   BIT_TYPE_OPTIONS,
@@ -8,6 +8,9 @@ import {
 import { X, Plus, MapPin, Compass, Wrench, Building2 } from 'lucide-react';
 import { ModalShell } from '../../ui/ModalShell';
 import { FIELD } from '../../ui/field';
+import { useInvalidField } from '../../ui/invalidField';
+import { geoErrorMessage } from '../../utils/geolocation';
+import { typedNumber } from '../../utils/numberInput';
 
 interface NewBoreholeModalProps {
   isOpen: boolean;
@@ -25,37 +28,130 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
   const [name, setName] = useState('');
   const [project, setProject] = useState('');
   const [client, setClient] = useState('');
-  const [rigName, setRigName] = useState('Rig #4 - Schramm T685WS');
-  const [targetDepth, setTargetDepth] = useState(160);
-  const [defaultPipeLength, setDefaultPipeLength] = useState(4.55);
-  const [bitDiameter, setBitDiameter] = useState(8.5);
+  // Measurements are kept as typed and start empty: a sample value in a field
+  // is saved as if someone had measured it. Examples are placeholders only.
+  const [rigName, setRigName] = useState('');
+  const [targetDepth, setTargetDepth] = useState('');
+  const [defaultPipeLength, setDefaultPipeLength] = useState('');
+  const [bitDiameter, setBitDiameter] = useState('');
   const [bitType, setBitType] = useState(BIT_TYPE_OPTIONS[0]);
-  const [lat, setLat] = useState(-1.3142);
-  const [lng, setLng] = useState(36.7845);
-  const [elevation, setElevation] = useState(1680);
-  const [engineHoursStart, setEngineHoursStart] = useState(4120.0);
-  const [compressorHoursStart, setCompressorHoursStart] = useState(3080.0);
+  const [lat, setLat] = useState('');
+  const [lng, setLng] = useState('');
+  const [elevation, setElevation] = useState('');
+  const [engineHoursStart, setEngineHoursStart] = useState('');
+  const [compressorHoursStart, setCompressorHoursStart] = useState('');
+  const [gpsBusy, setGpsBusy] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const invalidField = useInvalidField();
+  // Which opening of the dialog a GPS request belongs to: a fix that arrives
+  // after the dialog was closed and opened again is not written into the new form.
+  const opening = useRef(0);
 
+  // Stays mounted between opens, so the initial values above only apply once.
+  // Every field is emptied each time it opens: otherwise the second borehole
+  // of a session starts with the first one's rig, depths, coordinates and
+  // hours, which pass every required check. Nor the last attempt's messages.
+  useEffect(() => {
+    if (!isOpen) return;
+    opening.current += 1;
+    setName('');
+    setProject('');
+    setClient('');
+    setRigName('');
+    setTargetDepth('');
+    setDefaultPipeLength('');
+    setBitDiameter('');
+    setBitType(BIT_TYPE_OPTIONS[0]);
+    setLat('');
+    setLng('');
+    setElevation('');
+    setEngineHoursStart('');
+    setCompressorHoursStart('');
+    setGpsBusy(false);
+    setGpsError(null);
+    setFormError(null);
+    invalidField.clear();
+  }, [isOpen]);
+
+  // Never fails silently: the button says it is working, and a failure is
+  // named. The fields are only written on success.
   const handleGetLocation = () => {
-    if ('geolocation' in navigator) {
+    if (gpsBusy) return;
+    setGpsError(null);
+    if (!('geolocation' in navigator) || !navigator.geolocation) {
+      setGpsError(geoErrorMessage(undefined));
+      return;
+    }
+    setGpsBusy(true);
+    const asked = opening.current;
+    try {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          setLat(parseFloat(pos.coords.latitude.toFixed(5)));
-          setLng(parseFloat(pos.coords.longitude.toFixed(5)));
-          if (pos.coords.altitude) {
-            setElevation(Math.round(pos.coords.altitude));
+          if (asked !== opening.current) return;
+          setGpsBusy(false);
+          setLat(pos.coords.latitude.toFixed(5));
+          setLng(pos.coords.longitude.toFixed(5));
+          if (pos.coords.altitude !== null && Number.isFinite(pos.coords.altitude)) {
+            setElevation(String(Math.round(pos.coords.altitude)));
           }
         },
-        () => {
-          // Keep defaults if failed
-        }
+        (err) => {
+          if (asked !== opening.current) return;
+          setGpsBusy(false);
+          setGpsError(geoErrorMessage(err?.code));
+        },
+        // Without a timeout a device with no fix waits for ever, in silence.
+        { enableHighAccuracy: true, timeout: 20000 }
       );
+    } catch {
+      setGpsBusy(false);
+      setGpsError(geoErrorMessage(undefined));
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !project) return;
+
+    const depth = typedNumber(targetDepth);
+    const pipeLength = typedNumber(defaultPipeLength);
+    const diameter = typedNumber(bitDiameter);
+    const latitude = typedNumber(lat);
+    const longitude = typedNumber(lng);
+    const engine = typedNumber(engineHoursStart);
+    const compressor = typedNumber(compressorHoursStart);
+    // In the order the fields appear: focus goes to the first one refused.
+    const refused = (
+      [
+        [!rigName.trim(), 'nb-rig', 'the drilling rig'],
+        [!(depth !== undefined && depth > 0), 'nb-target-depth', 'the target depth'],
+        [!(pipeLength !== undefined && pipeLength > 0), 'nb-pipe-length', 'the pipe length'],
+        [diameter === undefined, 'nb-bit-diameter', 'the bit diameter'],
+        [!(latitude !== undefined && Math.abs(latitude) <= 90), 'nb-lat', 'the latitude (-90 to 90)'],
+        [!(longitude !== undefined && Math.abs(longitude) <= 180), 'nb-lng', 'the longitude (-180 to 180)'],
+        [!(engine !== undefined && engine >= 0), 'nb-engine-hours', 'the rig engine hours'],
+        [!(compressor !== undefined && compressor >= 0), 'nb-compressor-hours', 'the compressor hours'],
+      ] as const
+    ).filter(([bad]) => bad);
+    const missing = refused.map(([, , what]) => what);
+    if (
+      missing.length > 0 ||
+      depth === undefined ||
+      pipeLength === undefined ||
+      diameter === undefined ||
+      latitude === undefined ||
+      longitude === undefined ||
+      engine === undefined ||
+      compressor === undefined
+    ) {
+      setFormError(`Enter ${missing.join(', ')}.`);
+      if (refused.length > 0) invalidField.refuse(refused[0][1]);
+      return;
+    }
+    setFormError(null);
+    invalidField.clear();
+    const elevationAsl = typedNumber(elevation);
 
     const newBh: Borehole = {
       // Must be a real UUID: the server's primary key is a uuid column, so a
@@ -65,24 +161,25 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
       name,
       project,
       client: client || 'Private Water Well',
-      rigName,
-      targetDepth: Number(targetDepth),
+      rigName: rigName.trim(),
+      targetDepth: depth,
       currentDepth: 0,
-      defaultPipeLength: Number(defaultPipeLength),
-      bitDiameter: Number(bitDiameter),
+      defaultPipeLength: pipeLength,
+      bitDiameter: diameter,
       bitType,
       gpsCoordinates: {
-        lat: Number(lat),
-        lng: Number(lng),
-        elevation: Number(elevation),
+        lat: latitude,
+        lng: longitude,
+        // Optional: left out when nobody measured it.
+        ...(elevationAsl !== undefined ? { elevation: elevationAsl } : {}),
       },
       status: 'active',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      engineHoursStart: Number(engineHoursStart),
-      compressorHoursStart: Number(compressorHoursStart),
-      currentEngineHours: Number(engineHoursStart),
-      currentCompressorHours: Number(compressorHoursStart),
+      engineHoursStart: engine,
+      compressorHoursStart: compressor,
+      currentEngineHours: engine,
+      currentCompressorHours: compressor,
       casingInstalledDepth: 0,
     };
 
@@ -134,10 +231,11 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           {/* Project & Client */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
+              <label htmlFor="nb-name" className="block text-xs font-black uppercase mb-1 opacity-80">
                 Borehole ID / Number *
               </label>
               <input
+                id="nb-name"
                 type="text"
                 required
                 placeholder="e.g. BH-2026-08 (Kajiado Well)"
@@ -147,10 +245,11 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
+              <label htmlFor="nb-project" className="block text-xs font-black uppercase mb-1 opacity-80">
                 Project Name *
               </label>
               <input
+                id="nb-project"
                 type="text"
                 required
                 placeholder="e.g. Rift Valley Water Project"
@@ -163,10 +262,11 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
+              <label htmlFor="nb-client" className="block text-xs font-black uppercase mb-1 opacity-80">
                 Client / Community
               </label>
               <input
+                id="nb-client"
                 type="text"
                 placeholder="e.g. Nairobi Water Authority"
                 value={client}
@@ -175,13 +275,19 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
-                Drilling Rig Unit
+              <label htmlFor="nb-rig" className="block text-xs font-black uppercase mb-1 opacity-80">
+                Drilling Rig Unit *
               </label>
               <input
+                {...invalidField.attrs('nb-rig')}
                 type="text"
+                aria-required="true"
+                placeholder="e.g. Rig #4 - Schramm T685WS"
                 value={rigName}
-                onChange={(e) => setRigName(e.target.value)}
+                onChange={(e) => {
+                  setRigName(e.target.value);
+                  invalidField.touched('nb-rig');
+                }}
                 className={`${FIELD} p-3`}
               />
             </div>
@@ -190,37 +296,63 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           {/* Targets & Pipe Length */}
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
-                Target Depth (m)
+              <label htmlFor="nb-target-depth" className="block text-xs font-black uppercase mb-1 opacity-80">
+                Target Depth (m) *
               </label>
               <input
+                {...invalidField.attrs('nb-target-depth')}
                 type="number"
+                step="any"
+                inputMode="decimal"
+                aria-label="Target depth (m)"
+                aria-required="true"
+                placeholder="e.g. 160"
                 value={targetDepth}
-                onChange={(e) => setTargetDepth(Number(e.target.value))}
+                onChange={(e) => {
+                  setTargetDepth(e.target.value);
+                  invalidField.touched('nb-target-depth');
+                }}
                 className={`${FIELD} p-3 text-lg`}
               />
             </div>
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
-                Pipe Length (m)
+              <label htmlFor="nb-pipe-length" className="block text-xs font-black uppercase mb-1 opacity-80">
+                Pipe Length (m) *
               </label>
               <input
+                {...invalidField.attrs('nb-pipe-length')}
                 type="number"
-                step="0.05"
+                step="any"
+                inputMode="decimal"
+                aria-label="Pipe length (m)"
+                aria-required="true"
+                placeholder="e.g. 4.55"
                 value={defaultPipeLength}
-                onChange={(e) => setDefaultPipeLength(Number(e.target.value))}
+                onChange={(e) => {
+                  setDefaultPipeLength(e.target.value);
+                  invalidField.touched('nb-pipe-length');
+                }}
                 className="w-full p-3 rounded-lg border font-black text-lg text-emerald-700 dark:text-emerald-400 bg-surface border-line"
               />
             </div>
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
-                Bit Diameter (in)
+              <label htmlFor="nb-bit-diameter" className="block text-xs font-black uppercase mb-1 opacity-80">
+                Bit Diameter (in) *
               </label>
               <select
+                {...invalidField.attrs('nb-bit-diameter')}
+                aria-label="Bit diameter (in)"
+                aria-required="true"
                 value={bitDiameter}
-                onChange={(e) => setBitDiameter(Number(e.target.value))}
+                onChange={(e) => {
+                  setBitDiameter(e.target.value);
+                  invalidField.touched('nb-bit-diameter');
+                }}
                 className={`${FIELD} p-3 text-base`}
               >
+                <option value="" disabled>
+                  Select…
+                </option>
                 {BIT_DIAMETER_OPTIONS.map((d) => (
                   <option key={d} value={d}>
                     {d}"
@@ -232,10 +364,11 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
 
           {/* Initial Bit Type */}
           <div>
-            <label className="block text-xs font-black uppercase mb-1 opacity-80">
+            <label htmlFor="nb-bit-type" className="block text-xs font-black uppercase mb-1 opacity-80">
               Primary Drill Bit Type
             </label>
             <select
+              id="nb-bit-type"
               value={bitType}
               onChange={(e) => setBitType(e.target.value)}
               className={`${FIELD} p-3`}
@@ -257,44 +390,69 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
               <button
                 type="button"
                 onClick={handleGetLocation}
-                className="px-2.5 py-1 rounded-lg bg-brand text-white font-bold text-xs uppercase hover:bg-brand-700 min-h-[36px]"
+                disabled={gpsBusy}
+                aria-busy={gpsBusy}
+                className="disabled:opacity-70 px-2.5 py-1 rounded-lg bg-brand text-white font-bold text-xs uppercase hover:bg-brand-700 min-h-[36px]"
               >
-                Auto-Detect GPS
+                {gpsBusy ? 'Detecting GPS…' : 'Auto-Detect GPS'}
               </button>
             </div>
+            {gpsError && (
+              <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">
+                {gpsError}
+              </p>
+            )}
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block text-[10px] uppercase font-bold text-muted">
-                  Latitude
+                <label htmlFor="nb-lat" className="block text-[10px] uppercase font-bold text-muted">
+                  Latitude *
                 </label>
                 <input
+                  {...invalidField.attrs('nb-lat')}
                   type="number"
-                  step="0.00001"
+                  step="any"
+                  aria-label="Latitude"
+                  aria-required="true"
+                  placeholder="e.g. -1.31420"
                   value={lat}
-                  onChange={(e) => setLat(Number(e.target.value))}
+                  onChange={(e) => {
+                  setLat(e.target.value);
+                  invalidField.touched('nb-lat');
+                }}
                   className={`${FIELD} p-2 type-data text-sm`}
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase font-bold text-muted">
-                  Longitude
+                <label htmlFor="nb-lng" className="block text-[10px] uppercase font-bold text-muted">
+                  Longitude *
                 </label>
                 <input
+                  {...invalidField.attrs('nb-lng')}
                   type="number"
-                  step="0.00001"
+                  step="any"
+                  aria-label="Longitude"
+                  aria-required="true"
+                  placeholder="e.g. 36.78450"
                   value={lng}
-                  onChange={(e) => setLng(Number(e.target.value))}
+                  onChange={(e) => {
+                  setLng(e.target.value);
+                  invalidField.touched('nb-lng');
+                }}
                   className={`${FIELD} p-2 type-data text-sm`}
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase font-bold text-muted">
+                <label htmlFor="nb-elevation" className="block text-[10px] uppercase font-bold text-muted">
                   Elevation (m ASL)
                 </label>
                 <input
+                  id="nb-elevation"
                   type="number"
+                  step="any"
+                  aria-label="Elevation (m ASL)"
+                  placeholder="Optional, e.g. 1680"
                   value={elevation}
-                  onChange={(e) => setElevation(Number(e.target.value))}
+                  onChange={(e) => setElevation(e.target.value)}
                   className={`${FIELD} p-2 type-data text-sm`}
                 />
               </div>
@@ -304,32 +462,52 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           {/* Rig Hours Initial */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
-                Rig Engine Hours Start
+              <label htmlFor="nb-engine-hours" className="block text-xs font-black uppercase mb-1 opacity-80">
+                Rig Engine Hours Start *
               </label>
               <input
+                {...invalidField.attrs('nb-engine-hours')}
                 type="number"
-                step="0.1"
+                step="any"
+                inputMode="decimal"
+                aria-label="Rig engine hours start"
+                aria-required="true"
+                placeholder="e.g. 4120.0"
                 value={engineHoursStart}
-                onChange={(e) => setEngineHoursStart(Number(e.target.value))}
+                onChange={(e) => {
+                  setEngineHoursStart(e.target.value);
+                  invalidField.touched('nb-engine-hours');
+                }}
                 className={`${FIELD} p-2.5`}
               />
             </div>
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
-                Compressor Hours Start
+              <label htmlFor="nb-compressor-hours" className="block text-xs font-black uppercase mb-1 opacity-80">
+                Compressor Hours Start *
               </label>
               <input
+                {...invalidField.attrs('nb-compressor-hours')}
                 type="number"
-                step="0.1"
+                step="any"
+                inputMode="decimal"
+                aria-label="Compressor hours start"
+                aria-required="true"
+                placeholder="e.g. 3080.0"
                 value={compressorHoursStart}
-                onChange={(e) =>
-                  setCompressorHoursStart(Number(e.target.value))
-                }
+                onChange={(e) => {
+                  setCompressorHoursStart(e.target.value);
+                  invalidField.touched('nb-compressor-hours');
+                }}
                 className={`${FIELD} p-2.5`}
               />
             </div>
           </div>
+
+          {formError && (
+            <p role="alert" className="text-sm font-bold text-red-700 dark:text-red-400">
+              {formError}
+            </p>
+          )}
 
           {/* Action buttons */}
           <div className="pt-2 flex flex-col sm:flex-row gap-3">

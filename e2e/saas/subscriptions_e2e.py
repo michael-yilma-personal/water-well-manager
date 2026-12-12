@@ -21,6 +21,7 @@ import members_e2e as m
 from dashboard_orgs_e2e import seen, signed_in
 from members_e2e import check, fx
 
+import _forms
 import _target
 import tenant_fixture as tf
 from playwright.sync_api import sync_playwright
@@ -142,10 +143,12 @@ def browser(s_well):
         page.click('button:has-text("New Borehole")')
         page.fill('input[placeholder*="BH-2026-08"]', f'TISO {fx.run} lapse well')
         page.fill('input[placeholder*="Rift Valley"]', 'subscriptions e2e')
+        _forms.fill_new_borehole(page)
         page.get_by_text('CREATE BOREHOLE SITE').click()
         page.get_by_text('START PIPE', exact=True).click()
         page.wait_for_timeout(700)
         page.get_by_text('END PIPE', exact=True).click()
+        _forms.fill_end_pipe(page)
         page.get_by_text('SAVE PIPE RECORD').click()
         well = page.evaluate("(n) => (JSON.parse(localStorage.getItem('wwdm_boreholes') || '[]')"
                              ".find(b => b.name === n) || {}).id || null", f'TISO {fx.run} lapse well')

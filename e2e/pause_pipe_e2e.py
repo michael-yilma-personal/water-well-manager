@@ -1,6 +1,7 @@
 """Pausing a pipe must stop the drilling clock, report the stop, and resume cleanly."""
 import _target
 import sys
+import _forms
 from playwright.sync_api import sync_playwright
 OUT = _target.OUT
 results = []
@@ -62,6 +63,7 @@ with sync_playwright() as p:
     page.click('button:has-text("END PIPE")'); page.wait_for_timeout(500)
     check('End Pipe sheet shows the pauses', 'PAUSED 2 TIMES' in page.inner_text('body').upper())
     page.screenshot(path=f'{OUT}/pause-endpipe.png')
+    _forms.fill_end_pipe(page)
     page.click('button:has-text("SAVE PIPE RECORD")'); page.wait_for_timeout(800)
 
     recs = page.evaluate("() => JSON.parse(localStorage.getItem('wwdm_pipe_records')||'[]')")

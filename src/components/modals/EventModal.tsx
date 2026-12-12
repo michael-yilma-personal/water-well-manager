@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Borehole,
   DrillingEvent,
@@ -26,6 +26,15 @@ import {
 } from 'lucide-react';
 import { ModalShell } from '../../ui/ModalShell';
 import { FIELD } from '../../ui/field';
+import { useInvalidField } from '../../ui/invalidField';
+import { typedNumber, typedWholeNumber } from '../../utils/numberInput';
+
+/** Downtime: these are the event types whose duration is counted as lost time. */
+const isDowntime = (type: EventType): boolean =>
+  type === 'Breakdown' ||
+  type === 'Bit Change' ||
+  type === 'Refueling' ||
+  type === 'Maintenance';
 
 interface EventModalProps {
   isOpen: boolean;
@@ -47,16 +56,23 @@ export const EventModal: React.FC<EventModalProps> = ({
   sunlightMode,
 }) => {
   const [title, setTitle] = useState<string>('');
-  const [durationMinutes, setDurationMinutes] = useState<number>(30);
+  // Measurements are kept as typed, so a field can be empty: nothing here is
+  // offered as a value nobody measured. Hours carried from the borehole stay.
+  const [durationMinutes, setDurationMinutes] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
-  const [fuelLiters, setFuelLiters] = useState<number>(200);
-  const [fuelCost, setFuelCost] = useState<number>(32000);
-  const [engineHours, setEngineHours] = useState<number>(
-    borehole.currentEngineHours
+  const [fuelLiters, setFuelLiters] = useState<string>('');
+  const [fuelCost, setFuelCost] = useState<string>('');
+  const [engineHours, setEngineHours] = useState<string>(
+    String(borehole.currentEngineHours)
   );
-  const [compressorHours, setCompressorHours] = useState<number>(
-    borehole.currentCompressorHours
+  const [compressorHours, setCompressorHours] = useState<string>(
+    String(borehole.currentCompressorHours)
   );
+  const [formError, setFormError] = useState<string | null>(null);
+  const invalidField = useInvalidField();
+  // The event happened when its button was pressed, which is when this dialog
+  // opened; the time spent filling it in does not move the saved timestamp.
+  const openedAt = useRef(new Date().toISOString());
   const [newBitType, setNewBitType] = useState<string>(
     borehole.bitType || BIT_TYPE_OPTIONS[0]
   );
@@ -66,8 +82,8 @@ export const EventModal: React.FC<EventModalProps> = ({
   const [newFormation, setNewFormation] = useState<string>(
     FORMATION_OPTIONS[0]
   );
-  const [waterStrikeLpm, setWaterStrikeLpm] = useState<number>(180);
-  const [staticWaterLevel, setStaticWaterLevel] = useState<number>(22.0);
+  const [waterStrikeLpm, setWaterStrikeLpm] = useState<string>('');
+  const [staticWaterLevel, setStaticWaterLevel] = useState<string>('');
   // previewUrl is a small data URL for display only. The record stores the
   // photo's filename; the bytes live on the filesystem and upload separately.
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(undefined);
@@ -81,51 +97,47 @@ export const EventModal: React.FC<EventModalProps> = ({
   React.useEffect(() => {
     if (!isOpen || !eventType) return;
 
+    openedAt.current = new Date().toISOString();
+    setFormError(null);
+    invalidField.clear();
     setNotes('');
     setPhotoUrl(undefined);
-    setFuelLiters(200);
-    setFuelCost(32000);
-    setEngineHours(borehole.currentEngineHours);
-    setCompressorHours(borehole.currentCompressorHours);
+    setDurationMinutes('');
+    setFuelLiters('');
+    setFuelCost('');
+    setEngineHours(String(borehole.currentEngineHours));
+    setCompressorHours(String(borehole.currentCompressorHours));
     setNewBitType(borehole.bitType || BIT_TYPE_OPTIONS[0]);
     setNewBitDiameter(borehole.bitDiameter || 8.5);
     setNewFormation(FORMATION_OPTIONS[0]);
-    setWaterStrikeLpm(180);
-    setStaticWaterLevel(22.0);
+    setWaterStrikeLpm('');
+    setStaticWaterLevel('');
 
     if (eventType) {
       switch (eventType) {
         case 'Breakdown':
           setTitle('Hydraulic / Rig Breakdown');
-          setDurationMinutes(45);
           break;
         case 'Rod Connection':
           setTitle('Add drill rod / Pipe Connection');
-          setDurationMinutes(8);
           break;
         case 'Bit Change':
           setTitle('Changed Drill Bit');
-          setDurationMinutes(40);
           break;
         case 'Refueling':
           setTitle('Rig Diesel Refueling');
-          setDurationMinutes(25);
           break;
         case 'Maintenance':
           setTitle('Preventative Rig Maintenance');
-          setDurationMinutes(30);
           break;
         case 'Water Strike':
           setTitle('Groundwater Aquifer Strike');
-          setDurationMinutes(15);
           break;
         case 'Change Formation':
           setTitle('Geological Strata Change');
-          setDurationMinutes(5);
           break;
         case 'Take Photo':
           setTitle('Field Site / Lithology Sample Photo');
-          setDurationMinutes(5);
           break;
         default:
           setTitle(eventType);
@@ -158,39 +170,67 @@ export const EventModal: React.FC<EventModalProps> = ({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const isNPT =
-      eventType === 'Breakdown' ||
-      eventType === 'Bit Change' ||
-      eventType === 'Refueling' ||
-      eventType === 'Maintenance';
+    const isNPT = isDowntime(eventType);
+    // Minutes are stored in an integer column: a decimal there is rejected by
+    // the database for good and the event would never upload.
+    const duration = typedWholeNumber(durationMinutes);
+    const litres = typedNumber(fuelLiters);
+    const cost = typedNumber(fuelCost);
+    const strikeLpm = typedNumber(waterStrikeLpm);
+    const invalid = (n: number | undefined) => n === undefined || n < 0;
+    const refuse = (fieldId: string, message: string) => {
+      setFormError(message);
+      invalidField.refuse(fieldId);
+    };
+    if (durationMinutes.trim() !== '' && duration === undefined) {
+      return refuse('event-duration', 'Enter the duration in whole minutes, without a decimal.');
+    }
+    if (duration !== undefined && duration < 0) {
+      return refuse('event-duration', 'The duration cannot be negative.');
+    }
+    if (isNPT && duration === undefined) {
+      return refuse('event-duration', 'Enter how long this stopped drilling, in minutes.');
+    }
+    if (eventType === 'Refueling' && invalid(litres)) {
+      return refuse('event-fuel-liters', 'Enter the litres of diesel added.');
+    }
+    // The cost is optional: a driller may not know it at the rig.
+    if (eventType === 'Refueling' && cost !== undefined && cost < 0) {
+      return refuse('event-fuel-cost', 'The total cost cannot be negative.');
+    }
+    if (eventType === 'Water Strike' && invalid(strikeLpm)) {
+      return refuse('event-strike-lpm', 'Enter the estimated discharge of the water strike.');
+    }
+    setFormError(null);
+    invalidField.clear();
 
     onSaveEvent({
       boreholeId: borehole.id,
       type: eventType,
       title: title || eventType,
-      timestamp: new Date().toISOString(),
-      durationMinutes: Number(durationMinutes),
+      timestamp: openedAt.current,
+      durationMinutes: duration,
       isNPT,
       operator,
       depthAtEvent: borehole.currentDepth,
       details: {
-        fuelLiters: eventType === 'Refueling' ? Number(fuelLiters) : undefined,
-        fuelCost: eventType === 'Refueling' ? Number(fuelCost) : undefined,
+        fuelLiters: eventType === 'Refueling' ? litres : undefined,
+        fuelCost: eventType === 'Refueling' ? cost : undefined,
         engineHours:
-          eventType === 'Refueling' ? Number(engineHours) : undefined,
+          eventType === 'Refueling' ? typedNumber(engineHours) : undefined,
         compressorHours:
-          eventType === 'Refueling' ? Number(compressorHours) : undefined,
+          eventType === 'Refueling' ? typedNumber(compressorHours) : undefined,
         newBitType: eventType === 'Bit Change' ? newBitType : undefined,
         newBitDiameter:
           eventType === 'Bit Change' ? Number(newBitDiameter) : undefined,
         newFormation:
           eventType === 'Change Formation' ? newFormation : undefined,
         waterStrikeLpm:
-          eventType === 'Water Strike' ? Number(waterStrikeLpm) : undefined,
+          eventType === 'Water Strike' ? strikeLpm : undefined,
         waterStrikeDepth:
           eventType === 'Water Strike' ? borehole.currentDepth : undefined,
         staticWaterLevel:
-          eventType === 'Water Strike' ? Number(staticWaterLevel) : undefined,
+          eventType === 'Water Strike' ? typedNumber(staticWaterLevel) : undefined,
         photoUrl,
         notes,
       },
@@ -262,10 +302,11 @@ export const EventModal: React.FC<EventModalProps> = ({
           {/* Common Event Title & Duration */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold uppercase mb-1">
+              <label htmlFor="event-title" className="block text-xs font-bold uppercase mb-1">
                 Event Title / Description
               </label>
               <input
+                id="event-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -273,13 +314,24 @@ export const EventModal: React.FC<EventModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase mb-1">
-                Est. Duration (min)
+              <label htmlFor="event-duration" className="block text-xs font-bold uppercase mb-1">
+                Est. Duration (min){isDowntime(eventType) ? ' *' : ''}
               </label>
+              {/* step stays "any": with a step of 1 the browser blocks a decimal
+                  with its own bubble and the form's message is never shown. */}
               <input
+                {...invalidField.attrs('event-duration')}
                 type="number"
+                step="any"
+                inputMode="numeric"
+                aria-label="Estimated duration (min)"
+                aria-required={isDowntime(eventType)}
+                placeholder={isDowntime(eventType) ? 'e.g. 30' : 'Optional'}
                 value={durationMinutes}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                onChange={(e) => {
+                  setDurationMinutes(e.target.value);
+                  invalidField.touched('event-duration');
+                }}
                 className={`${FIELD} p-3`}
               />
             </div>
@@ -293,48 +345,69 @@ export const EventModal: React.FC<EventModalProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
-                    Diesel Added (Liters)
+                  <label htmlFor="event-fuel-liters" className="block text-xs font-bold uppercase mb-1">
+                    Diesel Added (Liters) *
                   </label>
                   <input
+                    {...invalidField.attrs('event-fuel-liters')}
                     type="number"
+                    step="any"
+                    inputMode="decimal"
+                    aria-label="Diesel added (liters)"
+                    aria-required="true"
+                    placeholder="e.g. 200"
                     value={fuelLiters}
-                    onChange={(e) => setFuelLiters(Number(e.target.value))}
+                    onChange={(e) => {
+                      setFuelLiters(e.target.value);
+                      invalidField.touched('event-fuel-liters');
+                    }}
                     className={`${FIELD} p-2.5`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
+                  <label htmlFor="event-fuel-cost" className="block text-xs font-bold uppercase mb-1">
                     Total Cost (KES/USD)
                   </label>
                   <input
+                    {...invalidField.attrs('event-fuel-cost')}
                     type="number"
+                    step="any"
+                    inputMode="decimal"
+                    aria-label="Total cost"
+                    placeholder="Optional, e.g. 32000"
                     value={fuelCost}
-                    onChange={(e) => setFuelCost(Number(e.target.value))}
+                    onChange={(e) => {
+                      setFuelCost(e.target.value);
+                      invalidField.touched('event-fuel-cost');
+                    }}
                     className={`${FIELD} p-2.5`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
+                  <label htmlFor="event-engine-hours" className="block text-xs font-bold uppercase mb-1">
                     Rig Engine Hours
                   </label>
                   <input
+                    id="event-engine-hours"
                     type="number"
-                    step="0.1"
+                    step="any"
+                    inputMode="decimal"
                     value={engineHours}
-                    onChange={(e) => setEngineHours(Number(e.target.value))}
+                    onChange={(e) => setEngineHours(e.target.value)}
                     className={`${FIELD} p-2.5`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
+                  <label htmlFor="event-compressor-hours" className="block text-xs font-bold uppercase mb-1">
                     Compressor Hours
                   </label>
                   <input
+                    id="event-compressor-hours"
                     type="number"
-                    step="0.1"
+                    step="any"
+                    inputMode="decimal"
                     value={compressorHours}
-                    onChange={(e) => setCompressorHours(Number(e.target.value))}
+                    onChange={(e) => setCompressorHours(e.target.value)}
                     className={`${FIELD} p-2.5`}
                   />
                 </div>
@@ -350,10 +423,11 @@ export const EventModal: React.FC<EventModalProps> = ({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
+                  <label htmlFor="event-bit-type" className="block text-xs font-bold uppercase mb-1">
                     New Bit Type
                   </label>
                   <select
+                    id="event-bit-type"
                     value={newBitType}
                     onChange={(e) => setNewBitType(e.target.value)}
                     className={`${FIELD} p-2.5`}
@@ -366,10 +440,11 @@ export const EventModal: React.FC<EventModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
+                  <label htmlFor="event-bit-diameter" className="block text-xs font-bold uppercase mb-1">
                     Bit Diameter (Inches)
                   </label>
                   <select
+                    id="event-bit-diameter"
                     value={newBitDiameter}
                     onChange={(e) => setNewBitDiameter(Number(e.target.value))}
                     className={`${FIELD} p-2.5`}
@@ -393,25 +468,38 @@ export const EventModal: React.FC<EventModalProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
-                    Est. Discharge (L/min)
+                  <label htmlFor="event-strike-lpm" className="block text-xs font-bold uppercase mb-1">
+                    Est. Discharge (L/min) *
                   </label>
                   <input
+                    {...invalidField.attrs('event-strike-lpm')}
                     type="number"
+                    step="any"
+                    inputMode="decimal"
+                    aria-label="Estimated discharge (L/min)"
+                    aria-required="true"
+                    placeholder="e.g. 180"
                     value={waterStrikeLpm}
-                    onChange={(e) => setWaterStrikeLpm(Number(e.target.value))}
+                    onChange={(e) => {
+                      setWaterStrikeLpm(e.target.value);
+                      invalidField.touched('event-strike-lpm');
+                    }}
                     className={`${FIELD} p-2.5`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
+                  <label htmlFor="event-static-level" className="block text-xs font-bold uppercase mb-1">
                     Static Water Level (m)
                   </label>
                   <input
+                    id="event-static-level"
                     type="number"
-                    step="0.1"
+                    step="any"
+                    inputMode="decimal"
+                    aria-label="Static water level (m)"
+                    placeholder="Optional, e.g. 22.0"
                     value={staticWaterLevel}
-                    onChange={(e) => setStaticWaterLevel(Number(e.target.value))}
+                    onChange={(e) => setStaticWaterLevel(e.target.value)}
                     className={`${FIELD} p-2.5`}
                   />
                 </div>
@@ -426,6 +514,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                 <Layers className="w-4 h-4" /> New Geological Strata
               </div>
               <select
+                aria-label="New geological strata"
                 value={newFormation}
                 onChange={(e) => setNewFormation(e.target.value)}
                 className={`${FIELD} p-3`}
@@ -479,10 +568,11 @@ export const EventModal: React.FC<EventModalProps> = ({
 
           {/* Notes */}
           <div>
-            <label className="block text-xs font-bold uppercase mb-1">
+            <label htmlFor="event-notes" className="block text-xs font-bold uppercase mb-1">
               Remarks / Operational Notes
             </label>
             <textarea
+              id="event-notes"
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -490,6 +580,12 @@ export const EventModal: React.FC<EventModalProps> = ({
               className={`${FIELD} p-3 text-sm`}
             />
           </div>
+
+          {formError && (
+            <p role="alert" className="text-sm font-bold text-red-700 dark:text-red-400">
+              {formError}
+            </p>
+          )}
 
           {/* Submit Buttons */}
           <div className="pt-2 flex flex-col sm:flex-row gap-3">

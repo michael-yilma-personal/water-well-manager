@@ -37,7 +37,12 @@ function client() {
 export interface AdminBorehole extends Borehole {
   createdBy: string;
   deletedAt: string | null;
-  receivedAt: string;
+  /**
+   * The last time the server took a change to this borehole: `modified_at`,
+   * which moves on every write, or `received_at` (set once, at insert) for a
+   * row that has none.
+   */
+  lastReceivedAt: string;
 }
 
 export async function fetchBoreholes(orgId: string): Promise<AdminBorehole[]> {
@@ -45,14 +50,16 @@ export async function fetchBoreholes(orgId: string): Promise<AdminBorehole[]> {
     .from('boreholes')
     .select('*')
     .eq('org_id', orgId)
-    .order('received_at', { ascending: false });
+    .order('modified_at', { ascending: false });
   if (error) throw new Error(error.message);
 
   return (data ?? []).map((row) => ({
     ...rowToBorehole(row as BoreholeRow),
     createdBy: (row as BoreholeRow).created_by,
     deletedAt: (row as BoreholeRow).deleted_at ?? null,
-    receivedAt: (row as { received_at: string }).received_at,
+    lastReceivedAt:
+      (row as { modified_at?: string | null }).modified_at ??
+      (row as { received_at: string }).received_at,
   }));
 }
 

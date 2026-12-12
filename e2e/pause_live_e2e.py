@@ -13,6 +13,8 @@ import sys
 import time
 import urllib.request
 
+import _forms
+
 from playwright.sync_api import sync_playwright
 
 OUT = _target.OUT
@@ -118,6 +120,7 @@ with sync_playwright() as p:
     field.get_by_text('PAUSE', exact=True).click(); field.wait_for_timeout(500)
     field.get_by_text('Weather', exact=True).click(); field.wait_for_timeout(2000)
     field.get_by_text('END PIPE', exact=True).click(); field.wait_for_timeout(900)
+    _forms.fill_end_pipe(field)
     field.get_by_text('SAVE PIPE RECORD').click()
     check('finished pipe uploads', drain(field))
 

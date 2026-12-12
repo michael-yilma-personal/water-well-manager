@@ -476,62 +476,62 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
         <div className="flex-1 flex flex-col gap-3 sm:gap-4 min-w-[280px]">
           {/* Production Dashboard Card */}
           <div
-            className="flex-1 rounded-xl p-4 sm:p-5 flex flex-col justify-between shadow-md bg-navy-900 text-white dark:bg-surface dark:border dark:border-line"
+            className="flex-1 rounded-xl p-4 sm:p-5 flex flex-col justify-between shadow-sm border border-line bg-surface text-fg"
           >
             <div>
               <div className="flex justify-between items-center mb-4 sm:mb-6">
-                <h2 className="font-bold uppercase tracking-widest text-xs sm:text-sm text-brand-300">
+                <h2 className="font-bold uppercase tracking-widest text-xs sm:text-sm text-brand-600 dark:text-brand-300">
                   Production Dashboard
                 </h2>
-                <span className="text-[10px] text-slate-400 font-medium">
+                <span className="text-[10px] text-muted font-medium">
                   UPDATED: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
 
               <div className="space-y-3">
-                <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs text-slate-400 font-medium">
+                <div className="flex justify-between border-b border-line pb-2">
+                  <span className="text-xs text-muted font-medium">
                     TOTAL DEPTH
                   </span>
                   <span className="font-bold">
                     {activeBorehole.currentDepth.toFixed(2)} m
                   </span>
                 </div>
-                <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs text-slate-400 font-medium">
+                <div className="flex justify-between border-b border-line pb-2">
+                  <span className="text-xs text-muted font-medium">
                     AVG RATE
                   </span>
                   <span className="font-bold">{avgRateAll} m/hr</span>
                 </div>
-                <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs text-slate-400 font-medium">
+                <div className="flex justify-between border-b border-line pb-2">
+                  <span className="text-xs text-muted font-medium">
                     PROD. TIME
                   </span>
-                  <span className="font-bold text-emerald-400">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
                     {productiveHoursTotal} hrs
                   </span>
                 </div>
-                <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs text-slate-400 font-medium">
+                <div className="flex justify-between border-b border-line pb-2">
+                  <span className="text-xs text-muted font-medium">
                     DOWNTIME
                   </span>
-                  <span className="font-bold text-red-400">
+                  <span className="font-bold text-red-700 dark:text-red-400">
                     {nptHoursTotal} hrs
                   </span>
                 </div>
-                <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs text-slate-400 font-medium">
+                <div className="flex justify-between border-b border-line pb-2">
+                  <span className="text-xs text-muted font-medium">
                     PRIMARY BIT
                   </span>
                   <span className="font-bold truncate max-w-[140px]">
                     {activeBorehole.bitType}
                   </span>
                 </div>
-                <div className="flex justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs text-slate-400 font-medium">
+                <div className="flex justify-between border-b border-line pb-2">
+                  <span className="text-xs text-muted font-medium">
                     EST. COMPLETION
                   </span>
-                  <span className="font-bold text-brand-300">
+                  <span className="font-bold text-brand-600 dark:text-brand-300">
                     {estCompletionDate}
                   </span>
                 </div>
@@ -541,7 +541,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
             <div className="mt-6 space-y-2">
               <button
                 onClick={onGenerateShiftReport}
-                className="w-full bg-white/10 hover:bg-white/20 text-xs font-bold uppercase py-3 min-h-[44px] rounded-lg tracking-widest transition-colors flex items-center justify-center gap-1.5"
+                className="w-full border border-line bg-sunken text-fg hover:border-brand-400 text-xs font-bold uppercase py-3 min-h-[44px] rounded-lg tracking-widest transition-colors flex items-center justify-center gap-1.5"
               >
                 <FileText className="w-4 h-4" /> Generate Shift Report (PDF)
               </button>

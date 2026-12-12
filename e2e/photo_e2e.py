@@ -1,6 +1,7 @@
 """Photo pipeline E2E: capture -> compress -> filesystem -> Storage upload."""
 import _target
 import json, urllib.request, sys, struct, zlib
+import _forms
 from playwright.sync_api import sync_playwright
 
 OUT = _target.OUT
@@ -121,6 +122,7 @@ with sync_playwright() as p:
           f'grew {grew/1024:.0f} KB (a base64 copy would be ~4000 KB)')
 
     page.locator('.fixed.inset-0 input[type="text"]').fill('E2E photo event')
+    _forms.fill_event(page, duration=_forms.DURATION_MIN)
     page.get_by_text('SAVE FIELD EVENT').first.click()
     page.wait_for_timeout(2000)
 

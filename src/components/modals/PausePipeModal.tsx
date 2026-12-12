@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pause, X } from 'lucide-react';
 import { ModalShell } from '../../ui/ModalShell';
 import { FIELD } from '../../ui/field';
@@ -8,7 +8,8 @@ interface PausePipeModalProps {
   isOpen: boolean;
   onClose: () => void;
   pipeNumber: number;
-  onPause: (reason: string, note: string) => void;
+  /** `pressedIso` is when the sheet opened, i.e. when PAUSE was pressed. */
+  onPause: (reason: string, note: string, pressedIso: string) => void;
   sunlightMode: boolean;
 }
 
@@ -26,13 +27,19 @@ export const PausePipeModal: React.FC<PausePipeModalProps> = ({
 }) => {
   const [note, setNote] = useState('');
 
+  // The rig stopped when PAUSE was pressed. Typing a note and picking a reason
+  // take a few seconds, and those must not be counted as drilling.
+  const pressedAt = useRef(new Date().toISOString());
+
   // Stays mounted between pauses; do not carry the last note onto the next.
   useEffect(() => {
-    if (isOpen) setNote('');
+    if (!isOpen) return;
+    setNote('');
+    pressedAt.current = new Date().toISOString();
   }, [isOpen]);
 
   const choose = (reason: string) => {
-    onPause(reason, note);
+    onPause(reason, note, pressedAt.current);
     onClose();
   };
 

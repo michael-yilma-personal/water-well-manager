@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyCorrection, correctionOf, correctionToRow } from './pipeCorrection';
+import { applyCorrection, correctionOf, correctionRowFor, correctionToRow } from './pipeCorrection';
 import type { PipeRecord } from '../types';
 
 const pipe: PipeRecord = {
@@ -77,4 +77,31 @@ test('the office sends only the correctable columns', () => {
     'air_pressure', 'bit_diameter', 'bit_type', 'compressor_pressure',
     'formation', 'remarks', 'water_strike', 'water_strike_details',
   ]);
+});
+
+// F-1 fix round, RF-219: a strike switched on in the correction dialog never
+// gets a flow of 0 that nobody measured.
+test('a strike switched on with no details is never given a flow of 0 (RF-219)', () => {
+  const fixed = applyCorrection(pipe, { ...correctionOf(pipe), waterStrike: true }, '2026-09-28T12:00:00.000Z');
+  assert.equal(fixed.waterStrike, true);
+  assert.notEqual(fixed.waterStrikeDetails?.flowRateLpm, 0);
+  assert.equal(fixed.waterStrikeDetails, undefined);
+});
+
+test('the office does not send a flow of 0 for a strike without details either (RF-219)', () => {
+  const row = correctionRowFor(pipe, { ...correctionOf(pipe), waterStrike: true });
+  assert.equal(row.water_strike, true);
+  assert.equal(row.water_strike_details, null);
+});
+
+test('a flow that was typed is kept as typed, for the phone and for the office (RF-219)', () => {
+  const typed = { ...correctionOf(pipe), waterStrike: true, waterStrikeDetails: { depth: 0, flowRateLpm: 64.5 } };
+  const fixed = applyCorrection(pipe, typed, '2026-09-28T12:00:00.000Z');
+  assert.deepEqual(fixed.waterStrikeDetails, { depth: 18.2, flowRateLpm: 64.5 });
+  assert.deepEqual(correctionRowFor(pipe, typed).water_strike_details, { depth: 18.2, flowRateLpm: 64.5 });
+});
+
+test('a strike switched off sends no details, whatever was typed (RF-219)', () => {
+  const off = { ...correctionOf(pipe), waterStrike: false, waterStrikeDetails: { depth: 18.2, flowRateLpm: 64.5 } };
+  assert.equal(correctionRowFor(pipe, off).water_strike_details, null);
 });

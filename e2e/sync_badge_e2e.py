@@ -10,6 +10,7 @@ import _target
 import sys
 
 import _cleanup
+import _forms
 
 from playwright.sync_api import sync_playwright
 
@@ -17,7 +18,7 @@ OUT = _target.OUT
 
 BADGE = """() => {
   const b = [...document.querySelectorAll('button')]
-    .find(x => /offline|synced|syncing|not sent/i.test(x.innerText) || /synchron/i.test(x.title || ''));
+    .find(x => /pending|offline|synced|syncing|not sent/i.test(x.innerText) || /synchron/i.test(x.title || ''));
   if (!b) return null;
   return { text: b.innerText.trim(), disabled: b.disabled, cls: b.className };
 }"""
@@ -84,6 +85,7 @@ try:
             ctx.set_offline(True)
             page.get_by_text('START PIPE', exact=True).click(); page.wait_for_timeout(700)
             page.get_by_text('END PIPE', exact=True).click(); page.wait_for_timeout(900)
+            _forms.fill_end_pipe(page)
             page.get_by_text('SAVE PIPE RECORD').click(); page.wait_for_timeout(2500)
 
             queued = page.evaluate(QUEUE)
@@ -93,6 +95,10 @@ try:
                   'synced' not in pending['text'].lower(), str(pending))
             check(f'[{label}] badge shows the outstanding count',
                   str(queued) in pending['text'], f"queue={queued} badge={pending['text']!r}")
+            # RF-208: without a connection the count is "N Offline" (online it is "N Pending":
+            # tester_findings_e2e.py).
+            check(f'[{label}] offline, the badge reads "N Offline"',
+                  pending['text'] == f'{queued} Offline', repr(pending['text']))
             check(f'[{label}] badge becomes clickable so it can be retried',
                   pending['disabled'] is False, str(pending))
             page.screenshot(path=f'{OUT}/badge-{label}.png', clip={'x': 0, 'y': 0, 'width': width, 'height': 110})

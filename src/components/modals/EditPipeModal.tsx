@@ -5,6 +5,8 @@ import { BIT_TYPE_OPTIONS, FORMATION_OPTIONS } from '../../services/storage';
 import { correctionOf, type PipeCorrection } from '../../services/pipeCorrection';
 import { ModalShell } from '../../ui/ModalShell';
 import { FIELD } from '../../ui/field';
+import { useInvalidField } from '../../ui/invalidField';
+import { typedNumber } from '../../utils/numberInput';
 import { askConfirm } from '../../saas/confirm';
 
 interface EditPipeModalProps {
@@ -23,6 +25,10 @@ function withCurrent(options: readonly string[], current: string): string[] {
   return current && !options.includes(current) ? [current, ...options] : [...options];
 }
 
+/** A stored measurement as the text of its field; empty when there is none. */
+const asTyped = (n: number | undefined): string =>
+  typeof n === 'number' && Number.isFinite(n) ? String(n) : '';
+
 /**
  * Correct a saved pipe record: the fields from the End Pipe sheet. Depth and
  * time are shown for context but cannot be changed here - they are measured,
@@ -39,10 +45,19 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
   const [draft, setDraft] = useState<PipeCorrection | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The strike's measurements are kept as typed, so the flow can be empty: a
+  // strike switched on here starts without one, as on End Pipe, and a flow
+  // nobody measured is never saved as 0.
+  const [flowText, setFlowText] = useState('');
+  const [staticText, setStaticText] = useState('');
+  const invalidField = useInvalidField();
 
   useEffect(() => {
     if (!isOpen || !record) return;
     setDraft(correctionOf(record));
+    setFlowText(asTyped(record.waterStrikeDetails?.flowRateLpm));
+    setStaticText(asTyped(record.waterStrikeDetails?.staticWaterLevel));
+    invalidField.clear();
     setError(null);
     setBusy(false);
   }, [isOpen, record?.id]);
@@ -56,10 +71,31 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    let correction = draft;
+    if (draft.waterStrike) {
+      const flow = typedNumber(flowText);
+      if (flow === undefined || flow < 0) {
+        setError('Enter the estimated flow rate of the water strike.');
+        invalidField.refuse('editpipe-flow');
+        return;
+      }
+      const { staticWaterLevel: _was, ...kept } = draft.waterStrikeDetails ?? { depth: record.endDepth };
+      const staticLevel = typedNumber(staticText);
+      correction = {
+        ...draft,
+        waterStrikeDetails: {
+          ...kept,
+          flowRateLpm: flow,
+          // Optional: left out when nobody measured it.
+          ...(staticLevel !== undefined ? { staticWaterLevel: staticLevel } : {}),
+        },
+      };
+    }
+    invalidField.clear();
     setBusy(true);
     setError(null);
     try {
-      await onSave(draft);
+      await onSave(correction);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -168,13 +204,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() =>
-                  setDraft({
-                    ...draft,
-                    waterStrike: !draft.waterStrike,
-                    waterStrikeDetails: draft.waterStrikeDetails ?? { depth: record.endDepth, flowRateLpm: 0 },
-                  })
-                }
+                onClick={() => set('waterStrike', !draft.waterStrike)}
                 className={`px-4 py-2 rounded-xl font-black text-xs uppercase ${
                   draft.waterStrike ? 'bg-cyan-600 text-white' : 'bg-sunken text-muted border border-line'
                 }`}
@@ -185,34 +215,32 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
             {draft.waterStrike && (
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <div>
-                  <label className={label}>Flow (L/min)</label>
+                  <label htmlFor="editpipe-flow" className={label}>Flow (L/min) *</label>
                   <input
+                    {...invalidField.attrs('editpipe-flow')}
                     type="number"
-                    value={draft.waterStrikeDetails?.flowRateLpm ?? 0}
-                    onChange={(e) =>
-                      set('waterStrikeDetails', {
-                        depth: record.endDepth,
-                        ...draft.waterStrikeDetails,
-                        flowRateLpm: Number(e.target.value),
-                      })
-                    }
+                    step="any"
+                    inputMode="decimal"
+                    aria-required="true"
+                    placeholder="e.g. 120"
+                    value={flowText}
+                    onChange={(e) => {
+                      setFlowText(e.target.value);
+                      invalidField.touched('editpipe-flow');
+                    }}
                     className={field}
                   />
                 </div>
                 <div>
-                  <label className={label}>Static Water Level (m)</label>
+                  <label htmlFor="editpipe-static-level" className={label}>Static Water Level (m)</label>
                   <input
+                    id="editpipe-static-level"
                     type="number"
-                    step="0.1"
-                    value={draft.waterStrikeDetails?.staticWaterLevel ?? ''}
-                    onChange={(e) =>
-                      set('waterStrikeDetails', {
-                        depth: record.endDepth,
-                        flowRateLpm: 0,
-                        ...draft.waterStrikeDetails,
-                        staticWaterLevel: e.target.value === '' ? undefined : Number(e.target.value),
-                      })
-                    }
+                    step="any"
+                    inputMode="decimal"
+                    placeholder="Optional"
+                    value={staticText}
+                    onChange={(e) => setStaticText(e.target.value)}
                     className={field}
                   />
                 </div>
@@ -232,7 +260,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
           </div>
 
           {error && (
-            <p className="text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/40 rounded-lg p-2">
+            <p role="alert" className="text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/40 rounded-lg p-2">
               Not saved: {error}
             </p>
           )}

@@ -23,6 +23,7 @@ import members_e2e as m
 from dashboard_orgs_e2e import seen, signed_in
 from members_e2e import check, fx
 
+import _forms
 import _target
 import tenant_fixture as tf
 from playwright.sync_api import sync_playwright
@@ -100,6 +101,7 @@ def checks():
             field.get_by_role('button', name='Create a borehole').click()
             field.fill('input[placeholder*="BH-2026-08"]', well)
             field.fill('input[placeholder*="Rift Valley"]', 'platform e2e')
+            _forms.fill_new_borehole(field)
             field.get_by_text('CREATE BOREHOLE SITE').click()
             f.waited(field, f.HAS_WELL, well)
             f.waited(field, f.DRAINED)
