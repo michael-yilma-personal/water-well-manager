@@ -11,6 +11,7 @@ import sys
 import urllib.request
 
 import _cleanup
+import _forms
 
 from playwright.sync_api import sync_playwright
 
@@ -86,6 +87,7 @@ try:
 
         page.get_by_text('START PIPE', exact=True).click(); page.wait_for_timeout(900)
         page.get_by_text('END PIPE', exact=True).click(); page.wait_for_timeout(1100)
+        _forms.fill_end_pipe(page)
         page.get_by_text('SAVE PIPE RECORD').click(); page.wait_for_timeout(2000)
 
         local_op = page.evaluate("""() => {

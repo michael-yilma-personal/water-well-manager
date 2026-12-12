@@ -34,6 +34,7 @@ import {
 import { signIn, signOut, getSession } from '../services/auth';
 import { EditPipeModal } from '../components/modals/EditPipeModal';
 import { CrewView } from './CrewView';
+import { listWaterStrikes, strikePipeIds } from '../utils/waterStrikes';
 import { BrandLockup, BrandMark } from '../ui/Brand';
 import { getSupabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { FORBIDDEN_EVENT, dashboardUrl, saas } from './saas';
@@ -291,7 +292,17 @@ function BoreholeDetail({
     .reduce((s, e) => s + (e.durationMinutes ?? 0), 0);
   const drillSeconds = live.reduce((s, p) => s + p.durationSeconds, 0);
   const avgRate = drillSeconds > 0 ? depth / (drillSeconds / 3600) : 0;
-  const strikes = live.filter((p) => p.waterStrike);
+  // The same definition as the rig app and the reports: a pipe saved with a
+  // strike, or a Water Strike event. Shallowest first.
+  const strikes = useMemo(
+    () =>
+      listWaterStrikes(
+        (pipes ?? []).filter((p) => !p.deletedAt),
+        (events ?? []).filter((e) => !e.deletedAt)
+      ),
+    [pipes, events]
+  );
+  const pipesWithStrike = useMemo(() => strikePipeIds(strikes), [strikes]);
   const ongoingPause = (events ?? []).find(isOngoingPause);
 
   const exportable = useMemo(
@@ -370,11 +381,9 @@ function BoreholeDetail({
 
       {strikes.length > 0 && (
         <div className="mx-6 mb-4 p-3 rounded-lg border border-cyan-300 bg-cyan-50 text-cyan-900 text-sm font-bold">
-          Water struck at{' '}
-          {strikes.map((s) => `${s.endDepth.toFixed(1)}m`).join(', ')}
-          {strikes[0].waterStrikeDetails?.flowRateLpm
-            ? ` · ${strikes[0].waterStrikeDetails.flowRateLpm} L/min`
-            : ''}
+          Water struck at {strikes[0].depth.toFixed(1)}m
+          {strikes[0].flowRateLpm !== undefined ? ` · ${strikes[0].flowRateLpm} L/min` : ''}
+          {strikes.length > 1 ? ` (shallowest of ${strikes.length} strikes)` : ''}
         </div>
       )}
 
@@ -423,7 +432,9 @@ function BoreholeDetail({
                   <td className="p-2.5 whitespace-nowrap text-xs">
                     {p.bitType} {p.bitDiameter ? `${p.bitDiameter}"` : ''}
                   </td>
-                  <td className="p-2.5">{p.waterStrike ? 'YES' : '—'}</td>
+                  <td className="p-2.5">
+                    {(p.deletedAt ? p.waterStrike : pipesWithStrike.has(p.id)) ? 'YES' : '—'}
+                  </td>
                   <td className="p-2.5 whitespace-nowrap">
                     {p.airPressure}/{p.compressorPressure}
                   </td>
@@ -681,7 +692,7 @@ function BoreholeList({
                     {profiles.get(b.createdBy)?.name ?? '—'}
                   </td>
                   <td className="p-3 whitespace-nowrap text-xs text-muted">
-                    {new Date(b.receivedAt).toLocaleString()}
+                    {new Date(b.lastReceivedAt).toLocaleString()}
                   </td>
                 </tr>
               ))}

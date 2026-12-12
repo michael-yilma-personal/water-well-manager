@@ -2,6 +2,7 @@
 import _target
 import json, urllib.request, sys, base64, struct, zlib
 from apk import apk_page, OUT
+import _forms
 
 URL = _target.URL
 KEY = _target.KEY
@@ -101,6 +102,7 @@ with apk_page() as (page, logs):
     page.screenshot(path=f'{OUT}/apk-photo-attached.png')
 
     page.locator('.fixed.inset-0 input[type="text"]').fill('APK photo event')
+    _forms.fill_event(page, duration=_forms.DURATION_MIN)
     page.get_by_text('SAVE FIELD EVENT').first.click()
     page.wait_for_timeout(2500)
 

@@ -15,6 +15,7 @@ import {
   Cell,
 } from 'recharts';
 import { TrendingUp, Layers, Activity, Clock, Droplets } from 'lucide-react';
+import { listWaterStrikes, strikePipeIds } from '../../utils/waterStrikes';
 
 const FORMATION_COLORS = [
   '#0E8A86',
@@ -34,6 +35,47 @@ const TOOLTIP = {
   fontWeight: 800,
 };
 
+/** Formation names are long ("Fractured Basalt (Water Bearing)"): break them on words. */
+const LABEL_LINE_CHARS = 16;
+function labelLines(name: string): string[] {
+  const lines: string[] = [];
+  for (const word of name.split(/\s+/).filter(Boolean)) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && `${last} ${word}`.length <= LABEL_LINE_CHARS) {
+      lines[lines.length - 1] = `${last} ${word}`;
+    } else {
+      lines.push(word);
+    }
+  }
+  return lines.length > 0 ? lines : [name];
+}
+
+/**
+ * A bar's label, slanted and wrapped. The axis used to drop labels that did
+ * not fit side by side; slanted ones need no more room than the bar has.
+ */
+const FormationTick = ({
+  x,
+  y,
+  payload,
+  fill,
+}: {
+  x?: number | string;
+  y?: number | string;
+  payload?: { value?: string | number };
+  fill?: string;
+}) => (
+  <g transform={`translate(${Number(x ?? 0)},${Number(y ?? 0) + 8}) rotate(-35)`}>
+    <text textAnchor="end" fontSize={10} fontWeight={800} fill={fill}>
+      {labelLines(String(payload?.value ?? '')).map((line, i) => (
+        <tspan key={i} x={0} dy={i === 0 ? 0 : 11}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  </g>
+);
+
 interface AnalyticsViewProps {
   borehole: Borehole;
   pipeRecords: PipeRecord[];
@@ -49,6 +91,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 }) => {
   const gridStroke = sunlightMode ? '#D9E1E9' : '#22405E';
   const axisStroke = sunlightMode ? '#52637A' : '#9AABBE';
+
+  // The same strikes as the Pipe Log, the Downtime tab and the reports.
+  const pipesWithStrike = strikePipeIds(listWaterStrikes(pipeRecords, events));
 
   // Chart 1: Penetration rate by depth
   const depthChartData = pipeRecords.map((r) => ({
@@ -68,6 +113,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     name,
     meters: Number(formationTotals[name].toFixed(1)),
   }));
+  // Room under the axis for the slanted labels: the longest line sets how far
+  // down they reach, the number of lines how thick they are.
+  const formationLabels = formationChartData.map((d) => labelLines(d.name));
+  const formationAxisHeight =
+    14 +
+    Math.max(0, ...formationLabels.flat().map((line) => line.length)) * 3.4 +
+    Math.max(1, ...formationLabels.map((lines) => lines.length)) * 10;
 
   // Chart 3: Productive vs NPT hours breakdown
   const totalDrillSecs = pipeRecords.reduce(
@@ -180,17 +232,19 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={formationChartData}
-                margin={{ top: 10, right: 20, left: -10, bottom: 0 }}
+                margin={{ top: 10, right: 20, left: 20, bottom: 0 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
                   stroke={gridStroke}
                 />
+                {/* interval 0: every bar is labelled, however long the name. */}
                 <XAxis
                   dataKey="name"
                   stroke={axisStroke}
-                  fontSize={11}
-                  fontWeight={800}
+                  interval={0}
+                  height={formationAxisHeight}
+                  tick={<FormationTick fill={axisStroke} />}
                 />
                 <YAxis
                   unit="m"
@@ -275,7 +329,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 <div
                   key={r.id}
                   className={`p-2.5 rounded-lg border flex items-center justify-between text-xs font-bold ${
-                    r.waterStrike
+                    pipesWithStrike.has(r.id)
                       ? 'bg-cyan-50 border-cyan-400 text-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-300'
                       : 'bg-sunken border-line text-fg'
                   }`}
@@ -292,7 +346,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
-                    {r.waterStrike && (
+                    {pipesWithStrike.has(r.id) && (
                       <span className="px-2 py-0.5 rounded bg-cyan-600 text-white font-black uppercase text-[10px] flex items-center gap-1">
                         <Droplets className="w-3 h-3" /> Water Strike
                       </span>

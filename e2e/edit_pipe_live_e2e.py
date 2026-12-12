@@ -8,6 +8,11 @@
   - a retried upload that changes nothing is not recorded as an edit
   - the correction reaches the author's phone on its next download
   - the dashboard offers Edit to a Supervisor, saves, and shows who edited
+  - RF-219 (F-1 fix round): on the dashboard a water strike switched on in the
+    correction dialog starts without a flow and is refused until one is typed;
+    the server then holds that flow, never 0
+
+The borehole and pipe this run creates are removed at the end.
 
 Uses the example.com test accounts driller1, driller2, supervisor1, admin1:
 create them with scripts/create-user.sh first and remove them with
@@ -19,6 +24,8 @@ import sys
 import time
 import urllib.request
 import uuid
+
+import _cleanup
 
 from playwright.sync_api import sync_playwright
 
@@ -59,6 +66,7 @@ adm, adm_id = sign_in(_target.ADMIN1)
 BH, PIPE = str(uuid.uuid4()), str(uuid.uuid4())
 BH_NAME = f'BH-EDIT-{int(time.time()) % 100000}'
 row = lambda: call('GET', f'/rest/v1/pipe_records?id=eq.{PIPE}&select=*', adm)[1][0]
+EXISTING = _cleanup.borehole_ids(d1, BH_NAME)      # so the cleanup takes this run's borehole only
 
 call('POST', '/rest/v1/boreholes', d1, {'id': BH, 'name': BH_NAME, 'project': 'Edit test', 'client': 'C',
      'rig_name': 'Rig #1', 'target_depth': 100, 'current_depth': 4.55, 'default_pipe_length': 4.55,
@@ -148,8 +156,41 @@ with sync_playwright() as p:
     body = office.inner_text('body')
     check('dashboard shows who edited', 'Edited by Test Supervisor' in body, body[body.find('Pipe log'):][:300].replace('\n', ' | '))
     office.screenshot(path=f'{OUT}/edit-pipe-dashboard-saved.png', full_page=True)
+
+    # --- RF-219: a strike found on review, switched on from the dashboard
+    office.get_by_role('button', name='Edit pipe 1').click(); office.wait_for_timeout(700)
+    before_strike = row()
+    dlg.get_by_role('button', name='NO', exact=True).click()
+    flow = dlg.get_by_label('Flow (L/min)')
+    check('RF-219 dashboard: a strike switched on starts with an empty flow, not 0',
+          flow.count() == 1 and flow.input_value() == '', repr(flow.input_value() if flow.count() else None))
+    dlg.get_by_role('button', name='Save Changes').click(); office.wait_for_timeout(2500)
+    r = row()
+    said = ' | '.join(dlg.get_by_role('alert').all_inner_texts()) if dlg.is_visible() else '(dialog closed)'
+    check('RF-219 dashboard: saving the strike without a flow is refused with a visible message',
+          dlg.is_visible() and 'flow' in said.lower(), said)
+    check('RF-219 dashboard: and nothing was sent: the server row is unchanged',
+          r['water_strike'] is False and r['water_strike_details'] is None
+          and r['modified_at'] == before_strike['modified_at'] and r['edited_at'] == before_strike['edited_at'],
+          f"{r['water_strike']} {r['water_strike_details']} {before_strike['modified_at']} -> {r['modified_at']}")
+    check('RF-217 dashboard: the flow has focus and is marked aria-invalid',
+          dlg.is_visible() and flow.evaluate('(el) => el === document.activeElement')
+          and flow.get_attribute('aria-invalid') == 'true')
+    if dlg.is_visible():
+        flow.fill('64')
+        dlg.get_by_role('button', name='Save Changes').click(); office.wait_for_timeout(2500)
+    r = row()
+    check('RF-219 dashboard: with a flow typed it is saved, and the server holds that flow, never 0',
+          r['water_strike'] is True and (r['water_strike_details'] or {}).get('flowRateLpm') == 64
+          and float((r['water_strike_details'] or {}).get('depth', -1)) == 4.55 and r['edited_by'] == sup_id,
+          str(r['water_strike_details']))
+    banner = office.get_by_text('Water struck at').first.inner_text() if office.get_by_text('Water struck at').count() else ''
+    check('RF-219 dashboard: the banner shows the strike with its flow', '64 L/min' in banner, banner)
     check('no JS errors', not errs, str(errs[:2]))
     browser.close()
+
+left = _cleanup.remove_new_boreholes(d1, BH_NAME, EXISTING)
+check("this run's borehole and pipe are removed", left == [], str(left))
 
 print(f'\n{sum(1 for _, ok in results if ok)}/{len(results)} passed')
 sys.exit(0 if all(ok for _, ok in results) else 1)

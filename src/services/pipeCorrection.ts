@@ -47,9 +47,12 @@ function normalise(record: PipeRecord, c: PipeCorrection): PipeCorrection {
     remarks: (c.remarks ?? '').trim(),
     // A strike found on review happened somewhere in this pipe; the bottom of
     // it is where End Pipe would have put it.
-    waterStrikeDetails: c.waterStrike
-      ? { ...(c.waterStrikeDetails ?? { flowRateLpm: 0 }), depth: record.endDepth }
-      : undefined,
+    // A strike switched on with no details stays without them: the dialog
+    // requires the flow, and a flow nobody measured is never written as 0.
+    waterStrikeDetails:
+      c.waterStrike && c.waterStrikeDetails
+        ? { ...c.waterStrikeDetails, depth: record.endDepth }
+        : undefined,
   };
 }
 

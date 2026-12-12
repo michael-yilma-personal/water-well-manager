@@ -43,6 +43,8 @@ interface HeaderProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   pendingSyncCount: number;
+  /** Whether the device has a connection: pending changes are only "offline" without one. */
+  isOnline: boolean;
   /** Work given up on. Needs a person, not another retry. */
   parkedSyncCount: number;
   isSyncing: boolean;
@@ -62,6 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
   soundEnabled,
   onToggleSound,
   pendingSyncCount,
+  isOnline,
   parkedSyncCount,
   isSyncing,
   onSyncNow,
@@ -272,7 +275,9 @@ export const Header: React.FC<HeaderProps> = ({
               parkedSyncCount > 0
                 ? `${parkedSyncCount} record(s) could not be uploaded and were given up on. Click to try again.`
                 : pendingSyncCount > 0
-                  ? `${pendingSyncCount} offline changes pending sync. Click to upload now.`
+                  ? isOnline
+                    ? `${pendingSyncCount} change(s) waiting to upload. Click to upload now.`
+                    : `${pendingSyncCount} change(s) saved on this device while offline. They upload when the connection returns.`
                   : 'All drilling records synchronized to cloud'
             }
             className={`type-data flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-black min-h-[44px] ${
@@ -304,8 +309,16 @@ export const Header: React.FC<HeaderProps> = ({
               </>
             ) : pendingSyncCount > 0 ? (
               <>
-                <CloudOff className={`w-3.5 h-3.5 ${sunlightMode ? 'text-ink' : 'text-amber-400'}`} />
-                <span>{pendingSyncCount} Offline</span>
+                {isOnline ? (
+                  <Cloud className={`w-3.5 h-3.5 ${sunlightMode ? 'text-ink' : 'text-amber-400'}`} />
+                ) : (
+                  <CloudOff className={`w-3.5 h-3.5 ${sunlightMode ? 'text-ink' : 'text-amber-400'}`} />
+                )}
+                {/* "Offline" only when the device is: changes waiting on a
+                    working connection are pending, not offline. */}
+                <span>
+                  {pendingSyncCount} {isOnline ? 'Pending' : 'Offline'}
+                </span>
               </>
             ) : (
               <>

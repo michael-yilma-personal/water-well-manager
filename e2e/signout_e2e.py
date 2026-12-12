@@ -11,6 +11,8 @@ import os
 import sys
 import uuid
 
+import _forms
+
 from playwright.sync_api import sync_playwright
 
 URL = _target.start_app()
@@ -94,6 +96,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(700)
     page.get_by_text('END PIPE', exact=True).click()
     page.wait_for_timeout(900)
+    _forms.fill_end_pipe(page)
     page.get_by_text('SAVE PIPE RECORD').click()
     page.wait_for_timeout(2500)
     check('the pipe is queued and unsent', page.evaluate(QUEUE) > 0, f'queue={page.evaluate(QUEUE)}')

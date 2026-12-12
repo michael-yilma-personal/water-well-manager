@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Borehole, DrillingEvent, EventType } from '../../types';
+import { Borehole, DrillingEvent, EventType, PipeRecord } from '../../types';
+import { localDateTime } from '../../utils/localDate';
+import { listWaterStrikes } from '../../utils/waterStrikes';
 import { askConfirm } from '../../saas/confirm';
 import {
   AlertTriangle,
@@ -14,6 +16,8 @@ import {
 
 interface NPTViewProps {
   borehole: Borehole;
+  /** Needed to count water strikes the same way every other screen does. */
+  pipeRecords: PipeRecord[];
   events: DrillingEvent[];
   onOpenEventModal: (type?: EventType) => void;
   onDeleteEvent: (id: string) => void;
@@ -21,6 +25,7 @@ interface NPTViewProps {
 
 export const NPTView: React.FC<NPTViewProps> = ({
   borehole,
+  pipeRecords,
   events,
   onOpenEventModal,
   onDeleteEvent,
@@ -41,7 +46,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
 
   const breakdownCount = events.filter((e) => e.type === 'Breakdown').length;
   const bitChangeCount = events.filter((e) => e.type === 'Bit Change').length;
-  const waterStrikeCount = events.filter((e) => e.type === 'Water Strike').length;
+  const waterStrikeCount = listWaterStrikes(pipeRecords, events).length;
 
   return (
     <div className="flex flex-col flex-1 max-w-7xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-4 gap-4">
@@ -196,7 +201,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
                     className="transition-colors hover:bg-sunken"
                   >
                     <td className="p-3 type-data text-xs">
-                      {evt.timestamp.replace('T', ' ').slice(0, 16)}
+                      {localDateTime(evt.timestamp)}
                     </td>
                     <td className="p-3">
                       <span

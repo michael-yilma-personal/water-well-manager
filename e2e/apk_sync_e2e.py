@@ -2,6 +2,7 @@
 import _target
 import json, urllib.request, sys, subprocess, time
 from apk import apk_page, OUT
+import _forms
 
 URL = _target.URL
 KEY = _target.KEY
@@ -77,6 +78,7 @@ with apk_page() as (page, logs):
         page.get_by_text('END PIPE', exact=True).click(); page.wait_for_timeout(1100)
         page.locator('input[placeholder*="Quartzite"], textarea[placeholder*="Quartzite"]').first.fill(
             f'APK OFFLINE PIPE {i+1}')
+        _forms.fill_end_pipe(page)
         page.get_by_text('SAVE PIPE RECORD').click(); page.wait_for_timeout(1500)
 
     offline = page.evaluate("""() => ({

@@ -2,6 +2,7 @@
 import _target
 import json, urllib.request, sys
 import _cleanup
+import _forms
 from playwright.sync_api import sync_playwright
 OUT=_target.OUT
 URL=_target.URL; KEY=_target.KEY
@@ -39,6 +40,8 @@ try:
         n = inputs.count()
         for i in range(min(n, 4)):
             inputs.nth(i).fill(['BH-NEWCREW-01','Newcrew Project','Newcrew Client','Rig #1'][i] if i < 4 else 'x')
+        # The measurements start empty and are required (RF-206): type them.
+        _forms.fill_new_borehole(page, rig=None)
         page.screenshot(path=f'{OUT}/newcrew-form.png')
         btn=[t for t in ['CREATE BOREHOLE','SAVE','CREATE'] if page.get_by_text(t).count()]
         if btn: page.get_by_text(btn[0]).first.click()
@@ -48,6 +51,7 @@ try:
 
         page.get_by_text('START PIPE', exact=True).click(); page.wait_for_timeout(900)
         page.get_by_text('END PIPE', exact=True).click(); page.wait_for_timeout(1100)
+        _forms.fill_end_pipe(page)
         page.get_by_text('SAVE PIPE RECORD').click(); page.wait_for_timeout(2000)
 
         drained=False

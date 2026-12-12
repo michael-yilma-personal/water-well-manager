@@ -14,6 +14,8 @@ import os
 import sys
 import uuid
 
+import _forms
+
 from playwright.sync_api import sync_playwright
 
 URL = _target.start_app()
@@ -85,6 +87,7 @@ with sync_playwright() as p:
     page_a.wait_for_timeout(700)
     page_a.get_by_text('END PIPE', exact=True).click()
     page_a.wait_for_timeout(900)
+    _forms.fill_end_pipe(page_a)
     page_a.get_by_text('SAVE PIPE RECORD').click()
     page_a.wait_for_timeout(2000)
 

@@ -18,17 +18,21 @@ import {
 } from 'lucide-react';
 import { ModalShell } from '../../ui/ModalShell';
 import { FIELD } from '../../ui/field';
-import {
-  closeOpenPause,
-  drillingSeconds,
-  pausedSeconds,
-} from '../../services/pipePause';
+import { useInvalidField } from '../../ui/invalidField';
+import { pipeEndMetrics } from '../../services/pipeEnd';
+import { typedNumber } from '../../utils/numberInput';
+
+/** A pressure carried over from a saved pipe; nothing when that pipe has none. */
+const carried = (psi: number | undefined): string =>
+  typeof psi === 'number' && psi > 0 ? String(psi) : '';
 
 interface EndPipeModalProps {
   isOpen: boolean;
   onClose: () => void;
   activeTimer: ActivePipeTimer;
   borehole: Borehole;
+  /** This borehole's latest saved pipe: its pressures are where the fields start. */
+  previousPipe?: Pick<PipeRecord, 'airPressure' | 'compressorPressure'>;
   onSavePipe: (record: Omit<PipeRecord, 'id'>) => void;
   sunlightMode: boolean;
 }
@@ -38,6 +42,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
   onClose,
   activeTimer,
   borehole,
+  previousPipe,
   onSavePipe,
   sunlightMode,
 }) => {
@@ -45,17 +50,18 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
     activeTimer.formation || 'Weathered Basalt'
   );
   const [waterStrike, setWaterStrike] = useState<boolean>(false);
-  const [waterFlowRate, setWaterFlowRate] = useState<number>(120);
-  const [staticWaterLevel, setStaticWaterLevel] = useState<number>(24.0);
-  const [waterNotes, setWaterNotes] = useState<string>(
-    'Aquifer strike encountered.'
+  // Measurements are kept as typed, so a field can be empty: nothing here is
+  // offered as a value the crew did not read off a gauge.
+  const [waterFlowRate, setWaterFlowRate] = useState<string>('');
+  const [staticWaterLevel, setStaticWaterLevel] = useState<string>('');
+  const [airPressure, setAirPressure] = useState<string>(
+    carried(previousPipe?.airPressure)
   );
-  const [airPressure, setAirPressure] = useState<number>(
-    activeTimer.airPressure || 250
+  const [compressorPressure, setCompressorPressure] = useState<string>(
+    carried(previousPipe?.compressorPressure)
   );
-  const [compressorPressure, setCompressorPressure] = useState<number>(
-    activeTimer.compressorPressure || 220
-  );
+  const [formError, setFormError] = useState<string | null>(null);
+  const invalidField = useInvalidField();
   const [bitType, setBitType] = useState<string>(
     activeTimer.bitType || borehole.bitType
   );
@@ -71,34 +77,48 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
     if (!isOpen) return;
     setFormation(activeTimer.formation || 'Weathered Basalt');
     setWaterStrike(false);
-    setWaterFlowRate(120);
-    setStaticWaterLevel(24.0);
-    setWaterNotes('Aquifer strike encountered.');
-    setAirPressure(activeTimer.airPressure || 250);
-    setCompressorPressure(activeTimer.compressorPressure || 220);
+    setWaterFlowRate('');
+    setStaticWaterLevel('');
+    setAirPressure(carried(previousPipe?.airPressure));
+    setCompressorPressure(carried(previousPipe?.compressorPressure));
+    setFormError(null);
+    invalidField.clear();
     setBitType(activeTimer.bitType || borehole.bitType);
     setBitDiameter(activeTimer.bitDiameter || borehole.bitDiameter);
     setRemarks(activeTimer.remarks || '');
   }, [isOpen, activeTimer.pipeNumber]);
 
-  // Calculate automatic metrics
-  const endTime = new Date().toISOString();
-  const endEpoch = new Date(endTime).getTime();
-  // Ending while paused closes the pause here. Duration is drilling time only,
-  // so the rate reflects the rock rather than how long the crew stood down.
-  const pauses = closeOpenPause(activeTimer.pauses, endTime);
-  const pausedSecs = pausedSeconds(pauses, endEpoch);
-  const durationSeconds = Math.max(
-    1,
-    drillingSeconds({ startTime: activeTimer.startTime, pauses }, endEpoch)
+  // The pipe ends at the moment END PIPE was pressed, which is when this
+  // dialog opened - not when it is saved. The instant is fixed once per open
+  // (and per pipe), during render, so the first frame already shows it and the
+  // time the dialog stays open is never counted as drilling.
+  const openKey = isOpen
+    ? `${activeTimer.pipeNumber}|${activeTimer.startTime}`
+    : null;
+  const [pressed, setPressed] = useState<{ key: string | null; endIso: string }>(
+    () => ({ key: openKey, endIso: new Date().toISOString() })
   );
-  const durationHours = durationSeconds / 3600;
+  if (pressed.key !== openKey) {
+    setPressed({
+      key: openKey,
+      endIso: openKey === null ? pressed.endIso : new Date().toISOString(),
+    });
+  }
+
   const pipeLength = Number(
     activeTimer.pipeLength ?? borehole.defaultPipeLength ?? 4.55
   );
   const startDepth = Number(activeTimer.startDepth ?? 0);
-  const penetrationRate =
-    durationHours > 0 ? parseFloat((pipeLength / durationHours).toFixed(2)) : 0;
+  // Ending while paused closes the pause at that same instant. Duration is
+  // drilling time only, so the rate reflects the rock rather than how long the
+  // crew stood down. What is shown below is exactly what is saved.
+  const {
+    endTime,
+    pauses,
+    pausedSeconds: pausedSecs,
+    durationSeconds,
+    penetrationRate,
+  } = pipeEndMetrics(activeTimer, pipeLength, pressed.endIso);
   const newEndDepth = parseFloat((startDepth + pipeLength).toFixed(2));
 
   const formatDuration = (secs: number) => {
@@ -109,14 +129,33 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const waterDetails: WaterStrikeDetails | undefined = waterStrike
-      ? {
-          depth: parseFloat(newEndDepth.toFixed(1)),
-          flowRateLpm: Number(waterFlowRate),
-          staticWaterLevel: Number(staticWaterLevel),
-          notes: waterNotes,
-        }
-      : undefined;
+    const air = typedNumber(airPressure);
+    const compressor = typedNumber(compressorPressure);
+    const flow = typedNumber(waterFlowRate);
+    const staticLevel = typedNumber(staticWaterLevel);
+    const airMissing = air === undefined || air < 0;
+    // In the order the fields appear, so focus lands on the first one refused.
+    if (waterStrike && (flow === undefined || flow < 0)) {
+      setFormError('Enter the estimated flow rate of the water strike.');
+      invalidField.refuse('endpipe-flow');
+      return;
+    }
+    if (air === undefined || compressor === undefined || air < 0 || compressor < 0) {
+      setFormError('Enter the air pressure and the compressor pressure for this pipe.');
+      invalidField.refuse(airMissing ? 'endpipe-air' : 'endpipe-compressor');
+      return;
+    }
+    setFormError(null);
+    invalidField.clear();
+    const waterDetails: WaterStrikeDetails | undefined =
+      waterStrike && flow !== undefined
+        ? {
+            depth: parseFloat(newEndDepth.toFixed(1)),
+            flowRateLpm: flow,
+            // Optional: left out when the crew did not measure it.
+            ...(staticLevel !== undefined ? { staticWaterLevel: staticLevel } : {}),
+          }
+        : undefined;
 
     onSavePipe({
       boreholeId: borehole.id,
@@ -133,8 +172,8 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
       formation,
       waterStrike,
       waterStrikeDetails: waterDetails,
-      airPressure: Number(airPressure),
-      compressorPressure: Number(compressorPressure),
+      airPressure: air,
+      compressorPressure: compressor,
       bitType,
       bitDiameter: Number(bitDiameter),
       operator: activeTimer.operator,
@@ -234,11 +273,12 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
 
           {/* Geological Formation (Lithology) */}
           <div className="space-y-2">
-            <label className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
+            <label htmlFor="endpipe-formation" className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
               <Layers className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
               Geological Formation / Lithology
             </label>
             <select
+              id="endpipe-formation"
               value={formation}
               onChange={(e) => setFormation(e.target.value)}
               className={`${FIELD} p-3 text-sm sm:text-base`}
@@ -291,25 +331,38 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
             {waterStrike && (
               <div className="mt-4 pt-4 border-t border-cyan-500/40 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
-                    Est. Flow Rate (L/min)
+                  <label htmlFor="endpipe-flow" className="block text-xs font-bold uppercase mb-1">
+                    Est. Flow Rate (L/min) *
                   </label>
                   <input
+                    {...invalidField.attrs('endpipe-flow')}
                     type="number"
+                    step="any"
+                    inputMode="decimal"
+                    aria-label="Estimated flow rate (L/min)"
+                    aria-required="true"
+                    placeholder="e.g. 120"
                     value={waterFlowRate}
-                    onChange={(e) => setWaterFlowRate(Number(e.target.value))}
+                    onChange={(e) => {
+                      setWaterFlowRate(e.target.value);
+                      invalidField.touched('endpipe-flow');
+                    }}
                     className={`${FIELD} p-2.5`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-1">
+                  <label htmlFor="endpipe-static-level" className="block text-xs font-bold uppercase mb-1">
                     Static Water Level (m)
                   </label>
                   <input
+                    id="endpipe-static-level"
                     type="number"
-                    step="0.1"
+                    step="any"
+                    inputMode="decimal"
+                    aria-label="Static water level (m)"
+                    placeholder="Optional, e.g. 24.0"
                     value={staticWaterLevel}
-                    onChange={(e) => setStaticWaterLevel(Number(e.target.value))}
+                    onChange={(e) => setStaticWaterLevel(e.target.value)}
                     className={`${FIELD} p-2.5`}
                   />
                 </div>
@@ -320,24 +373,42 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
           {/* Air & Compressor Pressures */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-bold uppercase mb-1">
-                <Gauge className="w-4 h-4 text-amber-700 dark:text-amber-400" /> Air Pressure (PSI)
+              <label htmlFor="endpipe-air" className="flex items-center gap-1.5 text-xs font-bold uppercase mb-1">
+                <Gauge className="w-4 h-4 text-amber-700 dark:text-amber-400" /> Air Pressure (PSI) *
               </label>
               <input
+                {...invalidField.attrs('endpipe-air')}
                 type="number"
+                step="any"
+                inputMode="decimal"
+                aria-label="Air pressure (PSI)"
+                aria-required="true"
+                placeholder="e.g. 250"
                 value={airPressure}
-                onChange={(e) => setAirPressure(Number(e.target.value))}
+                onChange={(e) => {
+                  setAirPressure(e.target.value);
+                  invalidField.touched('endpipe-air');
+                }}
                 className={`${FIELD} p-2.5`}
               />
             </div>
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-bold uppercase mb-1">
-                <Gauge className="w-4 h-4 text-orange-700 dark:text-orange-400" /> Compressor Pressure (PSI)
+              <label htmlFor="endpipe-compressor" className="flex items-center gap-1.5 text-xs font-bold uppercase mb-1">
+                <Gauge className="w-4 h-4 text-orange-700 dark:text-orange-400" /> Compressor Pressure (PSI) *
               </label>
               <input
+                {...invalidField.attrs('endpipe-compressor')}
                 type="number"
+                step="any"
+                inputMode="decimal"
+                aria-label="Compressor pressure (PSI)"
+                aria-required="true"
+                placeholder="e.g. 220"
                 value={compressorPressure}
-                onChange={(e) => setCompressorPressure(Number(e.target.value))}
+                onChange={(e) => {
+                  setCompressorPressure(e.target.value);
+                  invalidField.touched('endpipe-compressor');
+                }}
                 className={`${FIELD} p-2.5`}
               />
             </div>
@@ -346,10 +417,11 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
           {/* Bit specs & Remarks */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="flex items-center gap-1 text-xs font-bold uppercase mb-1">
+              <label htmlFor="endpipe-bit-type" className="flex items-center gap-1 text-xs font-bold uppercase mb-1">
                 <Wrench className="w-4 h-4 text-cyan-700 dark:text-cyan-400" /> Bit Type
               </label>
               <select
+                id="endpipe-bit-type"
                 value={bitType}
                 onChange={(e) => setBitType(e.target.value)}
                 className={`${FIELD} p-2.5`}
@@ -362,10 +434,11 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="flex items-center gap-1 text-xs font-bold uppercase mb-1">
+              <label htmlFor="endpipe-remarks" className="flex items-center gap-1 text-xs font-bold uppercase mb-1">
                 Remarks
               </label>
               <input
+                id="endpipe-remarks"
                 type="text"
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
@@ -374,6 +447,12 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
               />
             </div>
           </div>
+
+          {formError && (
+            <p role="alert" className="text-sm font-bold text-red-700 dark:text-red-400">
+              {formError}
+            </p>
+          )}
 
           {/* Action Buttons */}
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
