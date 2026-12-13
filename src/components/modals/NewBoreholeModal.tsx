@@ -9,7 +9,7 @@ import { X, Plus, MapPin, Compass, Wrench, Building2 } from 'lucide-react';
 import { ModalShell } from '../../ui/ModalShell';
 import { FIELD } from '../../ui/field';
 import { useInvalidField } from '../../ui/invalidField';
-import { geoErrorMessage } from '../../utils/geolocation';
+import { geoErrorMessage, geoPermission } from '../../utils/geolocation';
 import { typedNumber } from '../../utils/numberInput';
 
 interface NewBoreholeModalProps {
@@ -97,9 +97,12 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           }
         },
         (err) => {
-          if (asked !== opening.current) return;
-          setGpsBusy(false);
-          setGpsError(geoErrorMessage(err?.code));
+          // An unanswered or refused permission prompt ends as a timeout too.
+          void geoPermission().then((permission) => {
+            if (asked !== opening.current) return;
+            setGpsBusy(false);
+            setGpsError(geoErrorMessage(err?.code, permission));
+          });
         },
         // Without a timeout a device with no fix waits for ever, in silence.
         { enableHighAccuracy: true, timeout: 20000 }
@@ -160,7 +163,8 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
       id: createRecordId('bh'),
       name,
       project,
-      client: client || 'Private Water Well',
+      // Empty when nobody typed one: a made-up client would be saved as real.
+      client: client.trim(),
       rigName: rigName.trim(),
       targetDepth: depth,
       currentDepth: 0,

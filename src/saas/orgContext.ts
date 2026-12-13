@@ -52,3 +52,20 @@ export function subscriptionNotice(
   if (access === 'read_only') return 'expired';
   return access === 'full' && endsAt && Date.parse(endsAt) < now ? 'grace' : null;
 }
+
+/**
+ * Whether the account still works for the organization a device is linked to,
+ * from the memberships the server returned: 'removed' when that organization
+ * is not among them (the membership was removed, or the organization no longer
+ * exists) or is only an invitation, 'deactivated' when the membership is
+ * switched off. Null when the device is linked to none: nothing to lose.
+ */
+export function linkedMembership(
+  memberships: Membership[],
+  linkedOrgId: string | null
+): 'active' | 'removed' | 'deactivated' | null {
+  if (!linkedOrgId) return null;
+  const mine = memberships.filter((m) => m.orgId === linkedOrgId);
+  if (mine.some((m) => m.status === 'active')) return 'active';
+  return mine.some((m) => m.status === 'deactivated') ? 'deactivated' : 'removed';
+}

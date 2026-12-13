@@ -4,7 +4,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { NoSessionError, PermanentSyncError, SubscriptionHeldError, type OutboxEntity, type OutboxItem, type OutboxTransport } from './outbox';
+import { NoSessionError, PermanentSyncError, PermissionRefusedError, SubscriptionHeldError, type OutboxEntity, type OutboxItem, type OutboxTransport } from './outbox';
 import {
   boreholeToRow,
   eventToRow,
@@ -83,6 +83,7 @@ function classify(error: { code?: string; message?: string } | null, context: st
   const message = `${context}: ${error?.message ?? 'unknown error'}`;
   // The subscription refused the write: held until renewal, not parked.
   if (error?.code === 'SS002') return new SubscriptionHeldError(message);
+  if (error?.code === '42501') return new PermissionRefusedError(message);
   if (error?.code && PERMANENT_PG_CODES.has(error.code)) {
     return new PermanentSyncError(message);
   }

@@ -10,9 +10,21 @@ export type ConfirmRequest = {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /**
+   * A third button between the two: runs `onExtra` and leaves the question
+   * open. When it throws or rejects, the dialog shows the error's message
+   * under the question until the question is closed or a later run succeeds.
+   */
+  extraLabel?: string;
+  onExtra?: () => void | Promise<void>;
 };
 
-type Labels = { confirmLabel?: string; cancelLabel?: string };
+type Labels = {
+  confirmLabel?: string;
+  cancelLabel?: string;
+  extraLabel?: string;
+  onExtra?: () => void | Promise<void>;
+};
 type Waiting = { request: ConfirmRequest; resolve: (yes: boolean) => void };
 
 export function createConfirmStore() {

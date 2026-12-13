@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useReducer, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ActivePipeTimer,
@@ -18,6 +18,8 @@ import {
   canLogFieldData,
 } from './types';
 import { DrillingStorage, SAMPLE_USERS, createRecordId } from './services/storage';
+import { effectiveDepth } from './services/depth';
+import { App as CapacitorApp } from '@capacitor/app';
 import { Header } from './components/Header';
 import { BottomNav, NavTab } from './components/BottomNav';
 import { RigControlView } from './components/views/RigControlView';
@@ -27,7 +29,7 @@ import { AnalyticsView } from './components/views/AnalyticsView';
 import { EndPipeModal } from './components/modals/EndPipeModal';
 import { EventModal } from './components/modals/EventModal';
 import { NewBoreholeModal } from './components/modals/NewBoreholeModal';
-import { SettingsModal, SignOutRow } from './components/modals/SettingsModal';
+import { SettingsModal, SignOutRow, confirmDiscard } from './components/modals/SettingsModal';
 import { PausePipeModal } from './components/modals/PausePipeModal';
 import { EditPipeModal } from './components/modals/EditPipeModal';
 import { applyCorrection, type PipeCorrection } from './services/pipeCorrection';
@@ -52,23 +54,41 @@ import { createCompositeTransport, createPhotoTransport } from './services/photo
 import { getSupabase, isSupabaseConfigured } from './services/supabaseClient';
 import {
   getCachedAccess,
+  getCachedMembershipLost,
   getCachedOrgId,
   getCachedOrgName,
   getCachedUserId,
+  getLinkedStanding,
   getCurrentUserId,
   getSession,
   isProvisioned,
   sessionLost,
   fetchMyProfile,
   setCachedAccess,
+  setCachedMembershipLost,
   setCachedOrgId,
   signOut,
   undoSignIn,
 } from './services/auth';
 import { saas } from './services/saas';
-import { decideActivation } from './services/orgSwitch';
+import {
+  decideActivation,
+  decideSignOut,
+  decideSignOutAfterReread,
+  lostMembershipNotice,
+  membershipRestoredNotice,
+  pendingBlocksSwitchText,
+} from './services/orgSwitch';
 import type { Membership } from './saas/api';
-import { invitationsToOffer, mayActivate, rememberOrg, rememberedOrg, resolveActiveOrg, subscriptionNotice } from './saas/orgContext';
+import {
+  invitationsToOffer,
+  linkedMembership,
+  mayActivate,
+  rememberOrg,
+  rememberedOrg,
+  resolveActiveOrg,
+  subscriptionNotice,
+} from './saas/orgContext';
 import { SignInScreen } from './components/SignInScreen';
 import { NO_ORG_MESSAGE, OrgScreen } from './components/OrgScreen';
 import { SPRING_DEFAULT, CROSSFADE } from './ui/springs';
@@ -78,6 +98,15 @@ import { BrandLockup } from './ui/Brand';
 
 /** Unsent work on this phone waits for the subscription, as last read. */
 const heldForSubscription = () => (getCachedAccess() ?? 'full') !== 'full';
+
+/** Nothing known stands between this phone's work and the server. */
+const uploadsAllowed = () => getCachedMembershipLost() === null && !heldForSubscription();
+
+/**
+ * How often the account is read again while uploads are not allowed (RF-233).
+ * Never while they are: a phone with full access does not poll.
+ */
+const ACCESS_RECHECK_MS = 30_000;
 
 // The tabs sit in a row, so moving right in the nav has to move the content
 // left - if the panel slid the same way regardless, the bar and the screen
@@ -175,6 +204,12 @@ export default function App() {
   );
   const [syncError, setSyncError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(() => isProvisioned());
+  // Why this account can no longer upload to the device's organization, or
+  // null (RF-230). A state of its own: neither an inactive subscription nor
+  // work waiting on a connection.
+  const [membershipLost, setMembershipLost] = useState(() => getCachedMembershipLost());
+  // The cached access level is read during render; this makes a change show.
+  const [, accessChanged] = useReducer((n: number) => n + 1, 0);
   // Shown with the name, so a shared phone's account can be told apart.
   const [signedInEmail, setSignedInEmail] = useState('');
   useEffect(() => {
@@ -208,15 +243,71 @@ export default function App() {
 
   // The access level as the server gives it now, for the transports. A failed
   // read rejects, and the transport then holds the work.
-  const refreshAccess = async () => {
-    if (noOrgBackend.current) return null;
-    const memberships = await saas.fetchMyOrganizations();
+  /**
+   * Take in the memberships the server just returned: whether the account
+   * still works for the device's organization, and with what access. Every
+   * read of them passes through here - at start, on a sync that was refused,
+   * on each re-check - so the state on screen is never older than the last
+   * answer, whatever else of that read failed.
+   */
+  const noteMemberships = (memberships: Membership[]) => {
+    const orgId = getCachedOrgId();
+    const state = linkedMembership(memberships, orgId);
+    const lost = state === 'removed' || state === 'deactivated' ? state : null;
+    const restored = getCachedMembershipLost() !== null && state === 'active';
     const access =
-      memberships.find((m) => m.orgId === getCachedOrgId() && m.status === 'active')?.access ?? null;
+      memberships.find((m) => m.orgId === orgId && m.status === 'active')?.access ?? null;
+    // No longer a member: refusals are then permission errors, not the subscription's.
     setCachedAccess(access);
+    setCachedMembershipLost(lost);
+    setMembershipLost(lost);
+    linkedActive.current = state === 'active';
     // The notice follows without a restart.
     setAccount((a) => a && { ...a, memberships });
+    accessChanged();
+    // The membership is back (RF-245), whichever read found it: what was
+    // refused while it was lost was given up on, and can go now.
+    if (restored) resendAfterRestore.current();
     return access;
+  };
+  // Set once the sync worker exists, below.
+  const resendAfterRestore = useRef<() => void>(() => {});
+  const resendAfterRefusal = useRef<() => void>(() => {});
+  const resendWanted = useRef(false);
+
+  // Whether the last memberships read found the linked one active.
+  const linkedActive = useRef(false);
+
+  // Sign-out ends every account read asked for before it: the effect cleanups
+  // run only once the screen has been drawn again, and an answer landing in
+  // between would link the signed-out device to an organization again.
+  const signOuts = useRef(0);
+  const staleAfterNow = () => {
+    const at = signOuts.current;
+    return () => signOuts.current !== at;
+  };
+
+  const accessRead = useRef<Promise<'full' | 'read_only' | 'none' | null> | null>(null);
+  const refreshAccess = () => {
+    if (noOrgBackend.current) return Promise.resolve(null);
+    // One read at a time: a refused upload and a re-check may ask together.
+    if (!accessRead.current) {
+      const isStale = staleAfterNow();
+      const read: Promise<'full' | 'read_only' | 'none' | null> = saas
+        .fetchMyOrganizations()
+        .then((list) => {
+          // An answer for the account that signed out meanwhile is nobody's
+          // (RF-253): nothing is noted, and whoever asked holds its work.
+          if (isStale()) throw new Error('signed out before the account was read');
+          return noteMemberships(list);
+        })
+        .finally(() => {
+          // Sign-out may have cleared it, and a later account started its own.
+          if (accessRead.current === read) accessRead.current = null;
+        });
+      accessRead.current = read;
+    }
+    return accessRead.current;
   };
 
   const [syncWorker] = useState(
@@ -250,12 +341,51 @@ export default function App() {
           setParkedSync(DrillingStorage.getParkedSyncCount());
           // Something went through although the last level read was not full:
           // the subscription was renewed, so the notice must go by itself.
-          if (result.sent > 0 && heldForSubscription()) void refreshAccess().catch(() => {});
+          // Or something was refused for good: the account may have lost its
+          // membership, which is told apart from any other refusal (RF-230).
+          if ((result.sent > 0 && heldForSubscription()) || result.parked > 0) {
+            const refused = result.parked > 0;
+            void refreshAccess()
+              .then(() => {
+                // Refused for permission, and the membership is active after
+                // all (RF-257): the answer about the account was late, the
+                // lost notice never shown. One more try, once per record.
+                if (refused && linkedActive.current) resendAfterRefusal.current();
+              })
+              .catch(() => {});
+          }
+          // The membership came back while a round was running: one more, for
+          // the work re-armed since that round took its list (RF-245).
+          if (resendWanted.current) {
+            resendWanted.current = false;
+            setTimeout(() => void syncWorker.syncNow(), 0);
+          }
         },
         pull: pullRunner,
         onPulled: () => setDataVersion((v) => v + 1),
       })
   );
+
+  resendAfterRefusal.current = () => {
+    if (getOutbox().rearmPermissionRefused() === 0) return;
+    setPendingSync(DrillingStorage.getPendingSyncCount());
+    setParkedSync(DrillingStorage.getParkedSyncCount());
+    // As below: asked for again when a round already running ends.
+    resendWanted.current = true;
+    void syncWorker.syncNow();
+  };
+
+  resendAfterRestore.current = () => {
+    getOutbox().retryParked();
+    setPendingSync(DrillingStorage.getPendingSyncCount());
+    setParkedSync(DrillingStorage.getParkedSyncCount());
+    // A round already running does not send what was re-armed during it, and
+    // a round asked for meanwhile is dropped: it is asked for again when that
+    // one ends (see `onChange`).
+    resendWanted.current = true;
+    void syncWorker.syncNow();
+    void syncWorker.pullNow();
+  };
 
   // Keep the badge honest. The pending count was previously refreshed only
   // after a drain or a manual tap, never when a record was saved - so the
@@ -289,6 +419,16 @@ export default function App() {
       syncWorker.stop();
     };
   }, [syncWorker, signedIn]);
+
+  // The borehole picker lists every borehole with its depth: each one's own
+  // pipe log counts there too (RF-234).
+  const listedBoreholes = useMemo(() => {
+    const allPipes = storage.getPipeRecords();
+    return boreholes.map((b) => {
+      const depth = effectiveDepth(b, allPipes);
+      return depth === b.currentDepth ? b : { ...b, currentDepth: depth };
+    });
+  }, [boreholes, pipeRecords, storage]);
 
   // Reload records when active borehole changes
   useEffect(() => {
@@ -354,9 +494,10 @@ export default function App() {
     });
     if (decision === 'ignore') return '';
     if (decision === 'refuse-pending') {
-      return heldForSubscription()
-        ? `${pending} record(s) are kept on this phone until the subscription is renewed.`
-        : `${pending} record(s) still uploading. Wait until they are sent.`;
+      return pendingBlocksSwitchText(pending, {
+        membershipLost: getCachedMembershipLost() !== null,
+        heldForSubscription: heldForSubscription(),
+      });
     }
     if (
       decision === 'confirm-then-clear' &&
@@ -369,12 +510,14 @@ export default function App() {
     const mustClear = decision !== 'activate';
     if (mustClear) DrillingStorage.clearForAccountSwitch();
     setCachedOrgId(m.orgId, m.name);
+    setMembershipLost(null);
     // Read again on launch, when signal returns and on a manual sync, so work
     // held during a lapse goes out after renewal.
     setCachedAccess(m.access);
     // The role is the one held in this organization, not the profile's.
     const me = DrillingStorage.adoptSignedInUser({ ...who.profile, role: m.role });
     setCurrentUser(me);
+    accessChanged();
     if (mustClear) {
       setBoreholes(storage.getBoreholes());
       setActiveBoreholeId('');
@@ -399,13 +542,18 @@ export default function App() {
       saas.fetchMyOrganizations().then(
         (list) => {
           noOrgBackend.current = false;
+          // Before the profile is looked at: a lost membership is known from
+          // this list alone, and must show even when the profile cannot be read.
+          if (!isStale()) noteMemberships(list);
           return list;
         },
         (e: { code?: string } | null) => {
           // PostgREST's answer for a function that does not exist. A migrated
           // backend can give it too while its schema cache is stale, so a
           // device that already has an organization takes no notice.
-          if (e?.code === 'PGRST202' && getCachedOrgId() === null) noOrgBackend.current = true;
+          if (e?.code === 'PGRST202' && getCachedOrgId() === null && !isStale()) {
+            noOrgBackend.current = true;
+          }
           return null;
         }
       ),
@@ -448,6 +596,46 @@ export default function App() {
     return 'ok';
   };
 
+  /**
+   * Read the account again. When that is what makes uploading possible again
+   * (the subscription was renewed, the membership restored), the held work is
+   * sent at once: no reload, no waiting for the worker's next round (RF-233).
+   */
+  const recheckAccount = async (isStale: () => boolean = () => false) => {
+    const blocked = !uploadsAllowed();
+    const wasLost = getCachedMembershipLost() !== null;
+    const outcome = await refreshAccount(isStale);
+    if (blocked && uploadsAllowed() && !isStale()) {
+      // Refusals for a lost membership are given up on; they can go now.
+      if (wasLost) getOutbox().retryParked();
+      void syncWorker.syncNow();
+      void syncWorker.pullNow();
+    }
+    return outcome;
+  };
+
+  // While uploads are not allowed the account is read again on a timer and
+  // when the app comes back to the front (the browser's own return and signal
+  // coming back are handled below). Not while they are allowed.
+  const watchAccess = signedIn && isSupabaseConfigured() && !uploadsAllowed();
+  useEffect(() => {
+    if (!watchAccess) return;
+    // As at launch: an answer that lands after sign-out, or after this watch
+    // ended, writes nothing (RF-246).
+    const isStale = staleAfterNow();
+    let alive = true;
+    const recheck = () => {
+      if (navigator.onLine) void recheckAccount(() => !alive || isStale()).catch(() => {});
+    };
+    const timer = setInterval(recheck, ACCESS_RECHECK_MS);
+    const resumed = CapacitorApp.addListener('resume', recheck);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      void resumed.then((handle) => handle.remove()).catch(() => {});
+    };
+  }, [watchAccess]);
+
   // Coming back to the app: the subscription may have changed meanwhile.
   useEffect(() => {
     const onVisible = () => {
@@ -461,8 +649,9 @@ export default function App() {
   // membership changed in the office must reach a device that is already linked.
   useEffect(() => {
     if (!signedIn || !isOnline || !isSupabaseConfigured()) return;
+    const isStale = staleAfterNow();
     let alive = true;
-    refreshAccount(() => !alive).catch(() => {
+    recheckAccount(() => !alive || isStale()).catch(() => {
       // Offline: the cached identity from the last successful link stands.
     });
     return () => {
@@ -503,7 +692,8 @@ export default function App() {
       boreholeId: activeBorehole.id,
       pipeNumber: nextPipeNum,
       startTime: nowIso,
-      startDepth: activeBorehole.currentDepth,
+      // Never above the bottom of the last saved pipe (RF-234).
+      startDepth: effectiveDepth(activeBorehole, pipeRecords),
       pipeLength: defaultPipeLength,
       formation:
         pipeRecords.length > 0
@@ -569,7 +759,7 @@ export default function App() {
       timestamp: nowIso,
       isNPT: true,
       operator: currentUser.name,
-      depthAtEvent: activeBorehole.currentDepth,
+      depthAtEvent: effectiveDepth(activeBorehole, pipeRecords),
       details: {
         pipeNumber: activeTimer.pipeNumber,
         pauseReason: reason,
@@ -623,7 +813,7 @@ export default function App() {
       boreholeId: activeBorehole.id,
       pipeNumber: record.pipeNumber + 1,
       startTime: '',
-      startDepth: updatedBorehole.currentDepth,
+      startDepth: effectiveDepth(updatedBorehole, storage.getPipeRecords(activeBorehole.id)),
       formation: record.formation,
       operator: currentUser.name,
       isActive: false,
@@ -763,7 +953,8 @@ export default function App() {
       // reinstall, which takes the records with it.
       if (getOutbox().parked().length > 0) getOutbox().retryParked();
       // The subscription may have been renewed, or have lapsed, since launch.
-      await refreshAccount().catch(() => {});
+      // Not for an account that signs out before the answer (RF-253).
+      await refreshAccount(staleAfterNow()).catch(() => {});
       const result = await syncWorker.syncNow();
       setPendingSync(storage.getPendingSyncCount());
       setParkedSync(storage.getParkedSyncCount());
@@ -801,13 +992,39 @@ export default function App() {
     // Only retryable work blocks. Parked work can never be uploaded by this
     // account, so blocking on it would leave no way out of the account at all.
     // Checked again here, not trusted from the last render (RF-141).
-    const discard = sessionGone && (await sessionLost());
-    if (DrillingStorage.getPendingSyncCount() > 0 && !discard) return;
+    const gone = sessionGone && (await sessionLost());
+    // The membership too (RF-231): if it has been restored since the notice
+    // was shown, the records can upload and are not thrown away. When it
+    // cannot be read now, what was last read stands.
+    const wasLost = getCachedMembershipLost() !== null;
+    const orgName = getCachedOrgName();
+    if (!gone && wasLost) await refreshAccess().catch(() => {});
+    const rule = decideSignOutAfterReread({
+      pending: DrillingStorage.getPendingSyncCount(),
+      parked: DrillingStorage.getParkedSyncCount(),
+      wasLost,
+      isLost: getCachedMembershipLost() !== null,
+      sessionGone: gone,
+    });
+    if (rule.kind === 'restored') {
+      // Restored since the notice was shown (RF-245): the read that found it
+      // has re-armed the records and started the upload. Nothing is discarded
+      // and the person stays signed in.
+      void notify(membershipRestoredNotice(orgName, rule.uploading, heldForSubscription()));
+      return;
+    }
+    if (rule.kind === 'refuse') return;
+    const discard = gone || getCachedMembershipLost() !== null;
+    signOuts.current += 1;
+    // A read still in flight is the account's that is leaving: the next one
+    // must start its own (RF-253).
+    accessRead.current = null;
     syncWorker.stop();
     await signOut();
-    // The person confirmed that the unsent work is discarded (RF-130).
+    // The person confirmed that the unsent work is discarded (RF-130, RF-231).
     if (discard) getOutbox().clear();
     DrillingStorage.clearForAccountSwitch();
+    setMembershipLost(null);
     setAccount(null);
     setSignedIn(false);
     setSkippedSignIn(false);
@@ -890,7 +1107,7 @@ export default function App() {
       durationMinutes: minutes,
       isNPT: true,
       operator: currentUser.name,
-      depthAtEvent: activeBorehole.currentDepth,
+      depthAtEvent: effectiveDepth(activeBorehole, pipeRecords),
       details: {
         notes:
           `Pipe #${activeTimer.pipeNumber} was started at ` +
@@ -922,6 +1139,42 @@ export default function App() {
     });
   };
 
+  /**
+   * The Excel export of every borehole on this phone, offered before records
+   * that cannot be uploaded are discarded: one workbook per borehole.
+   */
+  // A failure rejects, and the question it was asked from shows it while it is
+  // still open (RF-251): a notice would wait behind the question, and be read
+  // only after the records were discarded.
+  const exportDeviceToExcel = async () => {
+    try {
+      for (const bh of storage.getBoreholes().filter((b) => !b.isDemo)) {
+        const pipes = storage.getPipeRecords(bh.id);
+        await generateBoreholeExcelReport(
+          { ...bh, currentDepth: effectiveDepth(bh, pipes) },
+          pipes,
+          storage.getEvents(bh.id)
+        );
+      }
+    } catch (err) {
+      console.error('Export failed', err);
+      throw new Error(
+        `Export failed: ${err instanceof Error ? err.message : String(err)}\n` +
+          'The records were not all exported. Export again before you continue if they are needed.'
+      );
+    }
+  };
+  const exportBeforeDiscard = boreholes.some((b) => !b.isDemo) ? exportDeviceToExcel : undefined;
+  const signOutRule = decideSignOut({
+    pending: pendingSync,
+    parked: parkedSync,
+    membershipLost: membershipLost !== null,
+    sessionGone,
+  });
+  // What blocks signing out, and what signing out would discard.
+  const blockingCount = signOutRule.kind === 'refuse' ? signOutRule.waiting : 0;
+  const discardCount = signOutRule.kind === 'discard' ? signOutRule.count : 0;
+
   // Provisioning happens once, where there is signal. "Work offline for now"
   // is deliberately offered: a crew must be able to start logging before
   // anyone has issued them an account.
@@ -948,13 +1201,20 @@ export default function App() {
           // Another account than the one this device was linked to (RF-131):
           // it must not see that account's records or inherit its watermark.
           // Cleared only once the sign-in is known to stand (RF-140).
+          const standing = getLinkedStanding();
+          const wasLinkedActive = linkedActive.current;
           const outcome = await refreshAccount(undefined, () => {
             if (previousId && previousId !== getCachedUserId()) {
               DrillingStorage.clearForAccountSwitch();
             }
           }).catch(() => 'unread' as const);
           if (outcome !== 'ok') {
-            await undoSignIn(previousId);
+            // What the other account's memberships said is not kept (RF-259).
+            if (await undoSignIn(previousId, standing)) {
+              setMembershipLost(standing.membershipLost);
+              linkedActive.current = wasLinkedActive;
+              accessChanged();
+            }
             throw new Error(
               outcome === 'no-profile'
                 ? 'This account has no profile. Ask an Administrator.'
@@ -977,35 +1237,34 @@ export default function App() {
   const activeOrg = activeOrgs.find((m) => m.orgId === activeOrgId);
   const orgName = account ? activeOrg?.name : getCachedOrgName() ?? undefined;
   const notice = subscriptionNotice(activeOrg?.access, activeOrg?.endsAt, Date.now());
-  if (signedIn && account && (!activeOrg || notice === 'inactive')) {
-    const resolved = resolveActiveOrg(account.memberships, null);
+  // The blocking notice. With a lost membership it shows whether or not the
+  // rest of the account could be read, and no record can be added behind it.
+  if (signedIn && (membershipLost || (account && (!activeOrg || notice === 'inactive')))) {
+    const memberships = account?.memberships ?? [];
+    const resolved = resolveActiveOrg(memberships, null);
     return (
       <OrgScreen
         message={
-          activeOrg
-            ? "This organization's subscription is not active."
-            : resolved.kind === 'none'
-              ? NO_ORG_MESSAGE[resolved.reason]
-              : 'Choose an organization.'
+          membershipLost
+            ? lostMembershipNotice(membershipLost, getCachedOrgName(), pendingSync + parkedSync) +
+              (resolved.kind === 'none' ? '' : ' Choose an organization.')
+            : activeOrg
+              ? "This organization's subscription is not active."
+              : resolved.kind === 'none'
+                ? NO_ORG_MESSAGE[resolved.reason]
+                : 'Choose an organization.'
         }
-        memberships={account.memberships}
+        memberships={memberships}
         onChoose={chooseOrg}
         onAnswer={async (orgId, accept) => {
           await (accept ? saas.acceptMembership(orgId) : saas.declineMembership(orgId));
           setOrgReload((k) => k + 1);
         }}
         onSignOut={async () => {
-          if (
-            parkedSync > 0 &&
-            !(await askConfirm(
-              `${parkedSync} record(s) could not be uploaded by this account and will be permanently discarded. Continue?`
-            ))
-          ) {
-            return;
-          }
+          if (discardCount > 0 && !(await confirmDiscard(discardCount, exportBeforeDiscard))) return;
           void handleSignOut();
         }}
-        pendingCount={pendingSync}
+        pendingCount={blockingCount}
         heldForSubscription={heldForSubscription()}
       />
     );
@@ -1038,9 +1297,10 @@ export default function App() {
   };
   const signOutRow = (signedIn || sessionGone) && (
     <SignOutRow
-      pendingCount={sessionGone ? 0 : pendingSync}
-      parkedCount={sessionGone ? pendingSync + parkedSync : parkedSync}
+      pendingCount={blockingCount}
+      parkedCount={discardCount}
       heldForSubscription={heldForSubscription()}
+      onExport={exportBeforeDiscard}
       onSignOut={handleSignOut}
     />
   );
@@ -1087,10 +1347,18 @@ export default function App() {
     );
   }
 
+  // What the screens, the event forms and the exports are given: the borehole
+  // with the depth its pipe log proves (RF-234). Never saved: what is stored
+  // and synced is `activeBorehole`, as it is.
+  const shownBorehole: Borehole = {
+    ...activeBorehole,
+    currentDepth: effectiveDepth(activeBorehole, pipeRecords),
+  };
+
   const exportPdf = () =>
-    runExport(() => generateShiftReportPDF(activeBorehole, pipeRecords, events));
+    runExport(() => generateShiftReportPDF(shownBorehole, pipeRecords, events));
   const exportExcel = () =>
-    runExport(() => generateBoreholeExcelReport(activeBorehole, pipeRecords, events));
+    runExport(() => generateBoreholeExcelReport(shownBorehole, pipeRecords, events));
 
   return (
     <div
@@ -1098,8 +1366,8 @@ export default function App() {
     >
       {/* Header with Rig Info, Status, Role Switcher, & Theme */}
       <Header
-        activeBorehole={activeBorehole}
-        allBoreholes={boreholes}
+        activeBorehole={shownBorehole}
+        allBoreholes={listedBoreholes}
         onSelectBorehole={handleSelectBorehole}
         onOpenNewBorehole={openNewBorehole}
         orgName={orgName}
@@ -1168,7 +1436,7 @@ export default function App() {
           >
         {activeTab === 'rig' && (
           <RigControlView
-            activeBorehole={activeBorehole}
+            activeBorehole={shownBorehole}
             activeTimer={activeTimer}
             onStartPipe={handleStartPipe}
             onOpenEndPipeModal={() => setIsEndPipeModalOpen(true)}
@@ -1187,7 +1455,7 @@ export default function App() {
 
         {activeTab === 'logs' && (
           <PipeLogView
-            borehole={activeBorehole}
+            borehole={shownBorehole}
             pipeRecords={pipeRecords}
             events={events}
             // The server refuses writes from other roles; corrections from
@@ -1200,7 +1468,7 @@ export default function App() {
 
         {activeTab === 'npt' && (
           <NPTView
-            borehole={activeBorehole}
+            borehole={shownBorehole}
             pipeRecords={pipeRecords}
             events={events}
             onOpenEventModal={openEventModal}
@@ -1210,7 +1478,7 @@ export default function App() {
 
         {activeTab === 'analytics' && (
           <AnalyticsView
-            borehole={activeBorehole}
+            borehole={shownBorehole}
             pipeRecords={pipeRecords}
             events={events}
             sunlightMode={sunlightMode}
@@ -1234,7 +1502,7 @@ export default function App() {
         isOpen={isEndPipeModalOpen}
         onClose={() => setIsEndPipeModalOpen(false)}
         activeTimer={activeTimer}
-        borehole={activeBorehole}
+        borehole={shownBorehole}
         previousPipe={previousPipe}
         onSavePipe={handleSavePipeRecord}
         sunlightMode={sunlightMode}
@@ -1261,7 +1529,7 @@ export default function App() {
         isOpen={isEventModalOpen}
         onClose={() => setIsEventModalOpen(false)}
         eventType={selectedEventType}
-        borehole={activeBorehole}
+        borehole={shownBorehole}
         operator={currentUser.name}
         onSaveEvent={handleSaveEvent}
         sunlightMode={sunlightMode}
@@ -1293,10 +1561,14 @@ export default function App() {
           await (accept ? saas.acceptMembership(orgId) : saas.declineMembership(orgId));
           setOrgReload((k) => k + 1);
         }}
-        pendingCount={sessionGone ? 0 : pendingSync}
+        pendingCount={blockingCount}
         heldForSubscription={heldForSubscription()}
-        parkedCount={sessionGone ? pendingSync + parkedSync : parkedSync}
+        parkedCount={discardCount}
+        onExportBeforeDiscard={exportBeforeDiscard}
         onResetDemoData={handleResetDemoData}
+        unsentInProject={() =>
+          activeBorehole ? DrillingStorage.getUnsentForBorehole(activeBorehole.id) : 0
+        }
         onDeleteCurrentProject={() => {
           if (activeBorehole) {
             handleDeleteBorehole(activeBorehole.id);

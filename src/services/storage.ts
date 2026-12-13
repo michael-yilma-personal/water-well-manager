@@ -7,7 +7,7 @@ import {
   ShiftLog,
   User,
 } from '../types';
-import { Outbox } from './outbox';
+import { Outbox, type OutboxEntity, type OutboxItem } from './outbox';
 
 /**
  * Queue of changes waiting to reach the server.
@@ -18,8 +18,43 @@ import { Outbox } from './outbox';
  */
 let outboxInstance: Outbox | null = null;
 export function getOutbox(): Outbox {
-  if (!outboxInstance) outboxInstance = new Outbox();
+  if (!outboxInstance) outboxInstance = new Outbox({ currentPayload: currentRecordPayload });
   return outboxInstance;
+}
+
+/**
+ * The record as this device holds it now, as it is passed to `enqueue` for an
+ * upsert: the stored row itself, for each kind of record. Undefined when the
+ * device no longer holds it, for demo rows (never queued) and for photos,
+ * which are uploads, not records.
+ *
+ * The queue asks while it is being created, so this reads the stored lists
+ * as they are: the getters would seed demo data or rewrite a list.
+ */
+export function currentRecordPayload(entity: OutboxEntity, entityId: string): unknown | undefined {
+  const key =
+    entity === 'borehole'
+      ? STORAGE_KEYS.BOREHOLES
+      : entity === 'pipeRecord'
+        ? STORAGE_KEYS.PIPE_RECORDS
+        : entity === 'event'
+          ? STORAGE_KEYS.EVENTS
+          : entity === 'shiftLog'
+            ? STORAGE_KEYS.SHIFT_LOGS
+            : null;
+  if (!key || !entityId) return undefined;
+  try {
+    const raw = localStorage.getItem(key);
+    const list: unknown = raw ? JSON.parse(raw) : null;
+    if (!Array.isArray(list)) return undefined;
+    const row = list.find(
+      (r) => typeof r === 'object' && r !== null && (r as { id?: unknown }).id === entityId
+    ) as { isDemo?: unknown } | undefined;
+    if (!row || row.isDemo === true) return undefined;
+    return row;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -31,6 +66,111 @@ export function getOutbox(): Outbox {
  */
 export function resetOutbox(): void {
   outboxInstance = null;
+}
+
+/**
+ * The queued work that deleting a project removes with it (RF-232): every
+ * operation, pending or parked, that would create or update the borehole, its
+ * pipes, events or shift logs, and the uploads of their photos. A queued
+ * deletion is never among them: that record may be on the server.
+ *
+ * A photo is queued on its own and names no borehole. It is tied to the
+ * project by the file name carried by an event or pipe of the project that is
+ * still on the device (`events`, `pipes`), or by the queued deletion of one
+ * that was deleted earlier, whose payload is the removed row. A photo whose
+ * event or pipe was deleted and whose deletion has already been delivered can
+ * no longer be told from any other project's and is left in the queue.
+ *
+ * Pure: reads its arguments only. Its length is the number of queued
+ * operations the delete discards, not of records: see `unsentOfProject` for
+ * what the question states (RF-255).
+ */
+export function unsentUploadsOfProject(
+  boreholeId: string,
+  queue: readonly OutboxItem[],
+  events: readonly DrillingEvent[],
+  pipes: readonly PipeRecord[]
+): OutboxItem[] {
+  if (!boreholeId) return [];
+  const photoFiles = new Set<string>();
+  for (const e of events) {
+    if (e.boreholeId === boreholeId && e.details?.photoUrl) photoFiles.add(e.details.photoUrl);
+  }
+  for (const r of pipes) {
+    if (r.boreholeId === boreholeId && r.photoUrl) photoFiles.add(r.photoUrl);
+  }
+  for (const item of queue) {
+    if (item.op !== 'delete') continue;
+    const row = item.payload as
+      | { boreholeId?: string; photoUrl?: string; details?: { photoUrl?: string } | null }
+      | null;
+    if (row?.boreholeId !== boreholeId) continue;
+    if (item.entity === 'event' && row.details?.photoUrl) photoFiles.add(row.details.photoUrl);
+    if (item.entity === 'pipeRecord' && row.photoUrl) photoFiles.add(row.photoUrl);
+  }
+  return queue.filter((item) => {
+    if (item.op === 'delete') return false;
+    if (item.entity === 'borehole') return item.entityId === boreholeId;
+    if (item.entity === 'photo') {
+      const fileName = (item.payload as { fileName?: string } | null)?.fileName;
+      return fileName !== undefined && photoFiles.has(fileName);
+    }
+    return (item.payload as { boreholeId?: string } | null)?.boreholeId === boreholeId;
+  });
+}
+
+/** What of a project has not been uploaded, as the delete question states it. */
+export interface UnsentOfProject {
+  /** Distinct pipes, events and shift logs with an upload waiting. */
+  records: number;
+  /** The project's own details have an upload waiting. */
+  details: boolean;
+  /** Photos of the project have not been uploaded. */
+  photos: boolean;
+}
+
+/**
+ * Count what `unsentUploadsOfProject` returned in records (RF-255): a record
+ * with several operations waiting (one parked, one queued since) is one, and
+ * the project's own upsert and photo uploads are not records. Pure.
+ */
+export function unsentOfProject(uploads: readonly OutboxItem[]): UnsentOfProject {
+  const records = new Set<string>();
+  let details = false;
+  let photos = false;
+  for (const item of uploads) {
+    if (item.op === 'delete') continue;
+    if (item.entity === 'borehole') details = true;
+    else if (item.entity === 'photo') photos = true;
+    else records.add(`${item.entity}/${item.entityId}`);
+  }
+  return { records: records.size, details, photos };
+}
+
+/**
+ * The question asked before Delete Current Project. With records of the
+ * project not yet uploaded it says how many will never reach the office
+ * (RF-244): the delete discards their queued uploads. When only the project's
+ * own details or photos are waiting it says that, without a number (RF-255).
+ * A plain number is a count of records.
+ */
+export function deleteProjectQuestion(name: string, unsent: number | UnsentOfProject): string {
+  const u = typeof unsent === 'number' ? { records: unsent, details: false, photos: false } : unsent;
+  let lost = '';
+  if (u.records > 0) {
+    lost = ` ${u.records} record(s) of this project have not been uploaded and will never reach the office.`;
+  } else if (u.details && u.photos) {
+    lost = ' Changes to this project and photos that have not been uploaded will never reach the office.';
+  } else if (u.details) {
+    lost = ' Changes to this project that have not been uploaded will never reach the office.';
+  } else if (u.photos) {
+    lost = ' Photos of this project that have not been uploaded will never reach the office.';
+  }
+  return (
+    `Delete the current project “${name}” and all of its records?` +
+    lost +
+    ' This cannot be undone.'
+  );
 }
 
 /**
@@ -510,7 +650,21 @@ export class DrillingStorage {
     getOutbox().enqueue('upsert', 'borehole', borehole.id, list[idx >= 0 ? idx : 0]);
   }
 
+  /**
+   * Remove a project and everything logged under it from this device.
+   *
+   * Its queued work goes with it (RF-232): an upload left behind would create
+   * or update, on the server, a project the person has just deleted, and the
+   * badge would keep counting it. Removed are the operations, pending or
+   * parked, that would create or update the borehole, its pipes, events or
+   * shift logs, and the uploads of their photos (see `unsentUploadsOfProject`).
+   * A deletion already queued for one of its records stays: that record may
+   * be on the server. Nothing is queued for the server by this, as before.
+   */
   static deleteBorehole(boreholeId: string): void {
+    const gone = new Set(this.unsentUploadsOfBorehole(boreholeId).map((item) => item.id));
+    getOutbox().discardWhere((item) => gone.has(item.id));
+
     const remainingBoreholes = this.getBoreholes().filter((b) => b.id !== boreholeId);
     localStorage.setItem(STORAGE_KEYS.BOREHOLES, JSON.stringify(remainingBoreholes));
 
@@ -534,6 +688,33 @@ export class DrillingStorage {
         localStorage.removeItem(STORAGE_KEYS.ACTIVE_BOREHOLE_ID);
       }
     }
+  }
+
+  /** The queued work `deleteBorehole` would discard, as the device stands now. */
+  private static unsentUploadsOfBorehole(boreholeId: string): OutboxItem[] {
+    const outbox = getOutbox();
+    return unsentUploadsOfProject(
+      boreholeId,
+      [...outbox.pending(), ...outbox.parked()],
+      this.getEvents(),
+      this.getPipeRecords()
+    );
+  }
+
+  /**
+   * How many queued operations of a project `deleteBorehole` would discard
+   * now (RF-244): the badge drops by this. Not a number of records.
+   */
+  static getUnsentCountForBorehole(boreholeId: string): number {
+    return this.unsentUploadsOfBorehole(boreholeId).length;
+  }
+
+  /**
+   * What of a project has not been uploaded and would never reach the server
+   * if it were deleted now, in records: what the question states (RF-255).
+   */
+  static getUnsentForBorehole(boreholeId: string): UnsentOfProject {
+    return unsentOfProject(this.unsentUploadsOfBorehole(boreholeId));
   }
 
   static getActiveBorehole(): Borehole {

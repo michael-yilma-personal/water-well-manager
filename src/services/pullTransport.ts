@@ -14,7 +14,8 @@ import {
   type PipeRecordRow,
   type ShiftLogRow,
 } from './mappers';
-import type { RemoteSnapshot } from './storage';
+import { getOutbox, type RemoteSnapshot } from './storage';
+import type { Outbox } from './outbox';
 
 /**
  * Download this account's work from the server.
@@ -150,6 +151,36 @@ export interface PullRunnerDeps {
   readWatermark: () => string | null;
   writeWatermark: (watermark: string) => void;
   merge: (snapshot: RemoteSnapshot) => void;
+  /** The queue whose work is protected from the download; the storage's own by default. */
+  getOutbox?: () => Pick<Outbox, 'watch' | 'pending' | 'parked'>;
+}
+
+/**
+ * A snapshot without the records in `ids`, live or deleted, and how many rows
+ * that removed. Pure: the snapshot given is left as it was.
+ */
+export function withoutRecords(
+  snapshot: RemoteSnapshot,
+  ids: ReadonlySet<string>
+): { snapshot: RemoteSnapshot; withheld: number } {
+  let withheld = 0;
+  const keep = <T>(rows: T[], idOf: (row: T) => string): T[] =>
+    rows.filter((row) => {
+      if (!ids.has(idOf(row))) return true;
+      withheld += 1;
+      return false;
+    });
+  const byId = (row: { id: string }) => row.id;
+  return {
+    snapshot: {
+      boreholes: keep(snapshot.boreholes, byId),
+      pipeRecords: keep(snapshot.pipeRecords, byId),
+      events: keep(snapshot.events, byId),
+      shiftLogs: keep(snapshot.shiftLogs, byId),
+      deletedIds: keep(snapshot.deletedIds, (id) => id),
+    },
+    withheld,
+  };
 }
 
 /**
@@ -160,16 +191,48 @@ export interface PullRunnerDeps {
  * pull would never look at that window again - the records would exist on the
  * server and nowhere else the driller can see.
  *
+ * A download never puts an older copy over newer work on the device (RF-234).
+ * From the moment the request goes out the queue is watched: a record that was
+ * unsent then, or queued since, keeps the device's copy even when it was
+ * uploaded while the download was in flight, and so does one deleted here. The
+ * server's rows for those records are dropped from the snapshot before the
+ * merge. This is about work done on this device, not a comparison of
+ * timestamps: every other row is applied as the server gave it.
+ *
+ * When a row was dropped for work that has since been uploaded, the watermark
+ * stays where it was: the next download asks for the same window again and
+ * brings that record as the server has it by then. Work still unsent does not
+ * hold the watermark, as before: its upload moves the server's `modified_at`,
+ * so the row comes back down afterwards.
+ *
  * Resolves false when there was nothing to do (no session, no configured
  * project) and throws when the server was asked and refused, so the caller can
  * tell "not signed in" apart from "the download is broken".
  */
 export function createPullRunner(deps: PullRunnerDeps): () => Promise<boolean> {
   return async (): Promise<boolean> => {
-    const result = await deps.pull(deps.readWatermark());
+    const outbox = (deps.getOutbox ?? getOutbox)();
+    const watch = outbox.watch();
+    let result: PullResult | null;
+    try {
+      result = await deps.pull(deps.readWatermark());
+    } finally {
+      watch.stop();
+    }
     if (!result) return false;
-    deps.merge(result.snapshot);
-    if (result.watermark !== null) deps.writeWatermark(result.watermark);
+
+    const worked = watch.ids();
+    const { snapshot, withheld } = withoutRecords(result.snapshot, worked);
+    deps.merge(snapshot);
+    if (result.watermark === null) return true;
+
+    let raced = false;
+    if (withheld > 0) {
+      const unsent = new Set([...outbox.pending(), ...outbox.parked()].map((i) => i.entityId));
+      const sentSince = new Set([...worked].filter((id) => !unsent.has(id)));
+      raced = withoutRecords(result.snapshot, sentSince).withheld > 0;
+    }
+    if (!raced) deps.writeWatermark(result.watermark);
     return true;
   };
 }
