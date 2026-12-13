@@ -21,6 +21,7 @@ const CACHED_USER_ID_KEY = 'wwdm_auth_user_id';
 const CACHED_ORG_ID_KEY = 'wwdm_active_org';
 const CACHED_ORG_NAME_KEY = 'wwdm_active_org_name';
 const CACHED_ACCESS_KEY = 'wwdm_active_org_access';
+const CACHED_MEMBERSHIP_LOST_KEY = 'wwdm_active_org_membership_lost';
 
 export interface AuthProfile {
   id: string;
@@ -72,6 +73,8 @@ export function getCachedOrgId(): string | null {
 
 export function setCachedOrgId(orgId: string, name?: string): void {
   localStorage.setItem(CACHED_ORG_ID_KEY, orgId);
+  // Only an active membership is ever made the device's organization.
+  localStorage.removeItem(CACHED_MEMBERSHIP_LOST_KEY);
   if (name) localStorage.setItem(CACHED_ORG_NAME_KEY, name);
   else localStorage.removeItem(CACHED_ORG_NAME_KEY);
 }
@@ -89,6 +92,23 @@ export function getCachedAccess(): 'full' | 'read_only' | 'none' | null {
 export function setCachedAccess(access: string | null | undefined): void {
   if (access) localStorage.setItem(CACHED_ACCESS_KEY, access);
   else localStorage.removeItem(CACHED_ACCESS_KEY);
+}
+
+/**
+ * Why this account can no longer upload to the device's organization, as last
+ * read online: its membership was removed (or the organization is gone), or
+ * deactivated. Null while the membership is active or has not been read.
+ * Kept across restarts, so a phone opened offline does not take new records
+ * it already knows it cannot upload (RF-230).
+ */
+export function getCachedMembershipLost(): 'removed' | 'deactivated' | null {
+  const value = localStorage.getItem(CACHED_MEMBERSHIP_LOST_KEY);
+  return value === 'removed' || value === 'deactivated' ? value : null;
+}
+
+export function setCachedMembershipLost(reason: 'removed' | 'deactivated' | null): void {
+  if (reason) localStorage.setItem(CACHED_MEMBERSHIP_LOST_KEY, reason);
+  else localStorage.removeItem(CACHED_MEMBERSHIP_LOST_KEY);
 }
 
 /**
@@ -144,17 +164,45 @@ export async function signOut(): Promise<void> {
   localStorage.removeItem(CACHED_ORG_ID_KEY);
   localStorage.removeItem(CACHED_ORG_NAME_KEY);
   localStorage.removeItem(CACHED_ACCESS_KEY);
+  localStorage.removeItem(CACHED_MEMBERSHIP_LOST_KEY);
+}
+
+/** What the device knows of its account's standing in its organization. */
+export interface LinkedStanding {
+  access: 'full' | 'read_only' | 'none' | null;
+  membershipLost: 'removed' | 'deactivated' | null;
+}
+
+/** Read before a sign-in is tried, for `undoSignIn` to put back. */
+export function getLinkedStanding(): LinkedStanding {
+  return { access: getCachedAccess(), membershipLost: getCachedMembershipLost() };
 }
 
 /**
  * Undo a sign-in that could not be completed. On a device that was already
  * linked only the new session goes: the identity and organization it had stay
  * with its queued work (RF-127). A first link is signed out as before.
+ *
+ * `before` is the standing read before the attempt. When the account that
+ * tried is another than the one that stays, what its memberships said about
+ * the device's organization is not about the account that stays, and is put
+ * back (RF-259). Returns whether it was.
  */
-export async function undoSignIn(previousId: string | null): Promise<void> {
-  if (!previousId) return signOut();
+export async function undoSignIn(
+  previousId: string | null,
+  before?: LinkedStanding
+): Promise<boolean> {
+  if (!previousId) {
+    await signOut();
+    return false;
+  }
   await getSupabase()?.auth.signOut({ scope: 'local' });
+  const other = localStorage.getItem(CACHED_USER_ID_KEY) !== previousId;
   localStorage.setItem(CACHED_USER_ID_KEY, previousId);
+  if (!before || !other) return false;
+  setCachedAccess(before.access);
+  setCachedMembershipLost(before.membershipLost);
+  return true;
 }
 
 /**

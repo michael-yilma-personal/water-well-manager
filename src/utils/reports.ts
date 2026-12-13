@@ -135,7 +135,7 @@ export async function generateBoreholePDF(
     startY: 42,
     head: [['Parameter', 'Specification', 'Parameter', 'Specification']],
     body: [
-      ['Borehole ID / Name', borehole.name, 'Client / Sponsor', borehole.client],
+      ['Borehole ID / Name', borehole.name, 'Client / Sponsor', borehole.client || ''],
       ['Drilling Rig Name', borehole.rigName, 'Target Depth (m)', `${borehole.targetDepth} m`],
       ['Current Depth (m)', `${borehole.currentDepth} m`, 'Casing Depth (m)', `${borehole.casingInstalledDepth || 0} m`],
       ['Total Pipes Drilled', `${totalPipes}`, 'Avg Penetration Rate', `${avgPenRate} m/hr`],
@@ -284,7 +284,7 @@ export async function generateExcelReport(
     [],
     ['Borehole Name', borehole.name],
     ['Project', borehole.project],
-    ['Client', borehole.client],
+    ['Client', borehole.client || '—'],
     ['Rig Name', borehole.rigName],
     ['Target Depth (m)', borehole.targetDepth],
     ['Current Depth (m)', borehole.currentDepth],

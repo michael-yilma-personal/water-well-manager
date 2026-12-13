@@ -319,7 +319,7 @@ function BoreholeDetail({
         </button>
         <h1 className="text-lg font-bold">{borehole.name}</h1>
         <span className="text-xs text-slate-300 font-medium">
-          {borehole.project} · {borehole.client} · {borehole.rigName}
+          {[borehole.project, borehole.client, borehole.rigName].filter(Boolean).join(' · ')}
         </span>
         <span className="text-xs text-slate-300 font-medium ml-auto">
           Logged by {profiles.get(borehole.createdBy)?.name ?? 'unknown'}
@@ -542,6 +542,9 @@ function BoreholeDetail({
   );
 }
 
+/** How often an open, visible borehole list is read again. */
+const LIST_RELOAD_MS = 60_000;
+
 function BoreholeList({
   orgId,
   orgName,
@@ -581,6 +584,43 @@ function BoreholeList({
   }, [orgId]);
 
   useEffect(load, [load]);
+
+  // An open tab must not go stale (RF-238): the list is read again when the
+  // tab regains focus or becomes visible, and every minute while it is
+  // visible. Quietly: the rows on screen stay until the new ones arrive, and a
+  // read that fails leaves them (and no message) for the next one.
+  useEffect(() => {
+    let alive = true;
+    let reading = false;
+    const reload = () => {
+      if (reading || document.visibilityState !== 'visible') return;
+      reading = true;
+      void Promise.allSettled([
+        fetchOngoingPauses(orgId).then((p) => alive && setPauses(p)),
+        fetchBoreholes(orgId).then((r) => alive && setRows(r)),
+      ]).then(() => {
+        reading = false;
+      });
+    };
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const tick = () => {
+      if (timer !== null) clearInterval(timer);
+      timer = document.visibilityState === 'visible' ? setInterval(reload, LIST_RELOAD_MS) : null;
+    };
+    const onVisibility = () => {
+      tick();
+      reload();
+    };
+    tick();
+    window.addEventListener('focus', reload);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      alive = false;
+      if (timer !== null) clearInterval(timer);
+      window.removeEventListener('focus', reload);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [orgId]);
 
   const filtered = (rows ?? []).filter((b) => {
     const q = query.trim().toLowerCase();
@@ -680,7 +720,7 @@ function BoreholeList({
                 >
                   <td className="p-3 font-bold">{b.name}</td>
                   <td className="p-3">{b.project}</td>
-                  <td className="p-3">{b.client}</td>
+                  <td className="p-3">{b.client || '—'}</td>
                   <td className="p-3 whitespace-nowrap">{b.rigName}</td>
                   <td className="p-3 whitespace-nowrap">
                     {b.currentDepth.toFixed(1)} / {b.targetDepth} m

@@ -11,6 +11,7 @@ import { FIELD } from '../../ui/field';
 import { getSupabase } from '../../services/supabaseClient';
 import { ChangePassword } from '../../saas/PasswordForms';
 import { askConfirm } from '../../saas/confirm';
+import { deleteProjectQuestion, type UnsentOfProject } from '../../services/storage';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -39,6 +40,10 @@ interface SettingsModalProps {
   parkedCount: number;
   /** The unsent work waits for the subscription, not for signal. */
   heldForSubscription?: boolean;
+  /** The Excel export of what is on the phone, offered before records are discarded. */
+  onExportBeforeDiscard?: () => void | Promise<void>;
+  /** How many records of the current project are not uploaded, read when Delete is pressed. */
+  unsentInProject?: () => number | UnsentOfProject;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -60,6 +65,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   pendingCount,
   parkedCount,
   heldForSubscription,
+  onExportBeforeDiscard,
+  unsentInProject,
 }) => {
   const pendingText = pendingWorkText(pendingCount, heldForSubscription);
   const [defaultPipeLength, setDefaultPipeLength] = useState(
@@ -310,6 +317,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <div className="rounded-lg border border-rose-500/40 bg-gradient-to-br from-rose-500/15 to-red-600/10 p-3 space-y-3 shadow-inner">
+              {/* Sample data is for the development server only: in a built
+                  app it would replace a crew's records with a made-up job. */}
+              {import.meta.env.DEV && (
               <div className="flex justify-between items-center gap-2">
                 <div>
                   <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Reset Demo Data</div>
@@ -332,6 +342,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   Reset Demo Data
                 </button>
               </div>
+              )}
 
               {organizations.length > 1 && (
                 <div className="flex justify-between items-center gap-2">
@@ -419,6 +430,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 pendingCount={pendingCount}
                 parkedCount={parkedCount}
                 heldForSubscription={heldForSubscription}
+                onExport={onExportBeforeDiscard}
                 onSignOut={() => {
                   onSignOut();
                   onClose();
@@ -433,11 +445,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
-                    if (
-                      await askConfirm(
-                        `Delete the current project “${activeBorehole.name}” and all of its records? This cannot be undone.`
-                      )
-                    ) {
+                    if (await askConfirm(deleteProjectQuestion(activeBorehole.name, unsentInProject?.() ?? 0))) {
                       onDeleteCurrentProject();
                       onClose();
                     }
@@ -477,13 +485,35 @@ const pendingWorkText = (pendingCount: number, heldForSubscription?: boolean) =>
     ? `${pendingCount} record(s) are kept on this phone until the subscription is renewed.`
     : `${pendingCount} record(s) still uploading. Wait, or tap the sync badge.`;
 
-/** Sign Out with its rules; used by Rig Settings and the screen shown before the first borehole. */
+/**
+ * Ask before signing out over records that cannot be uploaded (RF-231): how
+ * many are discarded, with the Excel export offered first when there is one.
+ * The export button leaves the question open.
+ */
+export const confirmDiscard = (
+  count: number,
+  onExport?: () => void | Promise<void>
+): Promise<boolean> =>
+  askConfirm(
+    `${count} record(s) could not be uploaded by this account and will be permanently discarded from this phone.` +
+      (onExport ? ' Export them to Excel first if they are needed.' : '') +
+      ' Continue?',
+    onExport ? { extraLabel: 'Export to Excel', onExtra: onExport } : {}
+  );
+
+/**
+ * Sign Out with its rules; used by Rig Settings and the screen shown before the first borehole.
+ * `pendingCount` is the work that blocks, `parkedCount` the work that is discarded
+ * (see `decideSignOut`).
+ */
 export const SignOutRow: React.FC<{
   pendingCount: number;
   parkedCount: number;
   heldForSubscription?: boolean;
+  /** A rejection is shown in the open question (see `ConfirmDialog`). */
+  onExport?: () => void | Promise<void>;
   onSignOut: () => void;
-}> = ({ pendingCount, parkedCount, heldForSubscription, onSignOut }) => (
+}> = ({ pendingCount, parkedCount, heldForSubscription, onExport, onSignOut }) => (
   <div className="flex justify-between items-center gap-2 text-left">
     <div>
       <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Sign Out / Switch Driller</div>
@@ -506,11 +536,13 @@ export const SignOutRow: React.FC<{
         // blocking would strand the driller with no way out of the
         // account short of a reinstall.
         if (pendingCount > 0) return;
-        const warning =
+        const agreed =
           parkedCount > 0
-            ? `${parkedCount} record(s) could not be uploaded by this account and will be permanently discarded. Continue?`
-            : 'Sign out and clear this phone? Records already uploaded stay safe on the server and return when you sign in again.';
-        if (await askConfirm(warning)) onSignOut();
+            ? await confirmDiscard(parkedCount, onExport)
+            : await askConfirm(
+                'Sign out and clear this phone? Records already uploaded stay safe on the server and return when you sign in again.'
+              );
+        if (agreed) onSignOut();
       }}
       className={`px-3 py-1.5 rounded-lg text-xs font-black border ${
         pendingCount > 0

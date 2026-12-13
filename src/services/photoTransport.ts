@@ -4,7 +4,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { NoSessionError, PermanentSyncError, SubscriptionHeldError, type OutboxItem } from './outbox';
+import { NoSessionError, PermanentSyncError, PermissionRefusedError, SubscriptionHeldError, type OutboxItem } from './outbox';
 import { PHOTO_BUCKET } from './supabaseClient';
 import { accessNow } from './syncTransport';
 import { deleteLocalPhoto, photoNames, readLocalPhoto } from './photos';
@@ -87,7 +87,7 @@ export function createPhotoTransport(deps: PhotoTransportDeps) {
         if (/row-level security|not authorized|Unauthorized/i.test(error.message)) {
           // During a lapse the refusal is the subscription's: held until renewal.
           if ((await accessNow(deps)) !== 'full') throw new SubscriptionHeldError(message);
-          throw new PermanentSyncError(message);
+          throw new PermissionRefusedError(message);
         }
         throw new Error(message);
       }

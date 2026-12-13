@@ -5,7 +5,9 @@ by _target: the three phase acceptance points of proposal section 8.
   B. the user limit cannot be exceeded
   C. one organization's suspension leaves the other organization alone
   D. in a browser: work captured during a lapse uploads after renewal; the
-     notices of both apps
+     notices of both apps; and F-2 criterion 5 (RF-233): suspended or expired,
+     then active again, the notice clears and the held records upload with no
+     reload, on each of the four moments the app reads the subscription again
 
 Only the fixture's second organization is ever given another subscription; the
 founding organization's is compared before and after.
@@ -14,6 +16,7 @@ Same needs, fixture, tear-down and end-state checks as members_e2e.py.
 
 Run:  python3 e2e/saas/subscriptions_e2e.py    (exit 0 only if every check passes)
 """
+import re
 import uuid
 
 import field_orgs_e2e as f
@@ -107,6 +110,90 @@ def user_limit():
     subscription('active')
 
 
+SAME_DOCUMENT = '() => window.__sameDocument === true'
+ON_RIG = "() => document.body.innerText.includes('START PIPE')"
+
+
+def comes_back(ctx, page, s_well, lapse, sentence_shown, by, trigger, within):
+    """F-2 criterion 5 (RF-233). A pipe is captured, the subscription lapses
+    (`lapse`: the arguments of subscription()), the upload is refused and the
+    notice `sentence_shown` is up; the subscription is made active again and
+    `trigger` is the only thing that happens. Checks that within `within`
+    seconds the held pipe is on the server and the notice is gone, the page
+    never having been loaded again."""
+    S, sd = fx.second, fx['sd']
+    subscription('active')
+    queue = f.log_offline(ctx, page, s_well)          # reloads first, then goes offline and logs a pipe
+    pipes = [o['entityId'] for o in queue if o['entity'] == 'pipeRecord']
+    m.made.extend(pipes)
+    page.evaluate('() => { window.__sameDocument = true; }')
+    subscription(*lapse)
+    ctx.set_offline(False)
+    page.evaluate("() => window.dispatchEvent(new Event('online'))")
+    held = (seen(page, sentence_shown) and not f.waited(page, f.PARKED, timeout=8000) and page.evaluate(f.QUEUED)
+            and not fx.record_state(pipes))
+    check(f'{by}: (the lapse is noticed: "{sentence_shown}" shows, and the pipe is held, not parked, not on the server)',
+          len(pipes) == 1 and held,
+          m.short([(o['entity'], o.get('parked'), o.get('lastError')) for o in f.stored(page, 'wwdm_outbox')], 300))
+    subscription('active')
+    trigger()
+    drained = f.waited(page, f.DRAINED, timeout=within * 1000)
+    row = (fx.record_state(pipes).get(pipes[0]) or {}).get('row') or {} if pipes else {}
+    check(f'{by}: active again, the held pipe uploads with no reload (within {within} s), in its organization, by its author',
+          drained and (row.get('org_id'), row.get('created_by')) == (S, sd.id) and page.evaluate(SAME_DOCUMENT),
+          m.short(f.stored(page, 'wwdm_outbox'), 300))
+    check(f'{by}: and the notice clears with no reload: the rig screens are back',
+          f.waited(page, f"() => !document.body.innerText.includes('{sentence_shown}')", timeout=15000)
+          and f.waited(page, ON_RIG, timeout=15000) and page.evaluate(SAME_DOCUMENT))
+
+
+def read_again(ctx, page, s_well):
+    """F-2 criterion 5 (RF-233): while the subscription is not active the field
+    app reads it again on a badge press, when the device comes online, when the
+    app returns to the foreground, and by a timer; when it is active again the
+    notice clears and the held records upload, with no reload.
+
+    Suspended is the tester's case (NEW-5: Suspend, then Reactivate). The
+    blocking screen shown while suspended has no sync badge, so the badge press
+    is driven from the expired state, where the rig screens and the badge stay.
+    The three event triggers are given 20 s, less than the 30 s the app's own
+    timer waits, so a pass is the trigger's doing; the timer is given 75 s
+    (the criterion says at least every 60)."""
+    print('\n== D. F-2 criterion 5: not active, then active again, with no reload ==', flush=True)
+    suspended = ('suspended',)
+
+    def lose_and_regain_signal():
+        ctx.set_offline(True)
+        page.evaluate("() => window.dispatchEvent(new Event('offline'))")
+        page.wait_for_timeout(500)
+        ctx.set_offline(False)
+        page.evaluate("() => window.dispatchEvent(new Event('online'))")
+
+    comes_back(ctx, page, s_well, suspended, INACTIVE, 'suspended then reactivated, the device comes online',
+               lose_and_regain_signal, 20)
+    comes_back(ctx, page, s_well, suspended, INACTIVE, 'suspended then reactivated, the app returns to the foreground',
+               lambda: page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))"), 20)
+    comes_back(ctx, page, s_well, suspended, INACTIVE, 'suspended then reactivated, the timer alone',
+               lambda: None, 75)
+    comes_back(ctx, page, s_well, ('active', -30), EXPIRED, 'expired then renewed, the sync badge is pressed',
+               lambda: page.locator('header button').filter(
+                   has_text=re.compile(r'Pending|Offline|Not Sent')).first.click(), 20)
+    comes_back(ctx, page, s_well, ('active', -30), EXPIRED, 'expired then renewed, the timer alone',
+               lambda: None, 75)
+
+    # Not while access is full: a phone in good standing does not poll.
+    subscription('active')
+    page.reload(wait_until='networkidle')
+    f.waited(page, ON_RIG, timeout=30000)
+    asked = []
+    page.on('request', lambda r: asked.append(r.url) if '/rpc/my_organizations' in r.url else None)
+    page.wait_for_timeout(3000)
+    n = len(asked)
+    page.wait_for_timeout(45000)
+    check('with the subscription active the account is not read on a timer (45 s, no request)',
+          len(asked) == n, f'{len(asked) - n} request(s) to my_organizations')
+
+
 def browser(s_well):
     S, sd, sa = fx.second, fx['sd'], fx['sa']
     errors = []
@@ -174,6 +261,8 @@ def browser(s_well):
               m.short(f.stored(page, 'wwdm_outbox'), 300))
         check('renewed: the expired notice clears by itself once the held work has uploaded',
               f.waited(page, f"() => !document.body.innerText.includes('{EXPIRED}')", timeout=10000))
+
+        read_again(ctx, page, s_well)
 
         subscription('active', -1)
         page.reload(wait_until='networkidle')
