@@ -46,6 +46,12 @@ def console(browser, account, errors):
     return page
 
 
+def labels(form):
+    """The visible labels of a form's fields, in order (without the options of a select)."""
+    return form.locator('label').evaluate_all(
+        "all => all.map(l => [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim())")
+
+
 def rpc(name, account, org):
     status, raw = tf.request('POST', f'/rest/v1/rpc/{name}', token=account and account.token, body=FUNCTIONS[name](org))
     body = tf.parse(raw)
@@ -66,12 +72,17 @@ def checks():
             page = console(browser, pa, errors)
             # Until the plans load, the required Plan select is empty and the browser blocks the submit.
             page.get_by_label('Plan').locator('option').first.wait_for(state='attached')
-            page.get_by_label('Name', exact=True).fill(name)
+            new = page.locator('form', has=page.get_by_role('heading', name='New organization', exact=True))
+            check('the create form asks for the "Company name", the "Administrator\'s email" and their "Name" (D-2 criterion 9)',
+                  labels(new) == ['Company name', 'Plan', 'Starts as', 'End date (optional)', "Administrator's email", 'Name', 'Temporary password'],
+                  m.short(labels(new), 300))
+            # Exact: a loose "Name" also finds "Company name".
+            page.get_by_label('Company name', exact=True).fill(name)
             page.get_by_label('Starts as').select_option('trial')
             page.get_by_label('End date (optional)').fill('2027-01-31')
             oa = fx.add_account('oa', fx.email('oa'), None, uuid.uuid4().hex + 'Aa1')
-            page.get_by_label("First administrator's email").fill(oa.email)
-            page.get_by_label('Their name').fill(f'TISO oa {fx.run}')
+            page.get_by_label("Administrator's email", exact=True).fill(oa.email)
+            page.get_by_label('Name', exact=True).fill(f'TISO oa {fx.run}')
             page.get_by_label('Temporary password').fill(oa.secret)
             page.get_by_role('button', name='Create', exact=True).click()
             seen(page, f'{name} was created. {oa.email} is its administrator')
@@ -82,6 +93,17 @@ def checks():
             check('the console creates the organization (trial, end date) and its first Administrator, a member'
                   ' of it only', org and rows[0]['status'] == 'trial' and rows[0]['ends'].startswith('2027-01-31 23:59:59')
                   and oa.id and m.memberships(oa.id) == [(org, 'Administrator', 'active')], m.short(rows))
+
+            # The form for an organization without an administrator, with the members' answer replaced.
+            bare = console(browser, pa, errors)
+            bare.route('**/rest/v1/rpc/platform_members', lambda route: route.fulfill(
+                status=200, content_type='application/json', body='[]'))
+            bare.get_by_role('button', name=name, exact=True).click()
+            missing = bare.locator('form', has=bare.get_by_role('button', name='Add administrator', exact=True))
+            missing.wait_for()
+            check('so does the form that adds a missing administrator (D-2 criterion 9)',
+                  labels(missing) == ["Administrator's email", 'Name', 'Temporary password'], m.short(labels(missing), 300))
+            bare.context.close()
 
             od = fx.add_account('od', fx.email('od'), None, uuid.uuid4().hex + 'Aa1')
             dash = signed_in(browser, _target.start_app(), oa, errors)

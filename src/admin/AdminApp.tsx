@@ -13,17 +13,22 @@ import {
   Pause,
   Pencil,
   RefreshCw,
+  RotateCcw,
   Search,
+  Trash2,
   Users,
 } from 'lucide-react';
 import {
+  deleteRecordFromOffice,
   fetchBoreholes,
   fetchEvents,
+  fetchIsSuperAdmin,
   fetchOngoingPauses,
   fetchPipeRecords,
   fetchProfiles,
   isOngoingPause,
   measuredDepth,
+  restoreRecordFromOffice,
   savePipeCorrection,
   signedPhotoUrl,
   type AdminBorehole,
@@ -33,6 +38,15 @@ import {
 } from './adminApi';
 import { signIn, signOut, getSession } from '../services/auth';
 import { EditPipeModal } from '../components/modals/EditPipeModal';
+import {
+  canOfficeDelete,
+  canOfficeRestore,
+  deleteReasonError,
+  MAX_DELETE_REASON,
+  type OfficeRecordKind,
+} from '../services/officeDelete';
+import { ModalShell } from '../ui/ModalShell';
+import { FIELD } from '../ui/field';
 import { CrewView } from './CrewView';
 import { listWaterStrikes, strikePipeIds } from '../utils/waterStrikes';
 import { BrandLockup, BrandMark } from '../ui/Brand';
@@ -42,7 +56,7 @@ import { ChangePassword, ForgotPassword, RecoverPassword } from '../saas/Passwor
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Membership } from '../saas/api';
 import { mayActivate, rememberOrg, rememberedOrg, resolveActiveOrg, subscriptionNotice } from '../saas/orgContext';
-import { notify } from '../saas/confirm';
+import { askConfirm, notify } from '../saas/confirm';
 
 // Controls on the navy top bar.
 const onNavy = 'rounded-lg bg-white/10 border border-white/15 text-white hover:bg-white/20';
@@ -59,9 +73,11 @@ const withReports = (run: (r: typeof import('../utils/reports')) => void) =>
  * Deliberately a laptop layout rather than a phone one: a pipe log is a
  * twenty-column table, and the field app's 360px-wide UI cannot show it.
  *
- * The one write here is correcting a saved pipe's End Pipe fields, open to
- * Supervisors, Administrators and the record's author. The database enforces
- * both who and which columns; the Edit button only mirrors it.
+ * Two writes are offered here. Correcting a saved pipe's End Pipe fields is
+ * open to Supervisors, Administrators and the record's author. Deleting a
+ * pipe record or an event, with a reason, and restoring it, is open to a
+ * Super Administrator only. The database enforces who and what in both; the
+ * buttons only mirror it.
  */
 
 /**
@@ -246,6 +262,160 @@ function EventPhoto({ event, orgId }: { event: AdminEvent; orgId: string }) {
   );
 }
 
+/** A struck-through row: every cell but the last, which holds the note and the buttons. */
+const DELETED_ROW = '[&>td:not(:last-child)]:line-through [&>td:not(:last-child)]:opacity-40';
+
+const rowButton =
+  'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface border border-line text-xs font-bold uppercase';
+
+/** The record the Delete dialog is open for, in the words shown to the person. */
+interface DeleteTarget {
+  kind: OfficeRecordKind;
+  id: string;
+  /** "Pipe #3", or the event's type. */
+  name: string;
+  /** The depths, or the time and title. */
+  detail: string;
+}
+
+/**
+ * Asks for the reason and deletes the record from the office. A refusal is
+ * shown here and the dialog stays open; nothing on the page changes until the
+ * server has taken the deletion.
+ */
+function DeleteRecordDialog({
+  target,
+  onClose,
+  onDeleted,
+}: {
+  target: DeleteTarget | null;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setReason('');
+    setError(null);
+    setBusy(false);
+  }, [target]);
+
+  const close = () => {
+    if (!busy) onClose();
+  };
+
+  if (!target) {
+    return <ModalShell isOpen={false} onClose={close} sunlightMode>{null}</ModalShell>;
+  }
+
+  const invalid = deleteReasonError(reason);
+  const typed = reason.trim() !== '';
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (invalid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteRecordFromOffice(target.kind, target.id, reason);
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ModalShell isOpen onClose={close} sunlightMode label={`Delete ${target.name}`}>
+      <form
+        onSubmit={submit}
+        className="w-full flex flex-col gap-3 rounded-2xl border shadow-2xl bg-surface border-line text-fg p-5"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-300 text-rose-700 flex items-center justify-center shrink-0">
+            <Trash2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold leading-tight">Delete {target.name}?</h2>
+            <p className="text-xs font-bold text-muted">{target.detail}</p>
+          </div>
+        </div>
+        <p className="text-xs font-semibold text-muted">
+          The record stays in the log, struck through, with your name and this reason, and is
+          left out of the depth, the totals and the reports. It disappears from its
+          author&apos;s phone. A Super Administrator can restore it.
+        </p>
+        <label htmlFor="office-delete-reason" className="text-[11px] uppercase tracking-wider font-bold text-muted">
+          Reason
+        </label>
+        <textarea
+          id="office-delete-reason"
+          autoFocus
+          required
+          rows={3}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          className={`${FIELD} p-2.5 text-sm -mt-2`}
+        />
+        <p className="text-[11px] font-semibold text-muted -mt-2">
+          Required. {Array.from(reason.trim()).length} of {MAX_DELETE_REASON} characters.
+        </p>
+        {(error || (typed && invalid)) && (
+          <p role="alert" className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 rounded-lg p-2">
+            {error ?? invalid}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={close}
+            disabled={busy}
+            className="px-4 py-2.5 rounded-lg border border-line text-fg hover:border-brand-400 text-xs font-bold uppercase disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={busy || invalid !== null}
+            aria-busy={busy}
+            className="px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Delete record
+          </button>
+        </div>
+      </form>
+    </ModalShell>
+  );
+}
+
+/**
+ * Who deleted a record from the office, when and why: shown in the row
+ * itself, to everyone who can see the row. A name this account may not read
+ * (a crew member reads only their own), or one that is blank, is given as the
+ * role, which is known: only a Super Administrator can delete from the office.
+ */
+function OfficeDeletionNote({
+  record,
+  profiles,
+}: {
+  record: { deletedAt: string | null; deletedBy: string | null; deleteReason: string | null };
+  profiles: Map<string, Profile>;
+}) {
+  if (!record.deletedAt || record.deleteReason === null) return null;
+  const deleter = profiles.get(record.deletedBy ?? '')?.name?.trim() || 'a Super Administrator';
+  return (
+    <div className="text-left text-[11px] font-semibold min-w-[12rem] max-w-xs whitespace-normal">
+      <div className="text-rose-700">
+        Deleted by {deleter} ·{' '}
+        {new Date(record.deletedAt).toLocaleString()}
+      </div>
+      <div className="text-fg">Reason: {record.deleteReason}</div>
+    </div>
+  );
+}
+
 function BoreholeDetail({
   borehole,
   orgId,
@@ -267,6 +437,26 @@ function BoreholeDetail({
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminPipeRecord | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [superAdmin, setSuperAdmin] = useState(false);
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
+  // A delete or restore the server refused: shown, and nothing else changes.
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Whether Delete and Restore are offered. Only an Administrator can hold
+  // the grant, so nobody else asks; a failed check offers neither.
+  const myId = me?.id;
+  const myRole = me?.role;
+  useEffect(() => {
+    let alive = true;
+    setSuperAdmin(false);
+    if (myRole !== 'Administrator') return;
+    fetchIsSuperAdmin(orgId)
+      .then((yes) => alive && setSuperAdmin(yes))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [orgId, myId, myRole]);
 
   useEffect(() => {
     let alive = true;
@@ -284,6 +474,21 @@ function BoreholeDetail({
 
   const canEdit = (p: AdminPipeRecord) =>
     !readOnly && !p.deletedAt && (isReviewer(me) || p.createdBy === me?.id);
+
+  const restore = async (kind: OfficeRecordKind, id: string, what: string) => {
+    const yes = await askConfirm(
+      `Restore ${what}?\n\nIt counts again in the depth, the totals and the reports, and returns to its author's phone.`,
+      { confirmLabel: 'Restore record' }
+    );
+    if (!yes) return;
+    setActionError(null);
+    try {
+      await restoreRecordFromOffice(kind, id);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const live = (pipes ?? []).filter((p) => !p.deletedAt);
   const depth = measuredDepth(pipes ?? []);
@@ -353,6 +558,17 @@ function BoreholeDetail({
           {error}
         </div>
       )}
+      {actionError && (
+        <div
+          role="alert"
+          className="m-6 p-3 rounded-lg border border-rose-300 bg-rose-50 text-rose-800 text-sm font-bold flex justify-between gap-3"
+        >
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="uppercase text-xs underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="p-6 grid grid-cols-2 md:grid-cols-5 gap-3">
         <Stat label="Measured depth" value={`${depth.toFixed(2)} m`} />
@@ -408,7 +624,7 @@ function BoreholeDetail({
               {(pipes ?? []).map((p) => (
                 <tr
                   key={p.id}
-                  className={p.deletedAt ? 'line-through opacity-40' : 'hover:bg-sunken'}
+                  className={p.deletedAt ? DELETED_ROW : 'hover:bg-sunken'}
                   title={p.deletedAt ? `Deleted ${new Date(p.deletedAt).toLocaleString()}` : undefined}
                 >
                   <td className="p-2.5 font-bold">#{p.pipeNumber}</td>
@@ -448,16 +664,44 @@ function BoreholeDetail({
                       </div>
                     )}
                   </td>
-                  <td className="p-2.5 text-right">
-                    {canEdit(p) && (
-                      <button
-                        onClick={() => setEditing(p)}
-                        aria-label={`Edit pipe ${p.pipeNumber}`}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface border border-line text-xs font-bold uppercase hover:border-brand-400"
-                      >
-                        <Pencil className="w-3.5 h-3.5" /> Edit
-                      </button>
-                    )}
+                  <td className="p-2.5">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {canEdit(p) && (
+                        <button
+                          onClick={() => setEditing(p)}
+                          aria-label={`Edit pipe ${p.pipeNumber}`}
+                          className={`${rowButton} hover:border-brand-400`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" /> Edit
+                        </button>
+                      )}
+                      {canOfficeDelete(superAdmin, readOnly, p) && (
+                        <button
+                          onClick={() =>
+                            setDeleting({
+                              kind: 'pipe_record',
+                              id: p.id,
+                              name: `pipe #${p.pipeNumber}`,
+                              detail: `${p.startDepth.toFixed(1)}–${p.endDepth.toFixed(1)} m · ${p.formation}`,
+                            })
+                          }
+                          aria-label={`Delete pipe ${p.pipeNumber}`}
+                          className={`${rowButton} text-rose-700 hover:border-rose-400`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                        </button>
+                      )}
+                      <OfficeDeletionNote record={p} profiles={profiles} />
+                      {canOfficeRestore(superAdmin, readOnly, p) && (
+                        <button
+                          onClick={() => restore('pipe_record', p.id, `pipe #${p.pipeNumber}`)}
+                          aria-label={`Restore pipe ${p.pipeNumber}`}
+                          className={`${rowButton} text-emerald-700 hover:border-emerald-400`}
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" /> Restore
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -485,6 +729,16 @@ function BoreholeDetail({
         sunlightMode
       />
 
+      <DeleteRecordDialog
+        target={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => {
+          setDeleting(null);
+          setActionError(null);
+          setReloadKey((k) => k + 1);
+        }}
+      />
+
       <section className="px-6 pb-12">
         <h2 className="text-sm font-bold uppercase tracking-wider text-muted mb-2">
           Downtime &amp; events {events ? `(${events.filter((e) => !e.deletedAt).length})` : ''}
@@ -493,7 +747,7 @@ function BoreholeDetail({
           <table className="w-full text-sm">
             <thead className="bg-sunken text-muted text-[11px] uppercase tracking-wider">
               <tr>
-                {['When', 'Type', 'Title', 'Depth', 'Duration', 'Downtime', 'Operator', 'Photo'].map((h) => (
+                {['When', 'Type', 'Title', 'Depth', 'Duration', 'Downtime', 'Operator', 'Photo', ''].map((h) => (
                   <th key={h} className="text-left p-2.5 font-bold whitespace-nowrap">
                     {h}
                   </th>
@@ -502,7 +756,7 @@ function BoreholeDetail({
             </thead>
             <tbody className="divide-y divide-line">
               {(events ?? []).map((e) => (
-                <tr key={e.id} className={e.deletedAt ? 'line-through opacity-40' : 'hover:bg-sunken'}>
+                <tr key={e.id} className={e.deletedAt ? DELETED_ROW : 'hover:bg-sunken'}>
                   <td className="p-2.5 whitespace-nowrap text-xs">
                     {new Date(e.timestamp).toLocaleString()}
                   </td>
@@ -525,11 +779,41 @@ function BoreholeDetail({
                   <td className="p-2.5">
                     <EventPhoto event={e} orgId={orgId} />
                   </td>
+                  <td className="p-2.5">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {canOfficeDelete(superAdmin, readOnly, e) && (
+                        <button
+                          onClick={() =>
+                            setDeleting({
+                              kind: 'drilling_event',
+                              id: e.id,
+                              name: `the event “${e.type}”`,
+                              detail: `${new Date(e.timestamp).toLocaleString()} · ${e.title}`,
+                            })
+                          }
+                          aria-label={`Delete event ${e.title || e.type}`}
+                          className={`${rowButton} text-rose-700 hover:border-rose-400`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                        </button>
+                      )}
+                      <OfficeDeletionNote record={e} profiles={profiles} />
+                      {canOfficeRestore(superAdmin, readOnly, e) && (
+                        <button
+                          onClick={() => restore('drilling_event', e.id, `the event “${e.type}” (${e.title})`)}
+                          aria-label={`Restore event ${e.title || e.type}`}
+                          className={`${rowButton} text-emerald-700 hover:border-emerald-400`}
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" /> Restore
+                        </button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
               {events && events.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="p-6 text-center text-muted">
+                  <td colSpan={9} className="p-6 text-center text-muted">
                     No events logged.
                   </td>
                 </tr>

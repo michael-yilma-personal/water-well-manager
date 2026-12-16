@@ -67,6 +67,16 @@ MIG_SAAS_PLATFORM_AUDIT="$(ls "$SUPA"/migrations/*_saas_platform_audit.sql 2>/de
 MIG_SAAS_PLATFORM_AUDIT="${MIG_SAAS_PLATFORM_AUDIT:-$SUPA/migrations/<timestamp>_saas_platform_audit.sql}"
 RB_SAAS_PLATFORM_AUDIT="$SUPA/rollback/$(basename "$MIG_SAAS_PLATFORM_AUDIT")"
 HAS_SAAS_PLATFORM_AUDIT=0; [ ! -f "$RB_SAAS_PLATFORM_AUDIT" ] || HAS_SAAS_PLATFORM_AUDIT=1
+# Task D-1: office deletion of records. A Drill migration, the newest; the
+# file names are the task's.
+MIG_DRILL_OFFICE_DELETE="$SUPA/migrations/20261213000000_drill_office_delete.sql"
+RB_DRILL_OFFICE_DELETE="$SUPA/rollback/20261213000000_drill_office_delete.sql"
+HAS_DRILL_OFFICE_DELETE=0; [ ! -f "$RB_DRILL_OFFICE_DELETE" ] || HAS_DRILL_OFFICE_DELETE=1
+# Task D-2: deleting an organization from the console. A reusable migration,
+# the newest of all; the file names are the task's.
+MIG_SAAS_PLATFORM_SUPER="$SUPA/migrations/20261215000000_saas_platform_super.sql"
+RB_SAAS_PLATFORM_SUPER="$SUPA/rollback/20261215000000_saas_platform_super.sql"
+HAS_SAAS_PLATFORM_SUPER=0; [ ! -f "$RB_SAAS_PLATFORM_SUPER" ] || HAS_SAAS_PLATFORM_SUPER=1
 
 LABEL="${RUN_LABEL:+[$RUN_LABEL] }"
 
@@ -114,9 +124,12 @@ trap 'rm -rf "$TMP"' EXIT
 
 # P3-2: the guards try the Drill tenancy rollback on a database built from
 # every migration. As in a real rollback (newest first), Drill's use of the
-# subscriptions goes before it.
+# subscriptions goes before it. D-1: and office deletion before that. D-2: and
+# the deletion of organizations before all of them.
 RB_DRILL_NEWEST_FIRST="$TMP/rollback_drill_newest_first.sql"
-{ [ "$HAS_DRILL_SUBSCRIPTIONS" -eq 0 ] || echo "\\i '$RB_DRILL_SUBSCRIPTIONS'"; echo "\\i '$RB_DRILL'"; } >"$RB_DRILL_NEWEST_FIRST"
+{ [ "$HAS_SAAS_PLATFORM_SUPER" -eq 0 ] || echo "\\i '$RB_SAAS_PLATFORM_SUPER'"
+  [ "$HAS_DRILL_OFFICE_DELETE" -eq 0 ] || echo "\\i '$RB_DRILL_OFFICE_DELETE'"
+  [ "$HAS_DRILL_SUBSCRIPTIONS" -eq 0 ] || echo "\\i '$RB_DRILL_SUBSCRIPTIONS'"; echo "\\i '$RB_DRILL'"; } >"$RB_DRILL_NEWEST_FIRST"
 
 # Run one test file and fold its lines into the totals.
 run_file() {
@@ -135,6 +148,10 @@ run_file() {
     -v rollback_drill_subscriptions="$RB_DRILL_SUBSCRIPTIONS" -v has_drill_subscriptions="$HAS_DRILL_SUBSCRIPTIONS" \
     -v rollback_saas_platform="$RB_SAAS_PLATFORM" -v has_saas_platform="$HAS_SAAS_PLATFORM" \
     -v rollback_saas_platform_audit="$RB_SAAS_PLATFORM_AUDIT" -v has_saas_platform_audit="$HAS_SAAS_PLATFORM_AUDIT" \
+    -v mig_drill_office_delete="$MIG_DRILL_OFFICE_DELETE" \
+    -v rollback_drill_office_delete="$RB_DRILL_OFFICE_DELETE" -v has_drill_office_delete="$HAS_DRILL_OFFICE_DELETE" \
+    -v mig_saas_platform_super="$MIG_SAAS_PLATFORM_SUPER" \
+    -v rollback_saas_platform_super="$RB_SAAS_PLATFORM_SUPER" -v has_saas_platform_super="$HAS_SAAS_PLATFORM_SUPER" \
     -f "$file" >"$out" 2>"$err"
   rc=$?
 
@@ -444,6 +461,63 @@ else
   fail "$name :: file not found"
 fi
 
+# Task D-1 (criterion 13): the office deletion migration and its rollback
+# script. The rehearsals roll it back first of all (sql/inc/roll_back_later.sql)
+# and sql/96_office_delete_rollback.sql runs both inside a transaction, so
+# transaction control in either stops every rehearsal.
+ready_office_delete=1
+for need in "$MIG_DRILL_OFFICE_DELETE" "$RB_DRILL_OFFICE_DELETE"; do
+  what="[D-1 c13] supabase/${need#"$SUPA"/} exists and contains no transaction control"
+  if [ ! -f "$need" ]; then
+    fail "$what :: file not found"
+    ready_office_delete=0
+  elif [ "$have_python" -eq 0 ] || has_txn_control "$need" || ! python3 "$SPLITTER" txn-control "$need" >/dev/null 2>&1; then
+    fail "$what :: $(python3 "$SPLITTER" txn-control "$need" 2>&1 | head -n 3 | tr '\n' ';')"
+    ready=0
+    ready_members=0
+    ready_office_delete=0
+  else
+    pass "$what"
+  fi
+done
+
+# Task D-2 (criterion 8): the reusable migration that lets a platform
+# administrator delete an organization, and its rollback script, which the
+# rehearsals run first of all. A missing file stops only its own rehearsal.
+ready_platform_super=1
+for need in "$MIG_SAAS_PLATFORM_SUPER" "$RB_SAAS_PLATFORM_SUPER"; do
+  what="[D-2 c8] supabase/${need#"$SUPA"/} exists and contains no transaction control"
+  if [ ! -f "$need" ]; then
+    fail "$what :: file not found"
+    ready_platform_super=0
+  elif [ "$have_python" -eq 0 ] || has_txn_control "$need" || ! python3 "$SPLITTER" txn-control "$need" >/dev/null 2>&1; then
+    fail "$what :: $(python3 "$SPLITTER" txn-control "$need" 2>&1 | head -n 3 | tr '\n' ';')"
+    ready=0
+    ready_members=0
+    ready_platform_super=0
+  else
+    pass "$what"
+  fi
+done
+# The same list as above without is_founding: criterion 3 makes the migration
+# refuse the founding organization, and that column is how one is recognised.
+# That the migration works where there is no such column is tried on the
+# foundation alone (core/platform_super_core.sql, local.sh).
+name="[D-2] saas_platform_super names no Drill table, role, function or bucket in its code"
+if [ -f "$MIG_SAAS_PLATFORM_SUPER" ]; then
+  hits="$(sed -e 's/--.*$//' "$MIG_SAAS_PLATFORM_SUPER" \
+    | grep -n -E -i '(^|[^a-z_])(boreholes|pipe_records|drilling_events|shift_logs|profiles|super_admins|is_admin|is_reviewer|handle_new_user|drilling[-_]photos|created_by|deactivated_by_ban)([^a-z_]|$)' || true)"
+  roles="$(sed -e 's/--.*$//' "$MIG_SAAS_PLATFORM_SUPER" \
+    | grep -n -E '(Driller|Data Logger|Supervisor|Administrator)' || true)"
+  if [ -z "$hits$roles" ]; then
+    pass "$name"
+  else
+    fail "$name :: $(printf '%s\n%s' "$hits" "$roles" | grep -v '^$' | head -n 5 | tr '\n' ';')"
+  fi
+else
+  fail "$name :: file not found"
+fi
+
 # P2-1 criterion 4: the last-administrator rule with two real sessions
 # (lib/members_concurrency.py says how). What it creates is committed and
 # deleted again; its last line says whether the database is as it was.
@@ -465,6 +539,55 @@ members_concurrency() {
   # The tool's own check, nine cases, the last seat (P3-1), its end and the cleanup.
   if [ "$n" -ne 13 ] || [ -s "$err" ]; then
     fail "[harness] concurrency: lib/members_concurrency.py printed its thirteen lines and nothing else :: $n line(s); $(head -n 1 "$err" | cut -c 1-200)"
+  fi
+}
+
+# D-1 criterion 8 (RF-274): an office delete or restore that waited for a row
+# is decided by the grant and the access level as they are once it has it, with
+# real sessions (lib/office_concurrency.py says how). Committed and deleted
+# again, as above; its last line says whether anything is left.
+office_concurrency() {
+  local out="$TMP/oconc.out" err="$TMP/oconc.err" line n=0
+  if [ "$have_python" -eq 0 ]; then
+    fail "[D-1 c8] office delete and restore under concurrency :: not checked, python3 is not on PATH"
+    return
+  fi
+  python3 "$HERE/lib/office_concurrency.py" >"$out" 2>"$err"
+  while IFS= read -r line; do
+    case "$line" in
+      "ok	"*)   n=$((n + 1)); pass "${line#ok	}" ;;
+      "FAIL	"*) n=$((n + 1)); fail "${line#FAIL	}" ;;
+      "")       ;;
+      *)        echo "# office_concurrency.py: $line" ;;
+    esac
+  done <"$out"
+  # The fixture, fifty-two cases and the cleanup.
+  if [ "$n" -ne 54 ] || [ -s "$err" ]; then
+    fail "[harness] office concurrency: lib/office_concurrency.py printed its fifty-four lines and nothing else :: $n line(s); $(head -n 1 "$err" | cut -c 1-200)"
+  fi
+}
+
+# D-2 (criteria 1 to 6 and 8): deletes, restores, record writes and member
+# changes of one organization at the same moment, with real sessions
+# (lib/company_concurrency.py says how). Committed and deleted again, as above.
+company_concurrency() {
+  local out="$TMP/cconc.out" err="$TMP/cconc.err" line n=0
+  if [ "$have_python" -eq 0 ] || [ ! -f "$RB_SAAS_PLATFORM_SUPER" ]; then
+    fail "[D-2] deleting and restoring an organization under concurrency :: not checked, python3 is not on PATH or the rollback script is missing"
+    return
+  fi
+  python3 "$HERE/lib/company_concurrency.py" "$RB_SAAS_PLATFORM_SUPER" >"$out" 2>"$err"
+  while IFS= read -r line; do
+    case "$line" in
+      "ok	"*)   n=$((n + 1)); pass "${line#ok	}" ;;
+      "FAIL	"*) n=$((n + 1)); fail "${line#FAIL	}" ;;
+      "")       ;;
+      *)        echo "# company_concurrency.py: $line" ;;
+    esac
+  done <"$out"
+  # The fixture, thirty-three cases and the cleanup.
+  if [ "$n" -ne 35 ] || [ -s "$err" ]; then
+    fail "[harness] company concurrency: lib/company_concurrency.py printed its thirty-five lines and nothing else :: $n line(s); $(head -n 1 "$err" | cut -c 1-200)"
   fi
 }
 
@@ -826,6 +949,29 @@ for f in "$HERE"/sql/[0-9]*.sql; do
         fail "[P2-1] second application of the member migrations not tried :: see the checks above"
       fi
       ;;
+    96_office_delete_rollback.sql)
+      if [ "$ready" -eq 1 ] && [ "$ready_office_delete" -eq 1 ]; then
+        run_file "$f"
+      else
+        fail "[D-1 c13] second application and rollback of drill_office_delete not tried :: the migration or its rollback script is missing or contains transaction control, see the checks above"
+      fi
+      ;;
+    # D-1, validation: the same stories with the migration, after its rollback
+    # and with it applied again. It runs both scripts inside its transaction too.
+    97_office_delete_as_before.sql)
+      if [ "$ready" -eq 1 ] && [ "$ready_office_delete" -eq 1 ]; then
+        run_file "$f"
+      else
+        fail "[D-1 c10][c12] the installed builds' writes compared with and without drill_office_delete not tried :: the migration or its rollback script is missing or contains transaction control, see the checks above"
+      fi
+      ;;
+    98_platform_super_rollback.sql)
+      if [ "$ready" -eq 1 ] && [ "$ready_platform_super" -eq 1 ]; then
+        run_file "$f"
+      else
+        fail "[D-2 c8] second application and rollback of saas_platform_super not tried :: the migration or its rollback script is missing or contains transaction control, see the checks above"
+      fi
+      ;;
     *) run_file "$f" ;;
   esac
 done
@@ -833,6 +979,10 @@ done
 # 6. P2-1 criterion 4. Last, and outside any test file: it needs two sessions
 #    and committed rows, which it removes.
 members_concurrency
+# D-1 criterion 8, for the same reason.
+office_concurrency
+# D-2, for the same reason.
+company_concurrency
 
 echo "# ${LABEL}total: $total checks, $passed passed, $failed failed"
 [ "$failed" -eq 0 ]

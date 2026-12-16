@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, RefreshCw, RotateCcw, UserPlus, UserX } from 'lucide-react';
 import { saas } from './saas';
+import { fetchSuperAdminIds } from './adminApi';
 import type { Member } from '../saas/api';
 import { askConfirm } from '../saas/confirm';
 import { BrandMark } from '../ui/Brand';
@@ -154,12 +155,17 @@ export function CrewView({
   onBack: () => void;
 }) {
   const [crew, setCrew] = useState<Member[] | null>(null);
+  // Who holds the Super Administrator grant. Shown, never changed here: the
+  // platform administrator gives and takes it.
+  const [superAdmins, setSuperAdmins] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setBusy(true);
+    // A failed read marks nobody and must not hide the crew itself.
+    fetchSuperAdminIds(orgId).then(setSuperAdmins).catch(() => setSuperAdmins(new Set()));
     saas.listMembers(orgId)
       .then((c) => { setCrew(c); setError(null); })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)))
@@ -290,6 +296,12 @@ export function CrewView({
                         {ROLES.map((r) => <option key={r}>{r}</option>)}
                       </select>
                     )}
+                    {superAdmins.has(m.id) && m.role === 'Administrator' && m.status === 'active' && (
+                      // Not upper-cased by CSS: the row must read "Super Administrator" as written.
+                      <span className="ml-2 px-2 py-0.5 rounded-lg bg-brand-50 border border-brand-300 text-brand-700 text-[10px] font-bold whitespace-nowrap">
+                        Super Administrator
+                      </span>
+                    )}
                   </td>
                   <td className="p-3 whitespace-nowrap">{m.badgeNumber || '—'}</td>
                   <td className="p-3">{m.records}</td>
@@ -332,6 +344,8 @@ export function CrewView({
           Someone who has logged work is disabled rather than deleted: their pipe
           records name them. Disabling is reversible. Neither changes the
           person&apos;s account or password, or their place in any other organization.
+          A Super Administrator may also delete and restore pipe records and events
+          from the office; that mark is given and taken by BoreRecord, not here.
         </p>
       </div>
     </div>

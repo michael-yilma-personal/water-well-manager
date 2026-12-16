@@ -35,6 +35,14 @@ export type AuditEntry = {
   details: unknown;
 };
 
+export type DeletedOrganization = {
+  orgId: string;
+  deletedAt: string;
+  // Null when that account is gone.
+  deletedByEmail: string | null;
+  reason: string;
+};
+
 // `adminRole` is the application's name for an organization's administrator role.
 type Deps = { getClient: () => SupabaseClient | null; fetch: typeof fetch; functionsUrl: string; apiKey: string; adminRole: string };
 
@@ -65,6 +73,10 @@ export function createPlatformApi(deps: Deps) {
     // Only `true` is a yes; an error rejects.
     isPlatformAdmin: async () => (await rpc<boolean | null>('is_platform_admin')) === true,
 
+    /** Whether the caller may also delete and restore organizations. Only `true` is a yes; an error rejects. */
+    isPlatformSuperAdmin: async () => (await rpc<boolean | null>('is_platform_super_admin')) === true,
+
+    /** Every organization, the deleted ones included. */
     async listOrganizations(): Promise<Organization[]> {
       const rows = await rpc<Record<string, never>[] | null>('platform_organizations');
       return (rows ?? []).map((r) => ({
@@ -103,6 +115,31 @@ export function createPlatformApi(deps: Deps) {
     /** `args` as the database function takes them: ends_at, plan, max_users, features, notes. */
     updateSubscription: (orgId: string, action: string, args: Record<string, unknown> = {}) =>
       rpc<unknown>('platform_update_subscription', { p_org: orgId, p_action: action, p_args: args }),
+
+    /** Locks the organization out and keeps everything it has. The reason is for platform administrators only. */
+    async deleteOrganization(orgId: string, reason: string): Promise<void> {
+      await rpc<null>('platform_delete_organization', { p_org: orgId, p_reason: reason });
+    },
+
+    async restoreOrganization(orgId: string): Promise<void> {
+      await rpc<null>('platform_restore_organization', { p_org: orgId });
+    },
+
+    async listDeletedOrganizations(): Promise<DeletedOrganization[]> {
+      const rows = await rpc<Record<string, never>[] | null>('platform_deleted_organizations');
+      return (rows ?? []).map((r) => ({
+        orgId: r.org_id, deletedAt: r.deleted_at, deletedByEmail: r.deleted_by_email, reason: r.reason,
+      }));
+    },
+
+    /** The user ids holding the "super" grant on top of the administrator role in the organization. */
+    superAdmins: async (orgId: string): Promise<string[]> =>
+      (await rpc<string[] | null>('platform_super_admins', { p_org: orgId })) ?? [],
+
+    /** Gives (`true`) or takes (`false`) the grant; the target must be an active administrator. */
+    async setSuperAdmin(orgId: string, userId: string, value: boolean): Promise<void> {
+      await rpc<null>('platform_set_super_admin', { p_org: orgId, p_user: userId, p_super: value });
+    },
 
     /** The organization's first administrator: 'created' with the password given, or 'invited' for an existing account. */
     async addFirstAdmin(orgId: string, input: { email: string; name: string; password: string }): Promise<{ id: string; outcome: string }> {

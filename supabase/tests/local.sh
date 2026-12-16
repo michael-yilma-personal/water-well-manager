@@ -130,6 +130,37 @@
 #             must be exactly what it was before it; applied to the
 #             foundation alone in the core phase. saas_platform_audit (P4-5,
 #             checks named [P4-5 ...]) likewise, just after it.
+#   office deletion (task D-1; checks named [D-1 ...])
+#             drill_office_delete is Drill's newest migration. In the upgrade
+#             phase it is applied last, on top of the legacy data: the two new
+#             columns must be null on every existing row, modified_at must not
+#             move (or every device would download everything again), no
+#             existing policy or table grant may change, and the only policies
+#             and grants that appear are those of the new super_admins table,
+#             whose policies are for SELECT alone (criteria 2 and 12), and a
+#             second application must change nothing. The whole suite then
+#             runs with it applied (sql/61_office_delete.sql,
+#             sql/62_super_admins.sql, sql/96_office_delete_rollback.sql), and
+#             with it lib/office_concurrency.py, which run.sh calls after
+#             lib/members_concurrency.py: an office delete or restore that
+#             waits for a row while the caller's right ends (criterion 8).
+#             It is rolled back first, where the catalog must be exactly what
+#             it was before it (criterion 13). It is not part of the core phase:
+#             the foundation alone has no records.
+#   deleting an organization (task D-2; checks named [D-2 ...])
+#             saas_platform_super is the newest migration of all. In the
+#             upgrade phase it is applied last: every platform administrator
+#             that existed starts without the super level, no row of another
+#             table is written, no existing policy or grant changes and none
+#             appears but the service role's on the new table (criteria 1, 6 and 8), a second application changes
+#             nothing. The whole suite then runs with it
+#             (sql/67_company_delete.sql, sql/98_platform_super_rollback.sql).
+#             With it runs lib/company_concurrency.py, which run.sh calls
+#             last: deletes, restores, uploads and member changes of one
+#             organization at the same moment, with real sessions.
+#             It is rolled back first of all, where the catalog, org_access()
+#             included, must be exactly what it was. In the core phase it is
+#             applied to the foundation alone (core/platform_super_core.sql).
 #
 # Output and exit status are as for run.sh: one line per check, a total,
 # non-zero when anything failed.
@@ -175,6 +206,12 @@ RB_SAAS_PLATFORM="$SUPA/rollback/$(basename "$MIG_SAAS_PLATFORM")"
 MIG_SAAS_PLATFORM_AUDIT="$(ls "$MIGRATIONS"/*_saas_platform_audit.sql 2>/dev/null | head -n 1)"
 MIG_SAAS_PLATFORM_AUDIT="${MIG_SAAS_PLATFORM_AUDIT:-$MIGRATIONS/<timestamp>_saas_platform_audit.sql}"
 RB_SAAS_PLATFORM_AUDIT="$SUPA/rollback/$(basename "$MIG_SAAS_PLATFORM_AUDIT")"
+# Task D-1: office deletion of records. The file names are the task's.
+MIG_DRILL_OFFICE_DELETE="$MIGRATIONS/20261213000000_drill_office_delete.sql"
+RB_DRILL_OFFICE_DELETE="$SUPA/rollback/20261213000000_drill_office_delete.sql"
+# Task D-2: deleting an organization. The file names are the task's.
+MIG_SAAS_PLATFORM_SUPER="$MIGRATIONS/20261215000000_saas_platform_super.sql"
+RB_SAAS_PLATFORM_SUPER="$SUPA/rollback/20261215000000_saas_platform_super.sql"
 
 for tool in initdb pg_ctl postgres psql python3; do
   command -v "$tool" >/dev/null 2>&1 || { echo "local.sh: $tool is not on PATH (brew install postgresql@17)." >&2; exit 2; }
@@ -272,14 +309,21 @@ apply() {
 # migrations goes before the foundation's tables can (P3-1: subscriptions
 # reference organizations). A failure shows in the saas_core rollback after it.
 # P4-1: the platform functions read the subscriptions, so they go first.
+# D-2: the deletion of organizations is newer than all of them.
 undo_later() {
+  [ ! -f "$RB_SAAS_PLATFORM_SUPER" ] || apply "$1" "$RB_SAAS_PLATFORM_SUPER" || true
   [ ! -f "$RB_SAAS_PLATFORM_AUDIT" ] || apply "$1" "$RB_SAAS_PLATFORM_AUDIT" || true
   [ ! -f "$RB_SAAS_PLATFORM" ] || apply "$1" "$RB_SAAS_PLATFORM" || true
   [ ! -f "$RB_SAAS_SUBSCRIPTIONS" ] || apply "$1" "$RB_SAAS_SUBSCRIPTIONS" || true
 }
 # P3-2: and Drill's use of them goes before the Drill tenancy rollback is
 # tried (newest first). A failure shows in the tenancy rollback after it.
-undo_drill_later() { [ ! -f "$RB_DRILL_SUBSCRIPTIONS" ] || apply "$1" "$RB_DRILL_SUBSCRIPTIONS" || true; }
+# D-1: and office deletion, Drill's newest, before that.
+undo_drill_later() {
+  [ ! -f "$RB_SAAS_PLATFORM_SUPER" ] || apply "$1" "$RB_SAAS_PLATFORM_SUPER" || true
+  [ ! -f "$RB_DRILL_OFFICE_DELETE" ] || apply "$1" "$RB_DRILL_OFFICE_DELETE" || true
+  [ ! -f "$RB_DRILL_SUBSCRIPTIONS" ] || apply "$1" "$RB_DRILL_SUBSCRIPTIONS" || true
+}
 first_error() { grep -m 1 -E 'ERROR|FATAL|error' "$WORK/apply.err" | sed 's/^psql:[^ ]* //'; }
 
 apply_checked() {
@@ -307,6 +351,17 @@ all_migrations() {
 
 snapshot() { psql -X -q -At -v ON_ERROR_STOP=1 -d "$1" -f "$HERE/lib/snapshot.sql" >"$2" 2>"$WORK/snap.err"; }
 touched()  { psql -X -q -At -v ON_ERROR_STOP=1 -d "$1" -f "$HERE/upgrade/modified_at_digest.sql" >"$2" 2>"$WORK/touched.err"; }
+# Every row of the tables an organization and its people live in, each with the
+# place of its version, so that a row written again shows (D-2).
+org_rows() {
+  psql -X -q -At -v ON_ERROR_STOP=1 -d "$1" >"$2" 2>"$WORK/digest.err" -c "
+    select 'organizations', id, ctid from public.organizations union all
+    select 'memberships', user_id, ctid from public.memberships union all
+    select 'subscriptions', org_id, ctid from public.subscriptions union all
+    select 'profiles', id, ctid from public.profiles union all
+    select 'boreholes', id, ctid from public.boreholes union all
+    select 'pipe_records', id, ctid from public.pipe_records order by 1, 2, 3"
+}
 digest()   { psql -X -q -At -v ON_ERROR_STOP=1 -d "$1" -f "$HERE/upgrade/data_digest.sql" >"$2" 2>"$WORK/digest.err"; }
 
 # Compare one section of two snapshots.
@@ -356,7 +411,7 @@ phase_fresh() {
 # --- upgrade: legacy data first, then the tenancy migrations, then rollback ---
 
 phase_upgrade() {
-  local world="$1" db="upgrade_$1" f d s tbl what migrated rolled_back members_saas members_drill subscriptions drill_subscriptions platform platform_audit
+  local world="$1" db="upgrade_$1" f d s tbl what migrated rolled_back members_saas members_drill subscriptions drill_subscriptions platform platform_audit office_delete platform_super
   PHASE="$world, upgrade"
   new_db "$db"
   load_stub "$db" "$world" || fail "[harness] the Supabase stand-in loads :: $(first_error)"
@@ -440,6 +495,142 @@ phase_upgrade() {
   snapshot "$db" "$WORK/snap.p45" || fail "[harness] catalog snapshot before saas_platform_audit :: $(head -n 1 "$WORK/snap.err")"
   platform_audit=0
   apply_checked "$db" "$MIG_SAAS_PLATFORM_AUDIT" "[P4-5] saas_platform_audit applies on top of existing data" && platform_audit=1
+  # Task D-1 (criteria 12 and 13): drill_office_delete last of all, with the
+  # catalog and every row's modified_at as they were just before it.
+  rm -f "$WORK"/snap.d1 "$WORK"/snap.d1a "$WORK"/snap.d1b "$WORK"/snap.d1rb "$WORK"/touched.d1 "$WORK"/touched.d1a
+  snapshot "$db" "$WORK/snap.d1" || fail "[harness] catalog snapshot before drill_office_delete :: $(head -n 1 "$WORK/snap.err")"
+  touched "$db" "$WORK/touched.d1" || fail "[harness] modified_at digest before drill_office_delete :: $(head -n 1 "$WORK/touched.err")"
+  office_delete=0
+  apply_checked "$db" "$MIG_DRILL_OFFICE_DELETE" "[D-1 c13] drill_office_delete applies on top of existing data" && office_delete=1
+  if [ "$office_delete" -eq 1 ]; then
+    for tbl in pipe_records drilling_events; do
+      what="[D-1 c13] on existing data, deleted_by and delete_reason are null on every row of $tbl (and there are rows)"
+      if [ "$(psql -X -q -At -d "$db" -c "select (count(*) > 0 and bool_and(deleted_by is null and delete_reason is null))::int from public.$tbl" 2>"$WORK/apply.err")" = "1" ]; then
+        pass "$what"
+      else
+        fail "$what :: $(first_error)"
+      fi
+      what="[D-1 c13] the migration left modified_at untouched on every existing row of $tbl"
+      if [ -s "$WORK/touched.d1" ] && touched "$db" "$WORK/touched.d1a" \
+         && [ "$(grep "^$tbl|" "$WORK/touched.d1")" = "$(grep "^$tbl|" "$WORK/touched.d1a")" ] && grep -q "^$tbl|[1-9]" "$WORK/touched.d1"; then
+        pass "$what"
+      else
+        fail "$what :: before $(grep "^$tbl|" "$WORK/touched.d1" 2>/dev/null), after $(grep "^$tbl|" "$WORK/touched.d1a" 2>/dev/null)"
+      fi
+    done
+    snapshot "$db" "$WORK/snap.d1a" || fail "[harness] catalog snapshot after drill_office_delete :: $(head -n 1 "$WORK/snap.err")"
+    # Criterion 12: "No DELETE grant or policy appears on the record tables.
+    # No existing policy is widened." Criterion 2: through the API nobody
+    # inserts, updates or deletes a row of super_admins. So: every policy and
+    # grant that existed is still there, letter for letter; what is new is on
+    # public.super_admins and nowhere else; and its policies are for SELECT.
+    what="[D-1 c12] every policy that existed before drill_office_delete is unchanged by it"
+    d="$(comm -23 <(grep '^policies|' "$WORK/snap.d1" | LC_ALL=C sort) <(grep '^policies|' "$WORK/snap.d1a" | LC_ALL=C sort))"
+    if [ ! -s "$WORK/snap.d1" ] || [ ! -s "$WORK/snap.d1a" ]; then
+      fail "$what :: not checked, a snapshot is missing or empty"
+    elif [ -z "$d" ]; then
+      pass "$what"
+    else
+      fail "$what :: changed or dropped: $(printf '%s' "$d" | head -n 3 | cut -c 1-200 | tr '\n' ';')"
+    fi
+    what="[D-1 c2][D-1 c12] the only policies drill_office_delete adds are on public.super_admins, and they are for SELECT (none for INSERT, UPDATE, DELETE or ALL)"
+    d="$(comm -13 <(grep '^policies|' "$WORK/snap.d1" | LC_ALL=C sort) <(grep '^policies|' "$WORK/snap.d1a" | LC_ALL=C sort) | grep -Ev '^policies\|public\.super_admins\.[^|]*\|(PERMISSIVE|RESTRICTIVE)\|SELECT(\||$)')"
+    if [ ! -s "$WORK/snap.d1" ] || [ ! -s "$WORK/snap.d1a" ]; then
+      fail "$what :: not checked, a snapshot is missing or empty"
+    elif [ -z "$d" ]; then
+      pass "$what"
+    else
+      fail "$what :: added: $(printf '%s' "$d" | head -n 3 | cut -c 1-200 | tr '\n' ';')"
+    fi
+    for s in grants column_grants; do
+      what="[D-1 c12] drill_office_delete leaves the table $s of the API roles on every existing table exactly as they were, and adds some on public.super_admins only"
+      if [ ! -s "$WORK/snap.d1" ] || [ ! -s "$WORK/snap.d1a" ]; then
+        fail "$what :: not checked, a snapshot is missing or empty"
+      else
+        d="$(diff <(grep "^$s|" "$WORK/snap.d1") <(grep "^$s|" "$WORK/snap.d1a" | grep -Ev "^$s\|public\.super_admins[.|]"))"
+        if [ -z "$d" ]; then
+          pass "$what"
+        else
+          fail "$what :: $(printf '%s' "$d" | grep '^[<>]' | head -n 4 | cut -c 1-300 | tr '\n' ';')"
+        fi
+      fi
+    done
+    if apply_checked "$db" "$MIG_DRILL_OFFICE_DELETE" "[D-1 c13] drill_office_delete applies a second time without error"; then
+      snapshot "$db" "$WORK/snap.d1b" || fail "[harness] catalog snapshot after the second application :: $(head -n 1 "$WORK/snap.err")"
+      for s in $SECTIONS; do
+        same_section "$s" "$WORK/snap.d1a" "$WORK/snap.d1b" "[D-1 c13] a second application of drill_office_delete leaves the $s unchanged"
+      done
+    else
+      fail "[D-1 c13] a second application of drill_office_delete leaves the catalog unchanged :: not checked"
+    fi
+  else
+    fail "[D-1 c12][c13] drill_office_delete on existing data: null columns, modified_at, policies, grants, second application :: not checked, the migration did not apply"
+  fi
+
+  # Task D-2 (criteria 1, 6 and 8): saas_platform_super last of all, on a
+  # database that already has a platform administrator (the fixtures add
+  # theirs later), with the catalog and the rows as they were just before it.
+  rm -f "$WORK"/snap.d2 "$WORK"/snap.d2a "$WORK"/snap.d2b "$WORK"/snap.d2rb "$WORK"/digest.d2 "$WORK"/digest.d2a
+  psql -X -q -v ON_ERROR_STOP=1 -d "$db" -c "insert into public.platform_admins (user_id) select id from auth.users order by id limit 1 on conflict do nothing" >/dev/null 2>"$WORK/apply.err" \
+    || fail "[harness] a platform administrator before saas_platform_super :: $(first_error)"
+  snapshot "$db" "$WORK/snap.d2" || fail "[harness] catalog snapshot before saas_platform_super :: $(head -n 1 "$WORK/snap.err")"
+  org_rows "$db" "$WORK/digest.d2" || fail "[harness] row digest before saas_platform_super :: $(head -n 1 "$WORK/digest.err")"
+  platform_super=0
+  apply_checked "$db" "$MIG_SAAS_PLATFORM_SUPER" "[D-2 c8] saas_platform_super applies on top of existing data" && platform_super=1
+  if [ "$platform_super" -eq 1 ]; then
+    what="[D-2 c1] every platform administrator that existed starts without the super level (and there is one)"
+    if [ "$(psql -X -q -At -d "$db" -c "select (count(*) > 0 and bool_and(not is_super))::int from public.platform_admins" 2>"$WORK/apply.err")" = "1" ]; then
+      pass "$what"
+    else
+      fail "$what :: $(first_error)"
+    fi
+    what="[D-2 c2][c8] the migration deletes no organization and writes no row of an existing table"
+    if org_rows "$db" "$WORK/digest.d2a" && [ -s "$WORK/digest.d2" ] && cmp -s "$WORK/digest.d2" "$WORK/digest.d2a" \
+       && [ "$(psql -X -q -At -d "$db" -c "select count(*) from public.organization_deletions" 2>/dev/null)" = "0" ]; then
+      pass "$what"
+    else
+      fail "$what :: $(diff "$WORK/digest.d2" "$WORK/digest.d2a" 2>&1 | head -n 4 | tr '\n' ';')"
+    fi
+    snapshot "$db" "$WORK/snap.d2a" || fail "[harness] catalog snapshot after saas_platform_super :: $(head -n 1 "$WORK/snap.err")"
+    # Criterion 8: "no existing policy or grant widened". Criterion 6: nobody
+    # reaches organization_deletions through the API. So none is changed, and
+    # none is added but the service role's on the new table (Phase 1,
+    # criterion 25: it holds ALL on every table).
+    for s in policies column_grants triggers; do
+      same_section "$s" "$WORK/snap.d2" "$WORK/snap.d2a" "[D-2 c6][c8] saas_platform_super changes no $s, and adds none"
+    done
+    what="[D-2 c6][c8] saas_platform_super leaves the table grants of the API roles on every existing table exactly as they were, and adds none but the service role's on organization_deletions"
+    if [ ! -s "$WORK/snap.d2" ] || [ ! -s "$WORK/snap.d2a" ]; then
+      fail "$what :: not checked, a snapshot is missing or empty"
+    else
+      d="$(diff <(grep '^grants|' "$WORK/snap.d2") <(grep '^grants|' "$WORK/snap.d2a" | grep -v '^grants|public\.organization_deletions|service_role|'))"
+      if [ -z "$d" ]; then
+        pass "$what"
+      else
+        fail "$what :: $(printf '%s' "$d" | grep '^[<>]' | head -n 4 | cut -c 1-300 | tr '\n' ';')"
+      fi
+    fi
+    what="[D-2 c4][c8] the only function that existed and is changed by saas_platform_super is org_access(uuid), and who may call it is unchanged"
+    d="$(comm -23 <(grep '^functions|' "$WORK/snap.d2" | LC_ALL=C sort) <(grep '^functions|' "$WORK/snap.d2a" | LC_ALL=C sort))"
+    if [ ! -s "$WORK/snap.d2" ] || [ ! -s "$WORK/snap.d2a" ]; then
+      fail "$what :: not checked, a snapshot is missing or empty"
+    elif [ "$(printf '%s\n' "$d" | grep -c .)" = "1" ] && printf '%s' "$d" | grep -q 'org_access(uuid)' \
+         && [ "$(printf '%s' "$d" | sed 's/|body=[^|]*//')" = "$(grep '^functions|' "$WORK/snap.d2a" | grep 'org_access(uuid)' | sed 's/|body=[^|]*//')" ]; then
+      pass "$what"
+    else
+      fail "$what :: changed or dropped: $(printf '%s' "$d" | head -n 3 | cut -c 1-250 | tr '\n' ';')"
+    fi
+    if apply_checked "$db" "$MIG_SAAS_PLATFORM_SUPER" "[D-2 c8] saas_platform_super applies a second time without error"; then
+      snapshot "$db" "$WORK/snap.d2b" || fail "[harness] catalog snapshot after the second application :: $(head -n 1 "$WORK/snap.err")"
+      for s in $SECTIONS; do
+        same_section "$s" "$WORK/snap.d2a" "$WORK/snap.d2b" "[D-2 c8] a second application of saas_platform_super leaves the $s unchanged"
+      done
+    else
+      fail "[D-2 c8] a second application of saas_platform_super leaves the catalog unchanged :: not checked"
+    fi
+  else
+    fail "[D-2 c1][c6][c8] saas_platform_super on existing data: the super level, rows, policies, grants, functions, second application :: not checked, the migration did not apply"
+  fi
 
   # The whole suite again, now with the legacy data underneath it.
   PHASE="$world, upgrade, full suite"
@@ -450,6 +641,35 @@ phase_upgrade() {
   # one before the reusable one. What follows (criterion 14) then compares
   # with the pre-tenancy database, so anything they leave behind shows there.
   # P3-1: newest first. What it leaves behind shows in criterion 14 below.
+  # D-2 criterion 8: the deletion of organizations is the newest, so it goes
+  # first of all.
+  if [ "$platform_super" -eq 1 ] && apply_checked "$db" "$RB_SAAS_PLATFORM_SUPER" "[D-2 c8] the saas_platform_super rollback script runs on the migrated database with its data"; then
+    snapshot "$db" "$WORK/snap.d2rb"
+    for s in $SECTIONS; do
+      same_section "$s" "$WORK/snap.d2" "$WORK/snap.d2rb" "[D-2 c8] after the saas_platform_super rollback the $s are exactly what they were (org_access() too)"
+    done
+  else
+    fail "[D-2 c8] the saas_platform_super rollback restores the catalog exactly :: not run, saas_platform_super or its rollback did not apply"
+  fi
+  psql -X -q -d "$db" -c "delete from public.platform_admins" >/dev/null 2>&1
+  # D-1 criterion 13: office deletion is the newest but one, so it goes next.
+  if [ "$office_delete" -eq 1 ] && apply_checked "$db" "$RB_DRILL_OFFICE_DELETE" "[D-1 c13] the drill_office_delete rollback script runs on the migrated database with its data"; then
+    snapshot "$db" "$WORK/snap.d1rb"
+    for s in $SECTIONS; do
+      same_section "$s" "$WORK/snap.d1" "$WORK/snap.d1rb" "[D-1 c13] after the drill_office_delete rollback the $s are exactly what they were"
+    done
+    for tbl in pipe_records drilling_events; do
+      what="[D-1 c13] the drill_office_delete rollback left modified_at untouched on every existing row of $tbl"
+      if [ -s "$WORK/touched.d1" ] && touched "$db" "$WORK/touched.d1a" \
+         && [ "$(grep "^$tbl|" "$WORK/touched.d1")" = "$(grep "^$tbl|" "$WORK/touched.d1a")" ]; then
+        pass "$what"
+      else
+        fail "$what :: before $(grep "^$tbl|" "$WORK/touched.d1" 2>/dev/null), after $(grep "^$tbl|" "$WORK/touched.d1a" 2>/dev/null)"
+      fi
+    done
+  else
+    fail "[D-1 c13] the drill_office_delete rollback restores the catalog exactly :: not run, drill_office_delete or its rollback did not apply"
+  fi
   if [ "$platform_audit" -eq 1 ] && apply_checked "$db" "$RB_SAAS_PLATFORM_AUDIT" "[P4-5] the saas_platform_audit rollback script runs on the migrated database with its data"; then
     snapshot "$db" "$WORK/snap.p45rb"
     for s in $SECTIONS; do
@@ -1809,14 +2029,31 @@ fi
 
 # --- core, subscriptions: saas_subscriptions on the foundation alone (P3-1) -----
 
+# D-2: deleting an organization needs nothing of Drill's.
+platform_super_core() {
+  snapshot core "$WORK/core.d2"
+  if apply_checked core "$MIG_SAAS_PLATFORM_SUPER" "[D-2] saas_platform_super applies to a database with the foundation alone and nothing of Drill's"; then
+    suite core "$HERE/core/platform_super_core.sql"
+    if apply_checked core "$RB_SAAS_PLATFORM_SUPER" "[D-2 c8] the saas_platform_super rollback script runs on the foundation alone"; then
+      snapshot core "$WORK/core.d2rb"
+      for s in $SECTIONS; do
+        same_section "$s" "$WORK/core.d2" "$WORK/core.d2rb" "[D-2 c8] after the saas_platform_super rollback, the foundation's $s are what they were"
+      done
+    fi
+  else
+    fail "[D-2] deleting and restoring an organization on the foundation alone :: not checked, saas_platform_super did not apply"
+  fi
+}
+
 PHASE="core, subscriptions"
 apply core "$MIG_SAAS_MEMBERS" || fail "[harness] saas_members applies to the foundation again :: $(first_error)"
 if apply_checked core "$MIG_SAAS_SUBSCRIPTIONS" "[P3-1] saas_subscriptions applies to a database with the foundation alone and nothing of Drill's"; then
   # P4-1: and saas_platform on top of that, rolled back first.
   if apply_checked core "$MIG_SAAS_PLATFORM" "[P4-1 c7] saas_platform applies to a database with the foundation alone and nothing of Drill's"; then
     # P4-5: and saas_platform_audit on top, rolled back first.
+    # D-2: and saas_platform_super on top of that, rolled back first.
     apply_checked core "$MIG_SAAS_PLATFORM_AUDIT" "[P4-5] saas_platform_audit applies to a database with the foundation alone and nothing of Drill's" \
-      && apply_checked core "$RB_SAAS_PLATFORM_AUDIT" "[P4-5] the saas_platform_audit rollback script runs on the foundation alone"
+      && { platform_super_core || true; } && apply_checked core "$RB_SAAS_PLATFORM_AUDIT" "[P4-5] the saas_platform_audit rollback script runs on the foundation alone"
     apply_checked core "$RB_SAAS_PLATFORM" "[P4-1 c7] the saas_platform rollback script runs on the foundation alone"
   else
     fail "[P4-1 c7] the saas_platform rollback script runs on the foundation alone :: not run, saas_platform did not apply"
