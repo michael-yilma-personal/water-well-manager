@@ -62,8 +62,8 @@ def sweep(url, name, sign_in=None):
             page.fill('input[type="password"]', sign_in[1])
             page.get_by_role('button', name=sign_in[2]).click()
             page.wait_for_timeout(5000)
-        elif 'link this device' in page.inner_text('body').lower():
-            page.get_by_role('button', name='Work offline for now').click()
+        elif 'sign in once on this phone' in page.inner_text('body').lower():
+            page.get_by_role('button', name='Continue without signing in').click()
             page.wait_for_timeout(2500)
 
         for w in range(320, 1460, 20):

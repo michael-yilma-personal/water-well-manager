@@ -137,6 +137,8 @@ export interface DrillingEvent {
   details: {
     fuelLiters?: number;
     fuelCost?: number;
+    /** ISO 4217 code; absent on a cost saved before 1.4.0. */
+    fuelCurrency?: string;
     engineHours?: number;
     compressorHours?: number;
     newBitType?: string;

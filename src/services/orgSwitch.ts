@@ -111,7 +111,7 @@ export function membershipRestoredNotice(
   uploading: number,
   heldForSubscription = false
 ): string {
-  const org = orgName || 'the organization this phone is linked to';
+  const org = orgName || 'the company this phone is signed in to';
   const what = heldForSubscription
     ? 'are kept until the subscription is renewed'
     : 'are being uploaded';
@@ -129,7 +129,7 @@ export function pendingBlocksSwitchText(
   state: { membershipLost: boolean; heldForSubscription: boolean }
 ): string {
   if (state.membershipLost) {
-    return `${pending} record(s) on this phone cannot be uploaded by this account. To work for another organization, sign out (you can export the records to Excel first) and sign in again.`;
+    return `${pending} record(s) on this phone cannot be uploaded by this account. To work for another company, sign out (you can export the records to Excel first) and sign in again.`;
   }
   return state.heldForSubscription
     ? `${pending} record(s) are kept on this phone until the subscription is renewed.`
@@ -146,11 +146,11 @@ export function lostMembershipNotice(
   orgName: string | null | undefined,
   unsent: number
 ): string {
-  const org = orgName || 'the organization this phone is linked to';
+  const org = orgName || 'the company this phone is signed in to';
   const why =
     reason === 'deactivated'
-      ? `Your membership of ${org} has been deactivated. Ask an Administrator of your organization to restore it.`
-      : `This account is no longer a member of ${org}, or that organization no longer exists.`;
+      ? `Your membership of ${org} has been deactivated. Ask an Administrator of your company to reactivate it.`
+      : `This account is no longer a member of ${org}, or that company no longer exists.`;
   if (!(unsent > 0)) return why;
   return `${why} ${unsent} record(s) on this phone cannot be uploaded. Sign out to discard them; you can export them to Excel first.`;
 }

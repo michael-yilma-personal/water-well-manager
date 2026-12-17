@@ -40,10 +40,10 @@ def link(page):
     """Sign the device in, if it is not already."""
     page.goto(URL, wait_until='networkidle')
     page.wait_for_timeout(2000)
-    if 'link this device' in page.inner_text('body').lower():
+    if 'sign in once on this phone' in page.inner_text('body').lower():
         page.fill('input[type="email"]', EMAIL)
         page.fill('input[type="password"]', PASSWORD)
-        page.get_by_role('button', name='Link this device').click()
+        page.get_by_role('button', name='Sign in', exact=True).click()
         page.wait_for_timeout(7000)
 
 

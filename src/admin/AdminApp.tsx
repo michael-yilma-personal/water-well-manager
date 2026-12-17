@@ -48,6 +48,8 @@ import {
 import { ModalShell } from '../ui/ModalShell';
 import { FIELD } from '../ui/field';
 import { CrewView } from './CrewView';
+import { fuelCostText } from '../utils/currency';
+import { finiteNumber, pauseReasons, plainText } from '../utils/untyped';
 import { listWaterStrikes, strikePipeIds } from '../utils/waterStrikes';
 import { BrandLockup, BrandMark } from '../ui/Brand';
 import { getSupabase, isSupabaseConfigured } from '../services/supabaseClient';
@@ -61,10 +63,19 @@ import { askConfirm, notify } from '../saas/confirm';
 // Controls on the navy top bar.
 const onNavy = 'rounded-lg bg-white/10 border border-white/15 text-white hover:bg-white/20';
 
-// Loads the report module on demand; a failed load (stale chunk, offline) is shown, not swallowed.
-const withReports = (run: (r: typeof import('../utils/reports')) => void) =>
-  import('../utils/reports').then(run, () =>
-    notify("Couldn't load the report tool. Reload the page and try again.")
+// Loads the report module on demand. A failed load (stale chunk, offline) and
+// a report that could not be made are both shown, not swallowed (RF-304).
+const withReports = (run: (r: typeof import('../utils/reports')) => Promise<void>) =>
+  import('../utils/reports').then(
+    (r) =>
+      // Inside a promise, so that an error thrown before the first await is caught too.
+      Promise.resolve()
+        .then(() => run(r))
+        .catch((err) => {
+          console.error('Export failed', err);
+          return notify('The report could not be made. Reload the page and try again.');
+        }),
+    () => notify("Couldn't load the report tool. Reload the page and try again.")
   );
 
 /**
@@ -76,7 +87,7 @@ const withReports = (run: (r: typeof import('../utils/reports')) => void) =>
  * Two writes are offered here. Correcting a saved pipe's End Pipe fields is
  * open to Supervisors, Administrators and the record's author. Deleting a
  * pipe record or an event, with a reason, and restoring it, is open to a
- * Super Administrator only. The database enforces who and what in both; the
+ * Records Manager only. The database enforces who and what in both; the
  * buttons only mirror it.
  */
 
@@ -129,16 +140,18 @@ function SignIn({ onIn }: { onIn: () => void }) {
           <BrandLockup product="Field · Office" className="w-56" />
         </h1>
         <p className="text-sm text-muted font-semibold mb-3">
-          Administrator sign-in.
+          Office sign-in.
         </p>
         {!isSupabaseConfigured() && (
           <div className="p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold">
-            No Supabase project is configured for this build.
+            This copy of the app is not connected to a server, so you cannot sign in. Ask the
+            person who set it up.
           </div>
         )}
         <input
           type="email"
           required
+          aria-label="Email"
           placeholder="Email"
           autoComplete="username"
           value={email}
@@ -148,6 +161,7 @@ function SignIn({ onIn }: { onIn: () => void }) {
         <input
           type="password"
           required
+          aria-label="Password"
           placeholder="Password"
           autoComplete="current-password"
           value={password}
@@ -223,15 +237,22 @@ function PausedBadge({ pause }: { pause: AdminEvent }) {
 }
 
 function EventPhoto({ event, orgId }: { event: AdminEvent; orgId: string }) {
-  const [url, setUrl] = useState<string | null>(null);
+  // undefined while it is asked for; null when it cannot be had, which is also
+  // what the storage policy answers for a photo this role may not open (RF-305).
+  const [url, setUrl] = useState<string | null | undefined>(undefined);
   const [full, setFull] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     if (event.photoPath) {
-      signedPhotoUrl(orgId, event.createdBy, event.photoPath, 'thumb').then((u) => {
-        if (alive) setUrl(u);
-      });
+      signedPhotoUrl(orgId, event.createdBy, event.photoPath, 'thumb').then(
+        (u) => {
+          if (alive) setUrl(u);
+        },
+        () => {
+          if (alive) setUrl(null);
+        }
+      );
     }
     return () => {
       alive = false;
@@ -239,7 +260,8 @@ function EventPhoto({ event, orgId }: { event: AdminEvent; orgId: string }) {
   }, [event.photoPath, event.createdBy, orgId]);
 
   if (!event.photoPath) return <span className="text-muted/70">—</span>;
-  if (!url) return <span className="text-muted text-xs">loading…</span>;
+  if (url === undefined) return <span className="text-muted text-xs">loading…</span>;
+  if (!url) return <span className="text-muted text-xs">Photo not available</span>;
 
   return (
     <>
@@ -345,7 +367,7 @@ function DeleteRecordDialog({
         <p className="text-xs font-semibold text-muted">
           The record stays in the log, struck through, with your name and this reason, and is
           left out of the depth, the totals and the reports. It disappears from its
-          author&apos;s phone. A Super Administrator can restore it.
+          author&apos;s phone. A Records Manager can restore it.
         </p>
         <label htmlFor="office-delete-reason" className="text-[11px] uppercase tracking-wider font-bold text-muted">
           Reason
@@ -394,7 +416,7 @@ function DeleteRecordDialog({
  * Who deleted a record from the office, when and why: shown in the row
  * itself, to everyone who can see the row. A name this account may not read
  * (a crew member reads only their own), or one that is blank, is given as the
- * role, which is known: only a Super Administrator can delete from the office.
+ * right, which is known: only a Records Manager can delete from the office.
  */
 function OfficeDeletionNote({
   record,
@@ -404,7 +426,7 @@ function OfficeDeletionNote({
   profiles: Map<string, Profile>;
 }) {
   if (!record.deletedAt || record.deleteReason === null) return null;
-  const deleter = profiles.get(record.deletedBy ?? '')?.name?.trim() || 'a Super Administrator';
+  const deleter = profiles.get(record.deletedBy ?? '')?.name?.trim() || 'a Records Manager';
   return (
     <div className="text-left text-[11px] font-semibold min-w-[12rem] max-w-xs whitespace-normal">
       <div className="text-rose-700">
@@ -572,9 +594,9 @@ function BoreholeDetail({
 
       <div className="p-6 grid grid-cols-2 md:grid-cols-5 gap-3">
         <Stat label="Measured depth" value={`${depth.toFixed(2)} m`} />
-        <Stat label="Target" value={`${borehole.targetDepth} m`} />
+        <Stat label="Target depth" value={`${borehole.targetDepth} m`} />
         <Stat label="Pipes" value={String(live.length)} />
-        <Stat label="Avg rate" value={`${avgRate.toFixed(1)} m/hr`} />
+        <Stat label="Drilling rate" value={`${avgRate.toFixed(1)} m/hr`} />
         <Stat
           label="Downtime"
           value={`${(nptMinutes / 60).toFixed(1)} hrs`}
@@ -585,10 +607,10 @@ function BoreholeDetail({
       {ongoingPause && (
         <div className="mx-6 mb-4 p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm font-bold flex items-center gap-2 flex-wrap">
           <Pause className="w-4 h-4 fill-current" />
-          Drilling paused on pipe #{ongoingPause.details.pipeNumber ?? '?'} since{' '}
+          Drilling paused on pipe #{finiteNumber(ongoingPause.details.pipeNumber) ?? '?'} since{' '}
           {new Date(ongoingPause.timestamp).toLocaleString()} ·{' '}
-          {ongoingPause.details.pauseReason ?? ongoingPause.title}
-          {ongoingPause.details.notes ? ` · "${ongoingPause.details.notes}"` : ''}
+          {plainText(ongoingPause.details.pauseReason) || ongoingPause.title}
+          {plainText(ongoingPause.details.notes) && ` · "${plainText(ongoingPause.details.notes)}"`}
           <span className="text-amber-800/80 font-semibold">
             — {ongoingPause.operator}. As of the rig&apos;s last upload.
           </span>
@@ -611,7 +633,7 @@ function BoreholeDetail({
           <table className="w-full text-sm">
             <thead className="bg-sunken text-muted text-[11px] uppercase tracking-wider">
               <tr>
-                {['#', 'Interval', 'Length', 'Drilling', 'Paused', 'Rate', 'Formation', 'Bit', 'Water', 'PSI', 'Operator', 'Remarks', ''].map(
+                {['#', 'Depth from – to', 'Length', 'Drilling time', 'Paused', 'Drilling rate', 'Formation', 'Bit', 'Water strike', 'Air / Compressor (PSI)', 'Operator', 'Remarks', ''].map(
                   (h) => (
                     <th key={h} className="text-left p-2.5 font-bold whitespace-nowrap">
                       {h}
@@ -635,11 +657,11 @@ function BoreholeDetail({
                   <td className="p-2.5 whitespace-nowrap">{Math.round(p.durationSeconds / 60)} min</td>
                   <td
                     className={`p-2.5 whitespace-nowrap ${p.pausedSeconds ? 'text-amber-700 font-bold' : 'text-muted/70'}`}
-                    title={p.pauses?.map((x) => x.reason).join(', ')}
+                    title={pauseReasons(p.pauses).join(', ') || undefined}
                   >
                     {p.pausedSeconds
                       ? `${formatMinutes(Math.max(1, Math.round(p.pausedSeconds / 60)))}${
-                          (p.pauses?.length ?? 0) > 1 ? ` (${p.pauses!.length}×)` : ''
+                          pauseReasons(p.pauses).length > 1 ? ` (${pauseReasons(p.pauses).length}×)` : ''
                         }`
                       : '—'}
                   </td>
@@ -708,7 +730,7 @@ function BoreholeDetail({
               {pipes && pipes.length === 0 && (
                 <tr>
                   <td colSpan={13} className="p-6 text-center text-muted">
-                    No pipe records have reached the server for this borehole yet.
+                    No pipes uploaded for this borehole yet. They appear here when the crew’s phone has signal.
                   </td>
                 </tr>
               )}
@@ -761,7 +783,14 @@ function BoreholeDetail({
                     {new Date(e.timestamp).toLocaleString()}
                   </td>
                   <td className="p-2.5 whitespace-nowrap">{e.type}</td>
-                  <td className="p-2.5">{e.title}</td>
+                  <td className="p-2.5">
+                    {e.title}
+                    {fuelCostText(e.details) && (
+                      <div className="text-xs text-muted font-semibold mt-0.5">
+                        Fuel cost: {fuelCostText(e.details)}
+                      </div>
+                    )}
+                  </td>
                   <td className="p-2.5 whitespace-nowrap">{e.depthAtEvent?.toFixed(1)}m</td>
                   <td className="p-2.5 whitespace-nowrap">
                     {isOngoingPause(e) ? (
@@ -814,7 +843,7 @@ function BoreholeDetail({
               {events && events.length === 0 && (
                 <tr>
                   <td colSpan={9} className="p-6 text-center text-muted">
-                    No events logged.
+                    No events uploaded for this borehole yet.
                   </td>
                 </tr>
               )}
@@ -832,6 +861,7 @@ const LIST_RELOAD_MS = 60_000;
 function BoreholeList({
   orgId,
   orgName,
+  readOnly,
   switcher,
   notice,
   onOpen,
@@ -842,6 +872,8 @@ function BoreholeList({
   /** The active organization: the only one whose rows are listed. */
   orgId: string;
   orgName: string;
+  /** The subscription has expired: nobody can be added. */
+  readOnly: boolean;
   switcher?: React.ReactNode;
   notice?: React.ReactNode;
   onOpen: (b: AdminBorehole) => void;
@@ -925,13 +957,14 @@ function BoreholeList({
         <span className="text-xs text-slate-300 font-medium">
           Every borehole reported from the field
         </span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 flex-wrap">
           {switcher}
           <div className="relative">
             <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-300" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search boreholes"
               placeholder="Search project, client, rig, driller…"
               className="pl-8 pr-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder:text-slate-400 text-sm w-72 focus:outline-none focus:border-brand-300 focus:ring-2 focus:ring-brand-300/30"
             />
@@ -986,7 +1019,7 @@ function BoreholeList({
           <table className="w-full text-sm">
             <thead className="bg-sunken text-muted text-[11px] uppercase tracking-wider">
               <tr>
-                {['Borehole', 'Project', 'Client', 'Rig', 'Depth / Target', 'Status', 'Created by', 'Last received'].map(
+                {['Borehole', 'Project', 'Client', 'Rig', 'Depth / Target', 'Status', 'Created by', 'Last upload'].map(
                   (h) => (
                     <th key={h} className="text-left p-3 font-bold whitespace-nowrap">
                       {h}
@@ -1023,9 +1056,20 @@ function BoreholeList({
               {rows && filtered.length === 0 && (
                 <tr>
                   <td colSpan={8} className="p-8 text-center text-muted">
-                    {rows.length === 0
-                      ? 'No boreholes have synced from the field yet.'
-                      : 'No boreholes match that search.'}
+                    {rows.length > 0 ? (
+                      'No boreholes match that search.'
+                    ) : (
+                      // On a phone the table is wider than the screen: the hint stays in view.
+                      <div className="sticky left-8 max-w-[calc(100vw-7rem)] md:static md:max-w-none">
+                        No boreholes yet. A borehole appears here after a crew creates it in the
+                        field app and the phone has signal.
+                        {onOpenCrew && !readOnly && (
+                          <span className="block mt-1">
+                            To add the people who will log pipes, click Crew at the top.
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               )}
@@ -1095,7 +1139,7 @@ function Invitations({
           </button>
           <span className="basis-full text-xs font-semibold text-blue-800">
             A phone still on app version 1.1.7 stops uploading new boreholes once you belong to two
-            organizations, until the app is updated.
+            companies, until the app is updated.
           </span>
         </div>
       ))}
@@ -1153,11 +1197,11 @@ function OrgGate({
 
 const NO_ORG_MESSAGE = {
   'no-membership':
-    'This account does not belong to any organization. Ask an Administrator to add you.',
+    'This account does not belong to any company. Ask an Administrator to add you.',
   'invited-only':
-    'You have an invitation waiting. Accept it to see that organization\'s records.',
+    'You have an invitation waiting. Accept it to see that company\'s records.',
   deactivated:
-    'Your membership has been deactivated. Ask an Administrator of your organization to restore it.',
+    'Your membership has been deactivated. Ask an Administrator of your company to reactivate it.',
 };
 
 export default function AdminApp() {
@@ -1258,7 +1302,7 @@ export default function AdminApp() {
     return (
       <OrgGate
         message={
-          resolved.kind === 'none' ? NO_ORG_MESSAGE[resolved.reason] : 'Choose an organization.'
+          resolved.kind === 'none' ? NO_ORG_MESSAGE[resolved.reason] : 'Choose a company.'
         }
         choices={resolved.kind === 'choose' ? active : []}
         onChoose={choose}
@@ -1272,7 +1316,7 @@ export default function AdminApp() {
   if (subscription === 'inactive') {
     return (
       <OrgGate
-        message="This organization's subscription is not active."
+        message="This company's subscription is not active."
         choices={active.filter((m) => m.orgId !== current.orgId)}
         onChoose={choose}
         invitations={invitations}
@@ -1314,10 +1358,11 @@ export default function AdminApp() {
       key={current.orgId}
       orgId={current.orgId}
       orgName={current.name}
+      readOnly={readOnly}
       switcher={
         active.length > 1 && (
           <select
-            aria-label="Organization"
+            aria-label="Company"
             value={current.orgId}
             onChange={(e) => choose(e.target.value)}
             className={`px-3 py-2 ${onNavy} text-sm font-bold [&>option]:text-ink`}
@@ -1336,8 +1381,8 @@ export default function AdminApp() {
             {subscription && (
               <div className="mb-3 p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm font-bold">
                 {subscription === 'grace'
-                  ? `This organization's subscription ended on ${new Date(current.endsAt!).toLocaleDateString()}. Renew it to keep access.`
-                  : "This organization's subscription has expired. Records can be read and exported, but not changed."}
+                  ? `This company's subscription ended on ${new Date(current.endsAt!).toLocaleDateString()}. Renew it to keep access.`
+                  : "This company's subscription has expired. Records can be read and exported, but not changed."}
               </div>
             )}
             {invited && invitations}

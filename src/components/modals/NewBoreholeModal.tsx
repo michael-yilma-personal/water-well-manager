@@ -208,17 +208,15 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           className="px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-navy-900 text-white border-navy-700"
         >
           <div className="flex items-center gap-3">
-            <div
-              className="p-2 rounded font-black text-sm bg-brand text-white"
-            >
-              NEW WELL
+            <div className="p-2 rounded bg-brand text-white">
+              <MapPin className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black tracking-tight">
-                REGISTER NEW BOREHOLE
+                New borehole
               </h2>
-              <p className="text-xs opacity-80 font-bold uppercase">
-                Initialize Rig & Lithology Logging Site
+              <p className="text-xs opacity-80 font-bold">
+                Fields marked * must be filled in
               </p>
             </div>
           </div>
@@ -236,13 +234,13 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="nb-name" className="block text-xs font-black uppercase mb-1 opacity-80">
-                Borehole ID / Number *
+                Borehole Name or Number *
               </label>
               <input
                 id="nb-name"
                 type="text"
                 required
-                placeholder="e.g. BH-2026-08 (Kajiado Well)"
+                placeholder="e.g. BH-2026-08 (Kajiado)"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className={`${FIELD} p-3`}
@@ -280,7 +278,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
             </div>
             <div>
               <label htmlFor="nb-rig" className="block text-xs font-black uppercase mb-1 opacity-80">
-                Drilling Rig Unit *
+                Drilling Rig *
               </label>
               <input
                 {...invalidField.attrs('nb-rig')}
@@ -298,7 +296,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           </div>
 
           {/* Targets & Pipe Length */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="nb-target-depth" className="block text-xs font-black uppercase mb-1 opacity-80">
                 Target Depth (m) *
@@ -369,7 +367,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           {/* Initial Bit Type */}
           <div>
             <label htmlFor="nb-bit-type" className="block text-xs font-black uppercase mb-1 opacity-80">
-              Primary Drill Bit Type
+              Drill Bit Type
             </label>
             <select
               id="nb-bit-type"
@@ -389,7 +387,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
           <div className="p-3 rounded-xl border border-line bg-sunken space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-cyan-700 dark:text-cyan-400 flex items-center gap-1">
-                <MapPin className="w-4 h-4" /> GPS Field Coordinates
+                <MapPin className="w-4 h-4" /> GPS Position
               </span>
               <button
                 type="button"
@@ -398,7 +396,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 aria-busy={gpsBusy}
                 className="disabled:opacity-70 px-2.5 py-1 rounded-lg bg-brand text-white font-bold text-xs uppercase hover:bg-brand-700 min-h-[36px]"
               >
-                {gpsBusy ? 'Detecting GPS…' : 'Auto-Detect GPS'}
+                {gpsBusy ? 'Finding position…' : 'Find my position'}
               </button>
             </div>
             {gpsError && (
@@ -406,7 +404,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
                 {gpsError}
               </p>
             )}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <div>
                 <label htmlFor="nb-lat" className="block text-[10px] uppercase font-bold text-muted">
                   Latitude *
@@ -447,14 +445,14 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
               </div>
               <div>
                 <label htmlFor="nb-elevation" className="block text-[10px] uppercase font-bold text-muted">
-                  Elevation (m ASL)
+                  Elevation (m)
                 </label>
                 <input
                   id="nb-elevation"
                   type="number"
                   step="any"
-                  aria-label="Elevation (m ASL)"
-                  placeholder="Optional, e.g. 1680"
+                  aria-label="Elevation (m)"
+                  placeholder="Optional"
                   value={elevation}
                   onChange={(e) => setElevation(e.target.value)}
                   className={`${FIELD} p-2 type-data text-sm`}
@@ -519,7 +517,7 @@ export const NewBoreholeModal: React.FC<NewBoreholeModalProps> = ({
               type="submit"
               className="flex-1 py-3 px-6 rounded-xl font-black text-base uppercase tracking-wider shadow-sm active:scale-95 border-b-4 bg-brand text-white border-brand-700 hover:bg-brand-700"
             >
-              CREATE BOREHOLE SITE
+              Create borehole
             </button>
             <button
               type="button"

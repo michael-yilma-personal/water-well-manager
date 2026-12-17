@@ -69,10 +69,15 @@ def checks():
         with sync_playwright() as p:
             browser = p.chromium.launch()
             print('\n== A. onboarding from the console ==', flush=True)
+            bare = browser.new_page()
+            bare.goto(_target.start_app() + '/platform.html', wait_until='networkidle')
+            names = [bare.locator('input').nth(i).get_attribute('aria-label') for i in range(bare.locator('input').count())]
+            check('every input of the console\'s sign-in has a label (W-1 criterion 6)', names == ['Email', 'Password'], str(names))
+            bare.close()
             page = console(browser, pa, errors)
             # Until the plans load, the required Plan select is empty and the browser blocks the submit.
             page.get_by_label('Plan').locator('option').first.wait_for(state='attached')
-            new = page.locator('form', has=page.get_by_role('heading', name='New organization', exact=True))
+            new = page.locator('form', has=page.get_by_role('heading', name='New company', exact=True))
             check('the create form asks for the "Company name", the "Administrator\'s email" and their "Name" (D-2 criterion 9)',
                   labels(new) == ['Company name', 'Plan', 'Starts as', 'End date (optional)', "Administrator's email", 'Name', 'Temporary password'],
                   m.short(labels(new), 300))
@@ -124,7 +129,7 @@ def checks():
             field.fill('input[placeholder*="BH-2026-08"]', well)
             field.fill('input[placeholder*="Rift Valley"]', 'platform e2e')
             _forms.fill_new_borehole(field)
-            field.get_by_text('CREATE BOREHOLE SITE').click()
+            field.get_by_role('button', name='Create borehole', exact=True).click()
             f.waited(field, f.HAS_WELL, well)
             f.waited(field, f.DRAINED)
             got = tf.query(f'select id, org_id, created_by from public.boreholes where name = {tf.text_lit(well)}')
@@ -167,13 +172,17 @@ def checks():
                 check(f'{act} by {actor.label}: actor, time, target and details',
                       r['actor_id'] == actor.id and r['in_run'] and r['target'] == (target and target.id)
                       and details(r), m.short(r, 300))
-            seen(page, 'subscription.reactivate')
-            cells = page.locator('section:has(h2:text("Audit history")) tbody tr').evaluate_all(
+            seen(page, 'Subscription reactivated')
+            words = {'org.create': 'Company created', 'member.add': 'Member added', 'subscription.extend': 'End date changed',
+                     'subscription.suspend': 'Subscription suspended', 'subscription.reactivate': 'Subscription reactivated'}
+            cells = page.locator('section:has(h2:text("Activity history")) tbody tr').evaluate_all(
                 'rows => rows.map(r => [...r.cells].map(c => c.innerText.trim()))')
             emails = {pa.id: pa.email, oa.id: oa.email}
-            check('the console\'s audit list for the organization shows each, with its actor and time',
+            check('the console\'s audit list for the organization shows each in words, with who did it and when',
                   sorted((c[1], c[2]) for c in cells if len(c) == 4 and c[0]) ==
-                  sorted((emails[w[1].id], w[0]) for w in want), m.short(cells, 300))
+                  sorted((emails[w[1].id], words[w[0]]) for w in want), m.short(cells, 300))
+
+            check('and no row shows JSON', bool(cells) and not any('{' in c[-1] or '"' in c[-1] for c in cells), m.short(cells, 300))
 
             print('\n== C. non-platform accounts ==', flush=True)
             sa = fx['sa']
@@ -181,7 +190,7 @@ def checks():
             shown = seen(other, REFUSAL)
             body = other.inner_text('body')
             check('an organization\'s Administrator opening the console sees the refusal sentence and no data',
-                  shown and 'New organization' not in body and 'Audit history' not in body
+                  shown and 'New company' not in body and 'Activity history' not in body
                   and name not in body and fx.second_name not in body, m.short(body))
             before = tf.query(f'select md5(s::text) as d from public.subscriptions s where org_id = {tf.uid(org)}')
             got = {fn: rpc(fn, sa, org) for fn in FUNCTIONS}

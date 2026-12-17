@@ -21,8 +21,8 @@ with sync_playwright() as p:
     b = p.chromium.launch(); page = b.new_context(viewport={'width': 411, 'height': 900}, is_mobile=True).new_page()
     errs = []; page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(_target.start_app(), wait_until='networkidle'); page.wait_for_timeout(2000)
-    if 'link this device' in page.inner_text('body').lower():
-        page.get_by_role('button', name='Work offline for now').click(); page.wait_for_timeout(2500)
+    if 'sign in once on this phone' in page.inner_text('body').lower():
+        page.get_by_role('button', name='Continue without signing in').click(); page.wait_for_timeout(2500)
 
     # --- remarks: kept exactly, and never invented
     page.get_by_text('START PIPE', exact=True).click(); page.wait_for_timeout(1200)
@@ -58,7 +58,7 @@ with sync_playwright() as p:
     dlg.get_by_role('button', name='NO', exact=True).click()
     # RF-219: the flow starts empty and is required. (This step used to save
     # straight away and got a strike of 0 L/min.)
-    flow = dlg.get_by_label('Flow (L/min)')
+    flow = dlg.get_by_label('Estimated Flow Rate (L/min)')
     static = dlg.get_by_label('Static Water Level (m)')
     alert = lambda: ' | '.join(dlg.get_by_role('alert').all_inner_texts()) if dlg.is_visible() else '(dialog closed)'
     unchanged = lambda: json.dumps(page.evaluate(LAST), sort_keys=True) == json.dumps(before, sort_keys=True)
@@ -107,8 +107,8 @@ with sync_playwright() as p:
           page.evaluate("() => JSON.parse(localStorage.getItem('wwdm_pipe_records')||'[]').filter(r => r.id === '%s').length" % before['id']) == 1)
     body = page.inner_text('body')
     check('pipe log shows the correction', 'Corrected: hard dolerite from 20m' in body and 'Edited' in body)
-    check('RF-219 the pipe log shows the strike with the flow typed, never "Strike (0 L/m)"',
-          'strike (85 l/m)' in body.lower() and '(0 l/m)' not in body.lower(),     # the badge is upper-cased by CSS
+    check('RF-219 the pipe log shows the strike with the flow typed, never "Strike (0 L/min)"',
+          'strike (85 l/min)' in body.lower() and '(0 l/min)' not in body.lower(),     # the badge is upper-cased by CSS
           str([line for line in body.splitlines() if 'l/m' in line.lower()][:4]))
 
     # --- RF-219: reopen it. The flow shown is the stored one; switched off and
@@ -148,8 +148,8 @@ with sync_playwright() as p:
 
     def reopen_app():
         page.reload(wait_until='networkidle'); page.wait_for_timeout(2000)
-        if 'link this device' in page.inner_text('body').lower():
-            page.get_by_role('button', name='Work offline for now').click(); page.wait_for_timeout(2500)
+        if 'sign in once on this phone' in page.inner_text('body').lower():
+            page.get_by_role('button', name='Continue without signing in').click(); page.wait_for_timeout(2500)
         page.locator('nav button, .fixed.bottom-0 button').filter(has_text='Pipe Log').first.click(); page.wait_for_timeout(1200)
 
     page.evaluate(STORE, [first['id'], None])

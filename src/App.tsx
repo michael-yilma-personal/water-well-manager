@@ -962,9 +962,15 @@ export default function App() {
       if (result.failed > 0 && result.sent === 0) {
         // Silence here would look identical to a successful upload, which is
         // the failure mode this whole feature exists to remove.
+        // What is not parked stays queued and the worker sends it again. A
+        // missing connection is named only when the phone reports one (RF-296).
         const parked = getOutbox().parked();
-        const reason = parked[0]?.lastError ?? 'still offline';
-        setSyncError(`Could not upload ${result.failed} change(s): ${reason}`);
+        setSyncError(
+          parked.length > 0
+            ? `Could not upload ${result.failed} change(s): ${parked[0].lastError ?? 'the server did not take them'}`
+            : (navigator.onLine ? 'The upload did not finish.' : 'There is no connection.') +
+                ` ${result.failed} change(s) are safe on this phone. The app will try again by itself.`
+        );
       } else {
         setSyncError(null);
       }
@@ -1112,7 +1118,7 @@ export default function App() {
         notes:
           `Pipe #${activeTimer.pipeNumber} was started at ` +
           `${startedAt.toLocaleTimeString()} and cancelled without recording ` +
-          `depth. Strata at the time: ${activeTimer.formation}.`,
+          `depth. Formation at the time: ${activeTimer.formation}.`,
       },
       synced: false,
     });
@@ -1175,8 +1181,8 @@ export default function App() {
   const blockingCount = signOutRule.kind === 'refuse' ? signOutRule.waiting : 0;
   const discardCount = signOutRule.kind === 'discard' ? signOutRule.count : 0;
 
-  // Provisioning happens once, where there is signal. "Work offline for now"
-  // is deliberately offered: a crew must be able to start logging before
+  // Provisioning happens once, where there is signal. "Continue without
+  // signing in" is deliberately offered: a crew must be able to start logging before
   // anyone has issued them an account.
   const [skippedSignIn, setSkippedSignIn] = useState(false);
   if (!signedIn && !skippedSignIn) {
@@ -1217,8 +1223,8 @@ export default function App() {
             }
             throw new Error(
               outcome === 'no-profile'
-                ? 'This account has no profile. Ask an Administrator.'
-                : 'Signed in, but your organization could not be read. Check the connection and try again.'
+                ? 'This account is not set up yet. Ask an Administrator.'
+                : 'Signed in, but your company could not be read. Check the connection and try again.'
             );
           }
 
@@ -1247,12 +1253,12 @@ export default function App() {
         message={
           membershipLost
             ? lostMembershipNotice(membershipLost, getCachedOrgName(), pendingSync + parkedSync) +
-              (resolved.kind === 'none' ? '' : ' Choose an organization.')
+              (resolved.kind === 'none' ? '' : ' Choose a company.')
             : activeOrg
-              ? "This organization's subscription is not active."
+              ? "This company's subscription is not active."
               : resolved.kind === 'none'
                 ? NO_ORG_MESSAGE[resolved.reason]
-                : 'Choose an organization.'
+                : 'Choose a company.'
         }
         memberships={memberships}
         onChoose={chooseOrg}
@@ -1273,8 +1279,8 @@ export default function App() {
   const subscriptionBanner = notice && (
     <div className="mx-3 mt-2 p-2.5 rounded-lg border border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 text-[11px] font-bold">
       {notice === 'grace'
-        ? `This organization's subscription ended on ${new Date(activeOrg!.endsAt!).toLocaleDateString()}. Renew it to keep uploading.`
-        : "This organization's subscription has expired. Records are kept on this device and upload after renewal."}
+        ? `This company's subscription ended on ${new Date(activeOrg!.endsAt!).toLocaleDateString()}. Renew it to keep uploading.`
+        : "This company's subscription has expired. Records are kept on this phone and are uploaded after it is renewed."}
     </div>
   );
 
@@ -1300,6 +1306,7 @@ export default function App() {
       pendingCount={blockingCount}
       parkedCount={discardCount}
       heldForSubscription={heldForSubscription()}
+      noUploadButton
       onExport={exportBeforeDiscard}
       onSignOut={handleSignOut}
     />
@@ -1324,7 +1331,7 @@ export default function App() {
         {subscriptionBanner}
         <p className="mt-2 mb-6 text-sm text-muted font-medium max-w-xs">
           {mayLog
-            ? 'No borehole on this device yet. Create one to start logging pipes. Everything is saved on the rig and uploads when you next have signal.'
+            ? 'No borehole on this phone yet. Create one to start logging pipes. Everything is saved on the phone and uploaded when there is signal.'
             : CANNOT_LOG_FIELD_DATA}
         </p>
         <button

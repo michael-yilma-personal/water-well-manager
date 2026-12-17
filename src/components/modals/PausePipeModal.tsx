@@ -82,10 +82,11 @@ export const PausePipeModal: React.FC<PausePipeModalProps> = ({
 
         <div className="p-4 sm:p-6 space-y-4 flex-1 min-h-0 overflow-y-auto">
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider mb-1.5">
+            <label htmlFor="pause-note" className="block text-xs font-black uppercase tracking-wider mb-1.5">
               Note (optional)
             </label>
             <input
+              id="pause-note"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -114,7 +115,7 @@ export const PausePipeModal: React.FC<PausePipeModalProps> = ({
 
           <p className="text-[11px] opacity-70 font-semibold">
             Paused time is logged as downtime and left out of this pipe&apos;s
-            drilling time and penetration rate.
+            drilling time and drilling rate.
           </p>
         </div>
       </div>

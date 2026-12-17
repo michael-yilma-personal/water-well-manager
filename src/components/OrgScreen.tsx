@@ -8,14 +8,14 @@ import { LogOut } from 'lucide-react';
 import type { Membership } from '../saas/api';
 import { BrandLockup } from '../ui/Brand';
 
-// The same wording as the dashboard's, so support hears one description.
+// The same wording as the office dashboard's, so support hears one description.
 export const NO_ORG_MESSAGE = {
   'no-membership':
-    'This account does not belong to any organization. Ask an Administrator to add you.',
+    'This account does not belong to any company. Ask an Administrator to add you.',
   'invited-only':
-    "You have an invitation waiting. Accept it to see that organization's records.",
+    "You have an invitation waiting. Accept it to see that company's records.",
   deactivated:
-    'Your membership has been deactivated. Ask an Administrator of your organization to restore it.',
+    'Your membership has been deactivated. Ask an Administrator of your company to reactivate it.',
 };
 
 /**

@@ -42,10 +42,10 @@ def prepare(browser, email, label):
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(URL, wait_until='networkidle')
     page.wait_for_timeout(2000)
-    if 'link this device' in page.inner_text('body').lower():
+    if 'sign in once on this phone' in page.inner_text('body').lower():
         page.fill('input[type="email"]', email)
         page.fill('input[type="password"]', PASSWORD)
-        page.get_by_role('button', name='Link this device').click()
+        page.get_by_role('button', name='Sign in', exact=True).click()
         page.wait_for_timeout(7000)
 
     # A borehole to sit on, local only - the point is what the app allows, not

@@ -140,10 +140,10 @@ def checks():
                 localStorage.setItem(k, JSON.stringify({...JSON.parse(localStorage.getItem(k)), expires_at: 0})))""")
             ctx.set_offline(False)
             page.reload(wait_until='networkidle')
-            asked = seen(page, 'Link this device') and page.evaluate(f.QUEUED)
+            asked = seen(page, 'Sign in once on this phone') and page.evaluate(f.QUEUED)
             page.fill('input[type="email"]', fd.email)
             page.fill('input[type="password"]', fd.secret)
-            page.get_by_role('button', name='Link this device').click()
+            page.get_by_role('button', name='Sign in', exact=True).click()
             check('B: a device whose session ended by a password change elsewhere asks to sign in, keeps its unsent'
                   ' pipe, and uploads it after signing in with the new password',
                   status == 200 and asked and f.waited(page, f.DRAINED) and fx.record_counts(fd) == {F: 2},

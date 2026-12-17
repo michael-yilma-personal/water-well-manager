@@ -84,7 +84,7 @@ export function ForgotPassword({ client, redirectTo }: { client: SupabaseClient 
   }
   const submit = () => run(async () => {
     if (!(v.email ?? '').trim()) throw new Error('Enter your email address.');
-    if (!client) throw new Error('No backend is configured for this build.');
+    if (!client) throw new Error('This copy of the app is not connected to a server, so no email can be sent.');
     return requestReset(client, v.email, redirectTo);
   });
   return (

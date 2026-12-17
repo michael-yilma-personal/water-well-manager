@@ -6,20 +6,20 @@ Two parts, in the criteria's own numbering (IMPLEMENTATION_STATUS, "F-1 criteria
      a browser whose time zone is not UTC:
        6  no form offers a made-up measurement; a required one left empty is
           refused with a visible message and nothing is written
-       5  Auto-Detect GPS says what it is doing, fills the fields on success
+       5  Find my position says what it is doing, fills the fields on success
           and names the reason on failure, leaving the fields as typed
        1  the end of a pipe is the press of END PIPE, not of Save
        10 the same for the event dialog, the pause sheet and Cancel Pipe
        2  (field side, with the Excel report) one count of water strikes
        3  the Downtime tab shows local time
        7  the formation chart labels every bar
-       9  the Production Dashboard card follows the theme
+       9  the Borehole Summary card follows the theme
 
   B. a linked device (driller1) and the office dashboard (admin1), against the
      project named by _target:
        2  one borehole shows the same number of water strikes everywhere
-       4  "Last received" moves when a later change arrives
-       8  the header badge says Pending online and Offline only when offline
+       4  "Last upload" moves when a later change arrives
+       8  the header badge says waiting to upload, and offline only when offline
        -  a duration is a whole number of minutes: a decimal is refused in the
           form and nothing is queued; a whole one reaches the server (RF-213)
        -  a refuelling saved without a cost reaches the server without one (RF-221)
@@ -52,7 +52,7 @@ criteria") adds, in that list's numbering:
             older borehole back; the depth shown and the next pipe's start are
             never above the deepest saved pipe (RF-234)
          6  a borehole created with no client has an empty client everywhere
-         4  Delete Current Project takes the project's queued uploads with it,
+         4  Delete this borehole takes the project's queued uploads with it,
             at once, and leaves another project's alone (RF-232)
   D. two accounts this run adds to the organization of admin1 through the
      `saas-members` function, as the Crew screen does (see crew_e2e.py):
@@ -71,7 +71,7 @@ e2e/saas/subscriptions_e2e.py.
 The fix round after the first F-2 validation (REVIEW_FINDINGS RF-243 to RF-251)
 adds part E, on one more account this run adds to the organization of admin1,
 and three checks in parts C and D; each names its RF id:
-  RF-244  Delete Current Project says how many records of the project have not
+  RF-244  Delete this borehole says how many records of the project have not
           been uploaded and will never reach the office (C: the number is the
           one the badge drops by; E: with none the question is as before, and
           answering No deletes nothing)
@@ -108,7 +108,7 @@ The second fix round (REVIEW_FINDINGS RF-252 to RF-257) adds, each naming its RF
           slow in the browser only: the app is told it runs on a phone, where
           the file goes through the share sheet, and the share sheet is a
           promise this suite holds.
-  RF-255  (parts C and E) the number in the Delete Current Project question is
+  RF-255  (parts C and E) the number in the Delete this borehole question is
           the number of unsent records (pipes, events, shift logs), not of
           queued operations; with only the project's own details unsent the
           question says so with no number. The RF-244 checks that equated the
@@ -285,7 +285,7 @@ def end_pipe_shown(page):
     """What the open End Pipe dialog shows: drilling seconds, rate text, paused seconds."""
     text = page.get_by_role('dialog', name='End pipe').inner_text()
     d = re.search(r'Drilling Time\s*(\d+)m (\d+)s', text, re.I)
-    r = re.search(r'Rate \(m/hr\)\s*([\d.]+) m/hr', text, re.I)
+    r = re.search(r'Drilling Rate\s*([\d.]+) m/hr', text, re.I)
     p = re.search(r'Paused (?:once|\d+ times) for\s+(\d+)m (\d+)s', text, re.I)
     return {'secs': int(d.group(1)) * 60 + int(d.group(2)) if d else None,
             'rate': r.group(1) if r else None,
@@ -341,16 +341,16 @@ def strike_counts(page, bh):
     rows = page.locator('tbody tr:not(:has(td[colspan]))')
     filtered = sorted(int(re.search(r'#?\s*(\d+)', rows.nth(i).inner_text()).group(1)) for i in range(rows.count()))
     badges = {int(re.search(r'#?\s*(\d+)', rows.nth(i).inner_text()).group(1)):
-              ' '.join(re.findall(r'\d* ?Strikes?(?: \([\d.]+ L/m\))?', rows.nth(i).inner_text(), re.I))
+              ' '.join(re.findall(r'\d* ?Strikes?(?: \([\d.]+ L/min\))?', rows.nth(i).inner_text(), re.I))
               for i in range(rows.count())}
     page.locator('button:has-text("Showing Water Strikes Only")').first.click()
     page.wait_for_timeout(300)
     goto_tab(page, 'Downtime')
     downtime = int(page.evaluate("""() => {
-      const label = [...document.querySelectorAll('span')].find(s => /^water strikes logged$/i.test(s.textContent.trim()));
+      const label = [...document.querySelectorAll('span')].find(s => /^water strikes$/i.test(s.textContent.trim()));
       return label.parentElement.querySelectorAll('span')[1].textContent.trim();
     }"""))
-    goto_tab(page, 'Analytics')
+    goto_tab(page, 'Charts')
     analytics = page.evaluate("""() => [...document.querySelectorAll('span')]
       .filter(s => /^\\s*water strike\\s*$/i.test(s.textContent) && s.querySelector('svg'))
       .map(s => Number((s.closest('div.rounded-lg').innerText.match(/#(\\d+)/) || [])[1]))""")
@@ -386,7 +386,7 @@ def part_a(browser):
     errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(APP, wait_until='networkidle')
-    page.get_by_role('button', name='Work offline for now').click()
+    page.get_by_role('button', name='Continue without signing in').click()
     page.get_by_text('START PIPE', exact=True).wait_for(state='visible', timeout=20000)
     check('[A] the browser is not in UTC', page.evaluate('new Date().getTimezoneOffset()') == -330,
           str(page.evaluate('new Date().getTimezoneOffset()')))
@@ -401,7 +401,7 @@ def part_a(browser):
         return dlg
 
     numeric = ['Target depth (m)', 'Pipe length (m)', 'Bit diameter (in)', 'Latitude', 'Longitude',
-               'Elevation (m ASL)', 'Rig engine hours start', 'Compressor hours start']
+               'Elevation (m)', 'Rig engine hours start', 'Compressor hours start']
     rig = lambda: page.locator('input[placeholder*="Schramm"]:visible')
     wells = lambda: len(ls(page, 'wwdm_boreholes') or [])
 
@@ -419,7 +419,7 @@ def part_a(browser):
           all((field(page, label).get_attribute('placeholder') or '') != ''
               for label in numeric if label != 'Bit diameter (in)'))
     labels = [line.strip() for line in dlg.inner_text().splitlines()]
-    starred = ['Drilling Rig Unit', 'Target Depth (m)', 'Pipe Length (m)', 'Bit Diameter (in)', 'Latitude',
+    starred = ['Drilling Rig', 'Target Depth (m)', 'Pipe Length (m)', 'Bit Diameter (in)', 'Latitude',
                'Longitude', 'Rig Engine Hours Start', 'Compressor Hours Start']
     missing_star = [s for s in starred if not any(line.lower() == f'{s} *'.lower() for line in labels)]
     check('the eight required fields are marked with " *"', not missing_star, str(missing_star))
@@ -430,7 +430,7 @@ def part_a(browser):
     page.fill('input[placeholder*="Rift Valley"]', 'Tester findings')
     before = wells()
     check('no message before anything is refused', not alert_shown(dlg))
-    page.get_by_text('CREATE BOREHOLE SITE').click()
+    page.get_by_role('button', name='Create borehole', exact=True).click()
     page.wait_for_timeout(500)
     check('a borehole with no measurements is refused with a visible message',
           alert_shown(dlg) and dlg.is_visible() and wells() == before, f'{before} -> {wells()}')
@@ -444,7 +444,7 @@ def part_a(browser):
     check('RF-217 every input of New Borehole has an accessible name', ok, detail)
 
     _forms.fill_new_borehole(page, bit_diameter=None)
-    page.get_by_text('CREATE BOREHOLE SITE').click()
+    page.get_by_role('button', name='Create borehole', exact=True).click()
     page.wait_for_timeout(400)
     check('refused without a bit diameter', alert_shown(dlg) and dlg.is_visible() and wells() == before)
     check('RF-217 New Borehole: with only the bit diameter missing, the bit diameter has focus and is marked',
@@ -455,7 +455,7 @@ def part_a(browser):
         target = rig() if label == 'Drilling rig' else field(page, label)
         keep = target.input_value()
         target.fill(value)
-        page.get_by_text('CREATE BOREHOLE SITE').click()
+        page.get_by_role('button', name='Create borehole', exact=True).click()
         page.wait_for_timeout(350)
         check(what, alert_shown(dlg) and dlg.is_visible() and wells() == before,
               f'alert={alert_shown(dlg)} open={dlg.is_visible()} boreholes {before} -> {wells()}')
@@ -477,12 +477,12 @@ def part_a(browser):
     refused_with('Rig engine hours start', '-1', 'negative engine hours are refused')
 
     # ------------------------------------------------------------ criterion 5
-    section('A5. Auto-Detect GPS, permission denied')
+    section('A5. Find my position, permission denied')
     field(page, 'Latitude').fill('1.5')
     field(page, 'Longitude').fill('2.5')
-    gps = dlg.get_by_role('button', name=re.compile(r'GPS', re.I))
+    gps = dlg.get_by_role('button', name=re.compile(r'position', re.I))
     gps.click()
-    dlg.get_by_role('button', name='Auto-Detect GPS').wait_for(state='visible', timeout=30000)
+    dlg.get_by_role('button', name='Find my position').wait_for(state='visible', timeout=30000)
     page.wait_for_timeout(400)
     said = ' | '.join(dlg.get_by_role('alert').all_inner_texts())
     check('a denied permission is said out loud', 'permission' in said.lower(), said)
@@ -502,7 +502,7 @@ def part_a(browser):
         page.evaluate("""(code) => { navigator.geolocation.getCurrentPosition =
             (ok, fail) => setTimeout(() => fail({ code, message: 'stub' }), 300); }""", code)
         gps.click()
-        dlg.get_by_role('button', name='Auto-Detect GPS').wait_for(state='visible', timeout=30000)
+        dlg.get_by_role('button', name='Find my position').wait_for(state='visible', timeout=30000)
         page.wait_for_timeout(300)
         return ' | '.join(dlg.get_by_role('alert').all_inner_texts())
     untouched = lambda: (field(page, 'Latitude').input_value() == '1.5'
@@ -541,8 +541,8 @@ def part_a(browser):
     # elevation is optional: create without it
     section('A6. New Borehole: saved as typed, elevation optional')
     _forms.fill_new_borehole(page)
-    check('elevation is still empty', field(page, 'Elevation (m ASL)').input_value() == '')
-    page.get_by_text('CREATE BOREHOLE SITE').click()
+    check('elevation is still empty', field(page, 'Elevation (m)').input_value() == '')
+    page.get_by_role('button', name='Create borehole', exact=True).click()
     dlg.wait_for(state='hidden', timeout=10000)
     bh = borehole_named(page, WELL_A)
     check('the borehole is created once every required value is typed', bh is not None and wells() == before + 1)
@@ -567,7 +567,7 @@ def part_a(browser):
     # The lookup is held here and answered by hand, so nothing depends on timing.
     page.evaluate("""() => { window.__gps = [];
         navigator.geolocation.getCurrentPosition = (ok, fail) => { window.__gps.push({ ok, fail }); }; }""")
-    gps_button = lambda d: d.get_by_role('button', name=re.compile(r'GPS', re.I))
+    gps_button = lambda d: d.get_by_role('button', name=re.compile(r'position', re.I))
     answer = lambda js: page.evaluate(f'() => {{ const r = window.__gps.shift(); {js} }}')
     fix = "r.ok({ coords: { latitude: 10.5, longitude: 20.5, altitude: 1500, accuracy: 5 } })"
 
@@ -590,17 +590,17 @@ def part_a(browser):
     gps_button(dlg).click()
     page.wait_for_timeout(200)
     check('(the lookup is running when the dialog is closed)',
-          dlg.get_by_role('button', name=re.compile('Detecting GPS')).count() == 1)
+          dlg.get_by_role('button', name=re.compile('Finding position')).count() == 1)
     close_dialog(dlg)
     dlg = open_new_borehole()
-    ready = dlg.get_by_role('button', name='Auto-Detect GPS')
-    check('RF-214 closed mid-detect and opened again: the button is ready, not stuck on "Detecting GPS…"',
+    ready = dlg.get_by_role('button', name='Find my position')
+    check('RF-214 closed mid-detect and opened again: the button is ready, not stuck on "Finding position…"',
           ready.count() == 1 and ready.is_enabled())
     answer(fix)
     page.wait_for_timeout(500)
     check('RF-214 a fix that arrives for the opening that was closed is not written into the new form',
-          all(field(page, label).input_value() == '' for label in ('Latitude', 'Longitude', 'Elevation (m ASL)')),
-          str({label: field(page, label).input_value() for label in ('Latitude', 'Longitude', 'Elevation (m ASL)')}))
+          all(field(page, label).input_value() == '' for label in ('Latitude', 'Longitude', 'Elevation (m)')),
+          str({label: field(page, label).input_value() for label in ('Latitude', 'Longitude', 'Elevation (m)')}))
     check('RF-214 and the button is still ready', ready.count() == 1 and ready.is_enabled())
 
     gps_button(dlg).click()
@@ -707,7 +707,7 @@ def part_a(browser):
     check('the water-strike discharge, static level and duration start empty',
           field(page, 'Estimated discharge (L/min)').input_value() == ''
           and field(page, 'Static water level (m)').input_value() == ''
-          and field(page, 'Estimated duration (min)').input_value() == '')
+          and field(page, 'Duration (min)').input_value() == '')
     page.get_by_text('SAVE FIELD EVENT').click()
     page.wait_for_timeout(400)
     check('a water strike without a discharge is refused with a visible message',
@@ -858,7 +858,7 @@ def part_a(browser):
 
     # ------------------------------------------------------------ criterion 6
     section('A6. Event dialogs: empty measurements, required where the type records them')
-    DURATION, LITRES, COST = 'Estimated duration (min)', 'Diesel added (liters)', 'Total cost'
+    DURATION, LITRES, COST = 'Duration (min)', 'Diesel added (liters)', 'Total cost'
     saves = lambda: len(events_of(page, bh_id))
 
     def refused_event(ev, n_events):
@@ -961,7 +961,7 @@ def part_a(browser):
 
     section('A6. Event types whose duration is optional (RF-216, RF-213, RF-217)')
     # The button, and what else the type needs before it can be saved.
-    optional = {'Rod Conn.': {}, 'Water Strike': {'Estimated discharge (L/min)': '50'},
+    optional = {'Rod Connection': {}, 'Water Strike': {'Estimated discharge (L/min)': '50'},
                 'Formation': {}, 'Take Photo': {}}
     for label, others in optional.items():
         ev = open_event(page, label, exact=True)
@@ -987,18 +987,18 @@ def part_a(browser):
                 n_events = saves()
                 for name, value in others.items():
                     field(page, name).fill(value)
-        if label == 'Rod Conn.':
+        if label == 'Rod Connection':
             # "7.0" is seven whole minutes (RF-213): accepted, and stored as the integer 7.
             field(page, DURATION).fill('7.0')
-            check('RF-217 Rod Conn.: the mark is cleared once the duration is corrected',
+            check('RF-217 Rod Connection: the mark is cleared once the duration is corrected',
                   ev.locator('[aria-invalid="true"]').count() == 0, invalid_detail(ev))
             page.get_by_text('SAVE FIELD EVENT').click()
             page.wait_for_timeout(600)
             rod = [e for e in events_of(page, bh_id) if e['type'] == 'Rod Connection']
-            check('RF-213 Rod Conn.: a duration typed as "7.0" is saved, as the whole number 7',
+            check('RF-213 Rod Connection: a duration typed as "7.0" is saved, as the whole number 7',
                   not ev.is_visible() and len(rod) == 1 and rod[0].get('durationMinutes') == 7
                   and isinstance(rod[0].get('durationMinutes'), int), json.dumps(rod[:1])[:200])
-            check('Rod Conn.: an optional duration does not make the event downtime',
+            check('Rod Connection: an optional duration does not make the event downtime',
                   len(rod) == 1 and rod[0].get('isNPT') is False)
             if ev.is_visible():
                 close_dialog(ev)
@@ -1015,7 +1015,7 @@ def part_a(browser):
                 close_dialog(ev)
         else:
             close_dialog(ev)
-        check(f'{label}: nothing refused was written', saves() == n_events + (1 if label in ('Rod Conn.', 'Formation') else 0),
+        check(f'{label}: nothing refused was written', saves() == n_events + (1 if label in ('Rod Connection', 'Formation') else 0),
               f'{n_events} -> {saves()}')
 
     # after pipe 4 ended: a second strike, logged as an event only
@@ -1033,14 +1033,14 @@ def part_a(browser):
     check('the strike filter and the Analytics rows hold pipe 2 (ticked) and pipe 4 (event after it)',
           counts['filter'] == [2, 4] and counts['analytics'] == [2, 4], str(counts))
     check('the ticked pipe shows its own flow, the event\'s pipe the event\'s; nothing made up',
-          '120 l/m' in counts['badges'].get(2, '').lower() and '95 l/m' in counts['badges'].get(4, '').lower(),
+          '120 l/min' in counts['badges'].get(2, '').lower() and '95 l/min' in counts['badges'].get(4, '').lower(),
           str(counts['badges']))
 
     section('A2. The Excel report counts the same strikes')
     goto_tab(page, 'Pipe Log')
     try:
         with page.expect_download(timeout=30000) as dl:
-            page.click('button:has-text("Export Excel")')
+            page.click('button:has-text("Export to Excel")')
         summary, log = xlsx_rows(dl.value.path(), 1), xlsx_rows(dl.value.path(), 2)
     except Exception as e:
         summary, log = [], []
@@ -1068,7 +1068,7 @@ def part_a(browser):
     # ------------------------------------------------------------ criterion 7
     section('A7. Formation chart labels every bar')
     chart = """() => {
-      const h = [...document.querySelectorAll('h2, h3, h4')].find(x => /geological formation/i.test(x.textContent));
+      const h = [...document.querySelectorAll('h2, h3, h4')].find(x => /meters drilled in\\s+each formation/i.test(x.textContent));
       if (!h) return null;
       let box = h.parentElement;
       while (box && !box.querySelector('svg.recharts-surface')) box = box.parentElement;
@@ -1085,7 +1085,7 @@ def part_a(browser):
     }"""
     for width in (1280, 411):
         page.set_viewport_size({'width': width, 'height': 1100})
-        goto_tab(page, 'Analytics')
+        goto_tab(page, 'Charts')
         page.wait_for_timeout(1500)
         got = page.evaluate(chart) or {'labels': [], 'bars': 0}
         names = sorted(label['name'] for label in got['labels'])
@@ -1101,7 +1101,7 @@ def part_a(browser):
     ctx.close()
 
     # ---------------------------------------------------- criterion 5, granted
-    section('A5. Auto-Detect GPS, permission granted')
+    section('A5. Find my position, permission granted')
     ctx = browser.new_context(viewport={'width': 1280, 'height': 1100}, timezone_id=ZONE,
                               permissions=['geolocation'],
                               geolocation={'latitude': -1.28333, 'longitude': 36.81667})
@@ -1113,19 +1113,19 @@ def part_a(browser):
         setTimeout(() => real(ok, fail, opts), 1500);
     })()""")
     page.goto(APP, wait_until='networkidle')
-    page.get_by_role('button', name='Work offline for now').click()
+    page.get_by_role('button', name='Continue without signing in').click()
     page.get_by_text('START PIPE', exact=True).wait_for(state='visible', timeout=20000)
     page.locator('header button:has(svg.lucide-chevron-down), header button:has-text("BH-")').first.click()
     page.wait_for_timeout(400)
     page.click('button:has-text("New Borehole")')
     dlg = page.get_by_role('dialog', name='New borehole')
     dlg.wait_for(state='visible', timeout=10000)
-    dlg.get_by_role('button', name='Auto-Detect GPS').click()
+    dlg.get_by_role('button', name='Find my position').click()
     page.wait_for_timeout(300)
-    busy = dlg.get_by_role('button', name=re.compile('Detecting GPS'))
-    check('while it runs the button says "Detecting GPS…" and cannot be pressed twice',
+    busy = dlg.get_by_role('button', name=re.compile('Finding position'))
+    check('while it runs the button says "Finding position…" and cannot be pressed twice',
           busy.count() == 1 and busy.is_disabled())
-    dlg.get_by_role('button', name='Auto-Detect GPS').wait_for(state='visible', timeout=30000)
+    dlg.get_by_role('button', name='Find my position').wait_for(state='visible', timeout=30000)
     page.wait_for_timeout(300)
     check('a granted position fills latitude and longitude',
           float(field(page, 'Latitude').input_value() or 'nan') == -1.28333
@@ -1135,9 +1135,9 @@ def part_a(browser):
     close_dialog(dlg)
 
     # ------------------------------------------------------------ criterion 9
-    section('A9. The Production Dashboard card follows the theme')
+    section('A9. The Borehole Summary card follows the theme')
     card = """() => {
-      const h = [...document.querySelectorAll('h2')].find(x => /production dashboard/i.test(x.textContent));
+      const h = [...document.querySelectorAll('h2')].find(x => /borehole summary/i.test(x.textContent));
       let box = h;
       const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; };
       while (box && /rgba\\(0, 0, 0, 0\\)|transparent/.test(getComputedStyle(box).backgroundColor)) box = box.parentElement;
@@ -1148,7 +1148,7 @@ def part_a(browser):
     page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('wwdm_settings'));
         s.sunlightMode = false; localStorage.setItem('wwdm_settings', JSON.stringify(s)); }""")
     page.reload(wait_until='networkidle')
-    page.get_by_role('button', name='Work offline for now').click()
+    page.get_by_role('button', name='Continue without signing in').click()
     page.get_by_text('START PIPE', exact=True).wait_for(state='visible', timeout=20000)
     dark = page.evaluate(card)
     check('in the dark look it is a dark card with light text',
@@ -1170,9 +1170,14 @@ def api(path, tok):
 QUEUE = "() => JSON.parse(localStorage.getItem('wwdm_outbox') || '[]').length"
 BADGE = """() => {
   const b = [...document.querySelectorAll('header button')]
-    .find(x => /pending|offline|synced|syncing|not sent/i.test(x.innerText));
+    .find(x => /waiting|uploading|uploaded/i.test(x.innerText));
   return b ? { text: b.innerText.trim(), title: b.title || '', disabled: b.disabled } : null;
 }"""
+
+
+def says_uploaded(body):
+    """Whether a screen claims, in a line of its own as the badge does, that everything is uploaded."""
+    return re.search(r'^\s*uploaded\s*$', body, re.I | re.M) is not None
 
 
 def drained(page, seconds=60):
@@ -1206,14 +1211,14 @@ def part_b(browser, driller_tok, admin_tok):
     page.goto(APP, wait_until='networkidle')
     page.fill('input[type="email"]', _target.DRILLER1)
     page.fill('input[type="password"]', _target.PASSWORD)
-    page.get_by_role('button', name='Link this device').click()
+    page.get_by_role('button', name='Sign in', exact=True).click()
     # Linking clears the sample job and pulls the account's own boreholes: wait for the
     # sign-in screen to go and for that to settle before touching a form.
     page.locator('input[type="email"]').wait_for(state='hidden', timeout=60000)
     page.wait_for_function(
-        "() => /No borehole on this device yet|CURRENT DEPTH/i.test(document.body.innerText)", timeout=60000)
+        "() => /No borehole on this phone yet|CURRENT DEPTH/i.test(document.body.innerText)", timeout=60000)
     page.wait_for_timeout(5000)
-    if 'No borehole on this device yet' in page.inner_text('body'):
+    if 'No borehole on this phone yet' in page.inner_text('body'):
         page.get_by_role('button', name='Create a borehole').click()
     else:
         page.locator('header button:has(svg.lucide-chevron-down), header button:has-text("BH-")').first.click()
@@ -1224,7 +1229,7 @@ def part_b(browser, driller_tok, admin_tok):
     page.fill('input[placeholder*="BH-2026-08"]', WELL_B)
     page.fill('input[placeholder*="Rift Valley"]', 'Tester findings')
     _forms.fill_new_borehole(page)
-    page.get_by_text('CREATE BOREHOLE SITE').click()
+    page.get_by_role('button', name='Create borehole', exact=True).click()
     dlg.wait_for(state='hidden', timeout=10000)
     page.get_by_text('START PIPE', exact=True).wait_for(state='visible', timeout=20000)
     bh_id = borehole_named(page, WELL_B)['id']
@@ -1235,7 +1240,7 @@ def part_b(browser, driller_tok, admin_tok):
     first_server = row()
 
     # ------------------------------------------------------------ criterion 4
-    section('B4. Dashboard "Last received"')
+    section('B4. Dashboard "Last upload"')
     office.goto(f'{APP}/admin.html', wait_until='networkidle')
     office.fill('input[type="email"]', _target.ADMIN1)
     office.fill('input[type="password"]', _target.PASSWORD)
@@ -1244,7 +1249,7 @@ def part_b(browser, driller_tok, admin_tok):
     last_received = lambda: office.locator('tr', has_text=WELL_B).locator('td').last.inner_text().strip()
     as_shown = lambda iso: office.evaluate('(t) => new Date(t).toLocaleString()', iso)
     first_shown = last_received()
-    check('[B] "Last received" shows the last time the server took a change (modified_at)',
+    check('[B] "Last upload" shows the last time the server took a change (modified_at)',
           first_shown == as_shown(first_server['modified_at']),
           f"shown {first_shown!r}, modified_at {as_shown(first_server['modified_at'])!r}")
 
@@ -1282,7 +1287,7 @@ def part_b(browser, driller_tok, admin_tok):
           epoch_ms(second_server['modified_at']) > epoch_ms(first_server['modified_at'])
           and second_server['received_at'] == first_server['received_at'],
           f"{first_server['modified_at']} -> {second_server['modified_at']}")
-    check('[B] "Last received" is later than its first value, and is that time',
+    check('[B] "Last upload" is later than its first value, and is that time',
           second_shown == as_shown(second_server['modified_at']) and second_shown != first_shown,
           f'{first_shown!r} -> {second_shown!r}')
     names = office.locator('tbody tr td:first-child').all_inner_texts()
@@ -1297,7 +1302,7 @@ def part_b(browser, driller_tok, admin_tok):
           counts['filter'] == [2, 3], str(counts['filter']))
     check('[B] the Analytics rows mark the same two pipes', counts['analytics'] == [2, 3], str(counts['analytics']))
     check('[B] the event on the ticked pipe is the same strike: the pipe\'s flow wins, counted once',
-          '120 l/m' in counts['badges'].get(2, '').lower() and 'strikes' not in counts['badges'].get(2, '').lower(),
+          '120 l/min' in counts['badges'].get(2, '').lower() and 'strikes' not in counts['badges'].get(2, '').lower(),
           str(counts['badges']))
     server_events = api(f'/rest/v1/drilling_events?select=id&type=eq.Water%20Strike&borehole_id=eq.{bh_id}'
                         '&deleted_at=is.null', admin_tok)
@@ -1310,8 +1315,8 @@ def part_b(browser, driller_tok, admin_tok):
           '9.1m' in banner and '120 L/min' in banner and '2 strikes' in banner, banner)
     water = office.evaluate("""() => {
       const table = [...document.querySelectorAll('table')]
-        .find(t => [...t.querySelectorAll('th')].some(h => /^water$/i.test(h.textContent.trim())));
-      const col = [...table.querySelectorAll('th')].findIndex(h => /^water$/i.test(h.textContent.trim()));
+        .find(t => [...t.querySelectorAll('th')].some(h => /^water strike$/i.test(h.textContent.trim())));
+      const col = [...table.querySelectorAll('th')].findIndex(h => /^water strike$/i.test(h.textContent.trim()));
       return [...table.querySelectorAll('tbody tr')].map(r => [r.cells[0].textContent.trim(), r.cells[col].textContent.trim()]);
     }""")
     check('[B] the dashboard pipe table marks the same two pipes',
@@ -1319,43 +1324,43 @@ def part_b(browser, driller_tok, admin_tok):
           sorted(re.sub(r'\D', '', n) for n, w in water if w == 'YES') == ['2', '3'], str(water))
 
     # ------------------------------------------------------------ criterion 8
-    section('B8. Header badge: Pending online, Offline only when offline')
+    section('B8. Header badge: waiting to upload online, offline only when offline')
     idle = page.evaluate(BADGE)
-    check('[B] with nothing waiting the badge says synced', bool(idle) and 'synced' in idle['text'].lower(), str(idle))
+    check('[B] with nothing waiting the badge says Uploaded', bool(idle) and idle['text'] == 'Uploaded', str(idle))
     # The connection works but the uploads do not get through.
     held = lambda route: route.abort()
     field_ctx.route('**/rest/v1/**', held)
     drill(page, formation=FORMATIONS[3])
-    pending = badge_reads(page, r'\d+ Pending')
+    pending = badge_reads(page, r'\d+ waiting to upload')
     queued = page.evaluate(QUEUE)
-    check('[B] online with a change waiting, the badge reads "N Pending"',
-          bool(pending) and queued > 0 and pending['text'] == f'{queued} Pending'
+    check('[B] online with a change waiting, the badge reads "N waiting to upload"',
+          bool(pending) and queued > 0 and pending['text'] == f'{queued} waiting to upload'
           and page.evaluate('navigator.onLine') is True, f'queue={queued} badge={pending}')
     check('[B] and never the word Offline', bool(pending) and 'offline' not in pending['text'].lower()
           and 'offline' not in pending['title'].lower(), str(pending))
     check('[B] it can be pressed to upload now', bool(pending) and pending['disabled'] is False, str(pending))
     field_ctx.set_offline(True)
-    offline = badge_reads(page, r'\d+ Offline')
-    check('[B] with the device offline it reads "N Offline"',
-          bool(offline) and offline['text'] == f'{page.evaluate(QUEUE)} Offline', str(offline))
+    offline = badge_reads(page, r'\d+ waiting \(offline\)')
+    check('[B] with the device offline it reads "N waiting (offline)"',
+          bool(offline) and offline['text'] == f'{page.evaluate(QUEUE)} waiting (offline)', str(offline))
     field_ctx.set_offline(False)
-    back = badge_reads(page, r'\d+ Pending')
-    check('[B] back on a connection it reads "N Pending" again', bool(back) and back['text'].endswith('Pending'),
+    back = badge_reads(page, r'\d+ waiting to upload')
+    check('[B] back on a connection it reads "N waiting to upload" again', bool(back) and back['text'].endswith('waiting to upload'),
           str(back))
     field_ctx.unroute('**/rest/v1/**', held)
-    page.locator('header button:has-text("Pending")').first.click()
+    page.locator('header button:has-text("waiting to upload")').first.click()
     # The outbox retries a failed upload after its own backoff (30 s, doubling), which a
     # press does not shorten; F-1 changes nothing there, so wait it out.
     check('[B] once uploads get through again the waiting work is sent', drained(page, 240),
           str(page.evaluate(QUEUE)))
-    settled = badge_reads(page, r'(Cloud )?Synced')
-    check('[B] and the badge returns to synced', bool(settled) and 'synced' in settled['text'].lower(), str(settled))
+    settled = badge_reads(page, r'Uploaded')
+    check('[B] and the badge returns to Uploaded', bool(settled) and settled['text'] == 'Uploaded', str(settled))
 
     # ------------------------------------------------------------------ RF-213
     section('B. RF-213: a duration is a whole number of minutes, and that is what reaches the server')
     ev = open_event(page, 'Breakdown')
     n_local, n_queue = len(events_of(page, bh_id)), page.evaluate(QUEUE)
-    field(page, 'Estimated duration (min)').fill('12.5')
+    field(page, 'Duration (min)').fill('12.5')
     page.get_by_text('SAVE FIELD EVENT').click()
     page.wait_for_timeout(600)
     refused = ev.is_visible()
@@ -1366,7 +1371,7 @@ def part_b(browser, driller_tok, admin_tok):
           f'events {n_local} -> {len(events_of(page, bh_id))}, queue {n_queue} -> {page.evaluate(QUEUE)}')
     if not refused:
         ev = open_event(page, 'Breakdown')
-    field(page, 'Estimated duration (min)').fill('12')
+    field(page, 'Duration (min)').fill('12')
     page.get_by_text('SAVE FIELD EVENT').click()
     ev.wait_for(state='hidden', timeout=10000)
     whole = [e for e in events_of(page, bh_id) if e['type'] == 'Breakdown' and e.get('durationMinutes') == 12]
@@ -1402,6 +1407,20 @@ def part_b(browser, driller_tok, admin_tok):
           and details.get('fuelCost') is None and on_server[0]['duration_minutes'] == 15,
           f'local={len(fuel)} outbox={stuck} server={str(on_server)[:240]}')
 
+    # W-2: the office reads the cost with its currency (the field app's half is in run_e2e.py).
+    open_event(page, 'Refueling')
+    _forms.fill_event(page, **_forms.EVENT_NEEDS['REFUELING'], currency=_forms.FUEL_CURRENCY)
+    page.get_by_text('SAVE FIELD EVENT').click()
+    up = drained(page, 60)
+    office.goto(f'{APP}/admin.html', wait_until='networkidle')
+    office.locator('tr', has_text=WELL_B).click()
+    try:
+        office.get_by_text('32,000 KES').wait_for(state='visible', timeout=20000)
+        shown = True
+    except Exception:
+        shown = False
+    check("[B] W-2 the office's event list shows the fuel cost with its currency", up and shown, f'uploaded={up}')
+
     # --------------------------------------------------- F-2 criterion 9 (RF-238)
     section('B9 (F-2, RF-238). An open, untouched dashboard list does not go stale')
     office.goto(f'{APP}/admin.html', wait_until='networkidle')
@@ -1433,7 +1452,7 @@ def part_b(browser, driller_tok, admin_tok):
     moved, server_row, depth = later_pipe()
     check('[B] F-2/9 (a later pipe reaches the server and moves the last-change time)', moved, str(server_row))
     office.evaluate("() => { window.dispatchEvent(new Event('focus')); }")
-    check('[B] F-2/9 after the tab regains focus, "Last received" is the new time, with no reload',
+    check('[B] F-2/9 after the tab regains focus, "Last upload" is the new time, with no reload',
           list_shows(server_row, 20) and last_received() != stale and office.evaluate('() => window.__sameDocument === true'),
           f'{stale!r} -> {last_received()!r}, server {as_shown(server_row["modified_at"])!r}')
     check('[B] F-2/9 and the depth in that row is the new depth', depth_shown().startswith(f'{depth:.1f} /'),
@@ -1443,7 +1462,7 @@ def part_b(browser, driller_tok, admin_tok):
     moved, server_row, depth = later_pipe()
     check('[B] F-2/9 (another pipe reaches the server)', moved, str(server_row))
     office.evaluate("() => { document.dispatchEvent(new Event('visibilitychange')); }")
-    check('[B] F-2/9 when the tab becomes visible, "Last received" and the depth follow, with no reload',
+    check('[B] F-2/9 when the tab becomes visible, "Last upload" and the depth follow, with no reload',
           list_shows(server_row, 20) and last_received() != stale and depth_shown().startswith(f'{depth:.1f} /')
           and office.evaluate('() => window.__sameDocument === true'),
           f'{stale!r} -> {last_received()!r}, depth {depth_shown()!r}')
@@ -1475,13 +1494,13 @@ def link_device(page, email, password):
     page.goto(APP, wait_until='networkidle')
     page.fill('input[type="email"]', email)
     page.fill('input[type="password"]', password)
-    page.get_by_role('button', name='Link this device').click()
+    page.get_by_role('button', name='Sign in', exact=True).click()
     page.locator('input[type="email"]').wait_for(state='hidden', timeout=60000)
 
 
 def settle_after_link(page):
     page.wait_for_function(
-        "() => /No borehole on this device yet|CURRENT DEPTH/i.test(document.body.innerText)", timeout=60000)
+        "() => /No borehole on this phone yet|CURRENT DEPTH/i.test(document.body.innerText)", timeout=60000)
     page.wait_for_timeout(5000)
 
 
@@ -1492,7 +1511,7 @@ def header_menu(page):
 
 def create_borehole(page, name, project, client=None):
     """Through the real dialog; the new borehole becomes the active one. Returns its stored row."""
-    if 'No borehole on this device yet' in page.inner_text('body'):
+    if 'No borehole on this phone yet' in page.inner_text('body'):
         page.get_by_role('button', name='Create a borehole').click()
     else:
         header_menu(page)
@@ -1504,7 +1523,7 @@ def create_borehole(page, name, project, client=None):
     if client is not None:
         page.fill('input[placeholder*="Nairobi Water Authority"]', client)
     _forms.fill_new_borehole(page)
-    page.get_by_text('CREATE BOREHOLE SITE').click()
+    page.get_by_role('button', name='Create borehole', exact=True).click()
     dlg.wait_for(state='hidden', timeout=10000)
     page.get_by_text('START PIPE', exact=True).wait_for(state='visible', timeout=20000)
     return borehole_named(page, name)
@@ -1790,7 +1809,7 @@ def part_c(browser, driller_tok, admin_tok):
     goto_tab(page, 'Pipe Log')
     try:
         with page.expect_download(timeout=30000) as dl:
-            page.click('button:has-text("Export Excel")')
+            page.click('button:has-text("Export to Excel")')
         summary = xlsx_rows(dl.value.path(), 1)
     except Exception as e:
         summary = []
@@ -1818,7 +1837,7 @@ def part_c(browser, driller_tok, admin_tok):
           and 'Retest findings' in head, head[:200].replace('\n', ' | '))
 
     # ------------------------------------------------------------ criterion 4
-    section('C4 (F-2, RF-232). Delete Current Project takes its queued uploads with it')
+    section('C4 (F-2, RF-232). Delete this borehole takes its queued uploads with it')
     ctx.set_offline(True)
     drill(page, formation=FORMATIONS[1])                       # another project's queued work
     others = page.evaluate(OUTBOX)
@@ -1828,7 +1847,7 @@ def part_c(browser, driller_tok, admin_tok):
     # RF-255: the question counts records, not queued operations.
     def ask_delete_and_decline():
         open_rig_settings(page)
-        page.get_by_role('button', name='Delete Project').click()
+        page.get_by_role('button', name='Delete Borehole').click()
         text = _target.answer_dialog(page, accept=False)
         page.keyboard.press('Escape')
         page.wait_for_timeout(700)
@@ -1837,8 +1856,8 @@ def part_c(browser, driller_tok, admin_tok):
     asked_c = ask_delete_and_decline()
     check('[C] RF-255 one unsent pipe on an uploaded project reads "1 record(s)", although two operations are queued'
           ' for it (the pipe and the borehole)',
-          asked_c == (f'Delete the current project “{WELL_C}” and all of its records? 1 record(s) of this project have'
-                      ' not been uploaded and will never reach the office. This cannot be undone.')
+          asked_c == (f'Delete the borehole “{WELL_C}” and all of its records from this phone? 1 record(s) of this borehole have'
+                      ' not been uploaded and will never reach the office. Records already uploaded stay in the office. This cannot be undone.')
           and len(others) == 2 and sorted(o['entity'] for o in others) == ['borehole', 'pipeRecord'],
           f"queue={[(o['op'], o['entity']) for o in others]}: {asked_c}")
     check('[C] (answering No deleted nothing)', page.evaluate(OUTBOX) == others and borehole_named(page, WELL_C) is not None)
@@ -1850,8 +1869,8 @@ def part_c(browser, driller_tok, admin_tok):
     asked_d = ask_delete_and_decline()
     check('[C] RF-255 a project with only its own details unsent (created, no record yet) shows the details sentence,'
           ' with no number',
-          asked_d == (f'Delete the current project “{WELL_D}” and all of its records? Changes to this project that have'
-                      ' not been uploaded will never reach the office. This cannot be undone.')
+          asked_d == (f'Delete the borehole “{WELL_D}” and all of its records from this phone? Changes to this borehole that have'
+                      ' not been uploaded will never reach the office. Records already uploaded stay in the office. This cannot be undone.')
           and not re.search(r'\d', asked_d.replace(WELL_D, ''))
           and [(o['op'], o['entity']) for o in own] == [('upsert', 'borehole')],
           f"queue={[(o['op'], o['entity']) for o in own]}: {asked_d}")
@@ -1859,22 +1878,22 @@ def part_c(browser, driller_tok, admin_tok):
           borehole_named(page, WELL_D) is not None and len(page.evaluate(OUTBOX)) == len(others) + len(own))
     drill(page, formation=FORMATIONS[0], air='250', compressor='220')
     ev = open_event(page, 'Breakdown')
-    field(page, 'Estimated duration (min)').fill('10')
+    field(page, 'Duration (min)').fill('10')
     page.get_by_text('SAVE FIELD EVENT').click()
     ev.wait_for(state='hidden', timeout=10000)
     before = page.evaluate(OUTBOX)
     mine = [o for o in before if touches(o, doomed['id'])]
     theirs = [o for o in before if not touches(o, doomed['id'])]
-    badge = badge_reads(page, rf'{len(before)} Offline', 10)
+    badge = badge_reads(page, rf'{len(before)} waiting \(offline\)', 10)
     check('[C] (the project to delete has its borehole, a pipe and an event queued, and the badge counts everything)',
           {o['entity'] for o in mine} == {'borehole', 'pipeRecord', 'event'} and len(theirs) == len(others)
-          and bool(badge) and badge['text'] == f'{len(before)} Offline',
+          and bool(badge) and badge['text'] == f'{len(before)} waiting (offline)',
           f"mine={[(o['op'], o['entity']) for o in mine]} others={len(theirs)} badge={badge}")
 
     open_rig_settings(page)
-    page.get_by_role('button', name='Delete Project').click()
+    page.get_by_role('button', name='Delete Borehole').click()
     asked_text = _target.answer_dialog(page)
-    at_once = badge_reads(page, rf'{len(theirs)} Offline', 3)
+    at_once = badge_reads(page, rf'{len(theirs)} waiting \(offline\)', 3)
     left = page.evaluate(OUTBOX)
     check('[C] (the question names the project)', WELL_D in asked_text, asked_text)
     # RF-255 (a change of the requirement: "count distinct unsent pipes, events and shift logs"): the number
@@ -1883,17 +1902,17 @@ def part_c(browser, driller_tok, admin_tok):
     records = len({(o['entity'], o['entityId']) for o in mine if o['entity'] in ('pipeRecord', 'event', 'shiftLog')})
     check('[C] RF-244, RF-255 the question says how many records of the project have not been uploaded and will never'
           ' reach the office: its unsent pipe and event, not its own queued upload and not the other project\'s',
-          f' {records} record(s) of this project have not been uploaded and will never reach the office.' in asked_text
+          f' {records} record(s) of this borehole have not been uploaded and will never reach the office.' in asked_text
           and records == 2 and len(mine) == 3, f'records={records} operations={len(mine)} queue={len(before)}: {asked_text}')
     check('[C] RF-244, RF-255 the badge drops by the operations discarded (the project\'s borehole, pipe and event),'
           ' which is not the number stated',
-          bool(at_once) and at_once['text'] == f'{len(before) - len(mine)} Offline' and len(mine) != records,
+          bool(at_once) and at_once['text'] == f'{len(before) - len(mine)} waiting (offline)' and len(mine) != records,
           f'badge={at_once} before={len(before)} operations={len(mine)} stated={records}')
     check('[C] F-2/4 no operation that would create or update the deleted project, its pipe or its event is left'
           ' in wwdm_outbox', [o for o in left if touches(o, doomed['id'])] == [],
           str([(o['op'], o['entity'], o['entityId'][:8]) for o in left if touches(o, doomed['id'])]))
     check('[C] F-2/4 the badge count drops at once to the other project\'s work',
-          bool(at_once) and at_once['text'] == f'{len(theirs)} Offline', f'badge={at_once} wanted {len(theirs)} Offline')
+          bool(at_once) and at_once['text'] == f'{len(theirs)} waiting (offline)', f'badge={at_once} wanted {len(theirs)} waiting (offline)')
     check('[C] F-2/4 the other project\'s queued work is untouched: the same operations, the same payloads, the same order',
           left == theirs, f"{[(o['op'], o['entity']) for o in left]} vs {[(o['op'], o['entity']) for o in theirs]}")
     check('[C] the project and its records are gone from the device, the other project is whole',
@@ -1954,7 +1973,7 @@ SIGN_OUT = lambda page: page.get_by_role('button', name='Sign out', exact=True) 
 def notice_of(page):
     """The blocking screen's message, or '' when the rig screens are up."""
     body = page.inner_text('body')
-    if 'START PIPE' in body or 'No borehole on this device yet' in body:
+    if 'START PIPE' in body or 'No borehole on this phone yet' in body:
         return ''
     found = page.locator('p.text-muted').first
     return found.inner_text().strip() if found.count() else ''
@@ -2023,7 +2042,7 @@ def part_d(browser, admin_tok, state):
     open_rig_settings(page)
     blocked = page.get_by_role('button', name='Sign Out', exact=True)
     check('[D] F-2/3 records merely waiting on a connection still refuse Sign Out, with today\'s text',
-          blocked.is_disabled() and f'{unsent} record(s) still uploading. Wait, or tap the sync badge.' in page.inner_text('body'),
+          blocked.is_disabled() and f'{unsent} record(s) still uploading. Wait, or tap the upload button at the top of the screen.' in page.inner_text('body'),
           f'disabled={blocked.is_disabled()}')
     page.keyboard.press('Escape')
     page.wait_for_timeout(700)
@@ -2044,7 +2063,7 @@ def part_d(browser, admin_tok, state):
     check('[D] F-2/2 nothing new can be saved: no START PIPE, no event button, no New Borehole, no borehole menu',
           'START PIPE' not in body and 'BREAKDOWN' not in body.upper() and 'New Borehole' not in body
           and page.locator('header').count() == 0, body[:160].replace('\n', ' | '))
-    check('[D] F-2/2 the app does not say "Cloud Synced" (or "Synced")', 'synced' not in body.lower(), body[:160])
+    check('[D] F-2/2 the app does not say "Uploaded"', not says_uploaded(body), body[:160])
     check('[D] F-2/2 the device remembers why', page.evaluate(LOST_FLAG) == 'deactivated', str(page.evaluate(LOST_FLAG)))
     still = api(f'/rest/v1/pipe_records?select=pipe_number&borehole_id=eq.{made["id"]}', admin_tok)
     check('[D] (the unsent pipe did not reach the server)', [r['pipe_number'] for r in still] == [1], str(still))
@@ -2191,7 +2210,7 @@ def part_d(browser, admin_tok, state):
 
     SIGN_OUT(page).click()
     _target.answer_dialog(page)
-    gone = waited(page, "() => /link this device/i.test(document.body.innerText)", None, 30)
+    gone = waited(page, "() => /sign in once on this phone/i.test(document.body.innerText)", None, 30)
     left = {k: len(ls(page, k) or []) for k in ('wwdm_outbox', 'wwdm_pipe_records', 'wwdm_boreholes')}
     check('[D] F-2/3 on confirm the account is signed out', gone and page.evaluate(SESSION_KEYS) == 0,
           f'sign-in screen={gone} sessions={page.evaluate(SESSION_KEYS)}')
@@ -2209,9 +2228,9 @@ def part_d(browser, admin_tok, state):
     settle_after_link(page)
     synced = waited(page, "(n) => JSON.parse(localStorage.getItem('wwdm_boreholes') || '[]').some(b => b.name === n)"
                           " && document.body.innerText.includes('START PIPE')", WELL_E, 60)
-    idle = badge_reads(page, r'(Cloud )?Synced', 30)
-    check('[D] (linked again with an active membership: the rig screens, nothing unsent, badge synced)',
-          synced and page.evaluate(QUEUE) == 0 and bool(idle) and 'synced' in idle['text'].lower()
+    idle = badge_reads(page, r'Uploaded', 30)
+    check('[D] (linked again with an active membership: the rig screens, nothing unsent, badge Uploaded)',
+          synced and page.evaluate(QUEUE) == 0 and bool(idle) and idle['text'] == 'Uploaded'
           and page.evaluate(LOST_FLAG) is None, f'badge={idle}')
     page.wait_for_timeout(3000)
     n = len(rechecks)
@@ -2229,8 +2248,8 @@ def part_d(browser, admin_tok, state):
     check('[D] F-2/2 with nothing unsent, the next re-check shows the blocking notice with the reason',
           noticed and 'deactivated' in text and org_name in text, text)
     check('[D] F-2/2 and no count: there is nothing to discard', 'record(s)' not in text and 'discard' not in text.lower(), text)
-    check('[D] F-2/2 nothing new can be saved and nothing says "Synced"',
-          'START PIPE' not in body and 'synced' not in body.lower() and page.locator('header').count() == 0,
+    check('[D] F-2/2 nothing new can be saved and nothing says "Uploaded"',
+          'START PIPE' not in body and not says_uploaded(body) and page.locator('header').count() == 0,
           body[:160].replace('\n', ' | '))
     check('[D] F-2/3 Sign out is offered', SIGN_OUT(page).count() == 1 and SIGN_OUT(page).is_enabled())
 
@@ -2251,7 +2270,7 @@ def part_d(browser, admin_tok, state):
     plain = _target.answer_dialog(page)
     check('[D] F-2/3 with nothing to discard, Sign Out asks the plain question: no count, no export',
           'discarded' not in plain and 'Excel' not in plain and 'return when you sign in again' in plain, plain)
-    waited(page, "() => /link this device/i.test(document.body.innerText)", None, 30)
+    waited(page, "() => /sign in once on this phone/i.test(document.body.innerText)", None, 30)
 
     # ------------------------------------------------- removed, noticed by a sync
     section('D2/D3 (F-2, RF-230, RF-231). A membership removed; noticed when an upload is refused')
@@ -2266,7 +2285,7 @@ def part_d(browser, admin_tok, state):
               status == 200 and isinstance(body, dict) and body.get('action') == 'removed' and my_orgs(r_tok) == [],
               f'HTTP {status} {body} {my_orgs(r_tok)}')
         check('[D] (the phone has not been told yet: the rig screens are up)',
-              'No borehole on this device yet' in page.inner_text('body') and page.evaluate(LOST_FLAG) is None)
+              'No borehole on this phone yet' in page.inner_text('body') and page.evaluate(LOST_FLAG) is None)
         create_borehole(page, WELL_R, 'Retest findings, removed')    # queued; its upload is refused
         noticed = waited(page, "() => /no longer a member/.test(document.body.innerText)"
                                " && !document.body.innerText.includes('START PIPE')", None, 60)
@@ -2277,15 +2296,15 @@ def part_d(browser, admin_tok, state):
         check('[D] F-2/2 with the count of records that cannot be uploaded',
               count >= 1 and f'{count} record(s) on this phone cannot be uploaded' in text, f'queue={count}: {text}')
         body = page.inner_text('body')
-        check('[D] F-2/2 nothing new can be saved and nothing says "Synced"',
-              'START PIPE' not in body and 'synced' not in body.lower() and page.locator('header').count() == 0,
+        check('[D] F-2/2 nothing new can be saved and nothing says "Uploaded"',
+              'START PIPE' not in body and not says_uploaded(body) and page.locator('header').count() == 0,
               body[:160].replace('\n', ' | '))
         check('[D] F-2/2 the device remembers why', page.evaluate(LOST_FLAG) == 'removed', str(page.evaluate(LOST_FLAG)))
         check('[D] (the refused borehole is not on the server)',
               api(f'/rest/v1/boreholes?select=id&name=eq.{WELL_R}', admin_tok) == [])
         SIGN_OUT(page).click()
         question = _target.answer_dialog(page)
-        gone = waited(page, "() => /link this device/i.test(document.body.innerText)", None, 30)
+        gone = waited(page, "() => /sign in once on this phone/i.test(document.body.innerText)", None, 30)
         check('[D] F-2/3 Sign out states the count and offers the export; on confirm the phone is empty and signed out',
               f'{count} record(s)' in question and 'permanently discarded from this phone' in question
               and 'Excel' in question and gone and page.evaluate(QUEUE) == 0 and page.evaluate(SESSION_KEYS) == 0
@@ -2409,7 +2428,7 @@ def part_e(browser, admin_tok, state):
                    " && !document.body.innerText.includes('START PIPE')")
 
     # ---------------------------------------------------------------- RF-244
-    section('E (RF-244). Delete Current Project: the question, with and without unsent records')
+    section('E (RF-244). Delete this borehole: the question, with and without unsent records')
     link_device(page, mail, secret)
     settle_after_link(page)
     made = create_borehole(page, WELL_G, 'Retest findings, fix round')
@@ -2417,10 +2436,10 @@ def part_e(browser, admin_tok, state):
     drill(page, formation=FORMATIONS[0], air='250', compressor='220')
     check('[E] (the new account\'s borehole and first pipe upload)', drained(page), str(page.evaluate(QUEUE)))
     open_rig_settings(page)
-    page.get_by_role('button', name='Delete Project').click()
+    page.get_by_role('button', name='Delete Borehole').click()
     plain = _target.answer_dialog(page, accept=False)
     check('[E] RF-244 with nothing unsent the question is exactly as before: no count, nothing about the office',
-          plain == f'Delete the current project “{WELL_G}” and all of its records? This cannot be undone.', plain)
+          plain == f'Delete the borehole “{WELL_G}” and all of its records from this phone? Records already uploaded stay in the office. This cannot be undone.', plain)
     page.keyboard.press('Escape')
     page.wait_for_timeout(700)
 
@@ -2428,9 +2447,9 @@ def part_e(browser, admin_tok, state):
     drill(page, formation=FORMATIONS[1])
     queued = page.evaluate(OUTBOX)
     n = len(queued)
-    badge = badge_reads(page, rf'{n} Offline', 10)
+    badge = badge_reads(page, rf'{n} waiting \(offline\)', 10)
     open_rig_settings(page)
-    page.get_by_role('button', name='Delete Project').click()
+    page.get_by_role('button', name='Delete Borehole').click()
     asked = _target.answer_dialog(page, accept=False)
     # RF-255 (a change of the requirement): the number stated is the unsent records, here the one pipe; the
     # badge counts the queued operations (the pipe and the borehole it moved). Asserted separately.
@@ -2438,11 +2457,11 @@ def part_e(browser, admin_tok, state):
     check('[E] RF-244, RF-255 a project that already reached the server, with a pipe logged since: the question says'
           ' how many records have not been uploaded and will never reach the office: 1',
           n > 0 and all(touches(o, bh) for o in queued) and records == 1
-          and asked == (f'Delete the current project “{WELL_G}” and all of its records? 1 record(s) of this project'
-                        ' have not been uploaded and will never reach the office. This cannot be undone.'),
+          and asked == (f'Delete the borehole “{WELL_G}” and all of its records from this phone? 1 record(s) of this borehole'
+                        ' have not been uploaded and will never reach the office. Records already uploaded stay in the office. This cannot be undone.'),
           f'records={records} queue={n}: {asked}')
     check('[E] RF-244, RF-255 the badge shows the queued operations, which are more than the records stated',
-          bool(badge) and badge['text'] == f'{n} Offline' and n > records, f'badge={badge} operations={n} stated={records}')
+          bool(badge) and badge['text'] == f'{n} waiting (offline)' and n > records, f'badge={badge} operations={n} stated={records}')
     check('[E] RF-244 answering No deletes nothing: the project, both pipes and the queued uploads are as they were',
           page.evaluate(OUTBOX) == queued and borehole_named(page, WELL_G) is not None
           and len(pipes_of(page, bh)) == 2, f'queue={len(page.evaluate(OUTBOX))} pipes={len(pipes_of(page, bh))}')
@@ -2478,7 +2497,7 @@ def part_e(browser, admin_tok, state):
     except Exception:
         pass
     check('[E] RF-245 Sign out, confirmed after the membership was restored, does not sign out',
-          page.evaluate(SESSION_KEYS) == 1 and not re.search(r'link this device', page.inner_text('body'), re.I),
+          page.evaluate(SESSION_KEYS) == 1 and not re.search(r'sign in once on this phone', page.inner_text('body'), re.I),
           f'sessions={page.evaluate(SESSION_KEYS)}')
     check('[E] RF-245 and discards nothing: the project, both pipes and every unsent record are still on the phone',
           borehole_named(page, WELL_G) is not None and len(pipes_of(page, bh)) == 2
@@ -2534,7 +2553,7 @@ def part_e(browser, admin_tok, state):
     if not sent:                       # so that the rest of the part starts from a clean phone
         page.evaluate("() => { document.dispatchEvent(new Event('visibilitychange')); }")
         waited(page, "() => document.body.innerText.includes('START PIPE')", None, 45)
-        stuck = page.locator('header button', has_text=re.compile('not sent', re.I))
+        stuck = page.locator('header button', has_text=re.compile('not uploaded', re.I))
         if stuck.count():
             stuck.first.click()
         drained(page, 90)
@@ -2550,10 +2569,10 @@ def part_e(browser, admin_tok, state):
     refused = waited(page, ALL_PARKED, k, 60)
     held = until(lambda: len(held_reads) > 0, 15)
     shown = page.evaluate(BADGE)
-    check('[E] (the upload is refused while deactivated: the records are parked, the badge reads "Not Sent"; the'
+    check('[E] (the upload is refused while deactivated: the records are parked, the badge reads "not uploaded"; the'
           ' phone has no answer about its account yet)',
           refused and held and k > 0 and page.evaluate(LOST_FLAG) is None and bool(shown)
-          and 'not sent' in shown['text'].lower(), f'parked={refused} reads held={len(held_reads)} badge={shown}')
+          and 'not uploaded' in shown['text'].lower(), f'parked={refused} reads held={len(held_reads)} badge={shown}')
     membership('reactivate')
     net['orgs'] = 'pass'
     for route in held_reads:
@@ -2566,7 +2585,7 @@ def part_e(browser, admin_tok, state):
           sent and server_pipes(bh) == [1, 2, 3, 4],
           f"badge={shown} queue={[(o['entity'], o.get('parked')) for o in page.evaluate(OUTBOX)]} server={server_pipes(bh)}")
     if not sent:
-        stuck = page.locator('header button', has_text=re.compile('not sent', re.I))
+        stuck = page.locator('header button', has_text=re.compile('not uploaded', re.I))
         if stuck.count():
             stuck.first.click()
         check('[E] (a press on the badge does send them)', drained(page, 90) and server_pipes(bh) == [1, 2, 3, 4],
@@ -2588,7 +2607,7 @@ def part_e(browser, admin_tok, state):
     waiting = page.evaluate("() => JSON.parse(localStorage.getItem('wwdm_outbox') || '[]').filter(o => !o.parked).length")
     linked = page.evaluate("() => localStorage.getItem('wwdm_active_org')")
     check('[E] (the notice is up with records still waiting, and offers the other organization)',
-          noticed and offered and waiting > 0 and waiting == k and 'Choose an organization' in notice_of(page),
+          noticed and offered and waiting > 0 and waiting == k and 'Choose a company' in notice_of(page),
           f'waiting={waiting} of {k} offered={offered}: {notice_of(page)}')
     said = ''
     if offered:
@@ -2633,7 +2652,7 @@ def part_e(browser, admin_tok, state):
 
     def signed_out_screen():
         body = page.inner_text('body')
-        return (re.search(r'link this device', body, re.I) is not None and page.locator('input[type="email"]').count() == 1
+        return (re.search(r'sign in once on this phone', body, re.I) is not None and page.locator('input[type="email"]').count() == 1
                 and 'START PIPE' not in body and 'has been deactivated' not in body and page.evaluate(SESSION_KEYS) == 0)
 
     # ---------------------------------------------------------------- RF-246, the timer's re-check
@@ -2651,7 +2670,7 @@ def part_e(browser, admin_tok, state):
     SIGN_OUT(page).click()
     page.wait_for_timeout(800)
     close_dialogs(page) if page.get_by_role('alertdialog').count() else None
-    gone = waited(page, "() => /link this device/i.test(document.body.innerText)", None, 30)
+    gone = waited(page, "() => /sign in once on this phone/i.test(document.body.innerText)", None, 30)
     check('[E] (signed out while that answer is still outstanding: the phone is linked to no organization)',
           gone and page.evaluate(SESSION_KEYS) == 0 and page.evaluate(ORG_KEYS) == [],
           f'sign-in screen={gone} org keys={page.evaluate(ORG_KEYS)}')
@@ -2674,7 +2693,7 @@ def part_e(browser, admin_tok, state):
         """Sign in on the screen that is up: no reload, so the app is the one that saw the sign-out."""
         page.fill('input[type="email"]', mail)
         page.fill('input[type="password"]', secret)
-        page.get_by_role('button', name='Link this device').click()
+        page.get_by_role('button', name='Sign in', exact=True).click()
         page.locator('input[type="email"]').wait_for(state='hidden', timeout=60000)
         return waited(page, "() => document.body.innerText.includes('START PIPE')", None, 60)
 
@@ -2712,7 +2731,7 @@ def part_e(browser, admin_tok, state):
     open_rig_settings(page)
     page.get_by_role('button', name='Sign Out', exact=True).click()
     discard = _target.answer_dialog(page)
-    gone = waited(page, "() => /link this device/i.test(document.body.innerText)", None, 30)
+    gone = waited(page, "() => /sign in once on this phone/i.test(document.body.innerText)", None, 30)
     check('[E] (signed out over the parked records, confirmed, while that read is still outstanding)',
           gone and f'{k} record(s)' in discard and page.evaluate(SESSION_KEYS) == 0 and page.evaluate(ORG_KEYS) == [],
           f'sign-in screen={gone} org keys={page.evaluate(ORG_KEYS)}: {discard}')
@@ -2782,7 +2801,7 @@ def part_e_cleanup(admin_tok, state):
 # the phone, uploads without a badge press, and the server holds the correction.
 #
 #   "An upsert enqueued for a record whose existing upsert is PARKED replaces
-#    it with a live item ... the badge moves from "Not Sent" to pending at
+#    it with a live item ... the badge moves from "not uploaded" to pending at
 #    once ... an older payload is never sent after a newer one."
 #
 # The refusal is the test's: the pipe's write is answered, before it reaches
@@ -2826,12 +2845,12 @@ def part_f(browser, driller_tok, admin_tok):
     drill(page, formation=FORMATIONS[0], air='250', compressor='220')
     parked = waited(page, "() => { const q = JSON.parse(localStorage.getItem('wwdm_outbox') || '[]');"
                           " return q.length === 1 && q[0].entity === 'pipeRecord' && q[0].parked === true; }", None, 60)
-    shown = badge_reads(page, r'.*Not Sent.*', 20)
+    shown = badge_reads(page, r'.*not uploaded.*', 20)
     ops = page.evaluate(PIPE_OPS)
     first_op = ops[0]['id'] if ops else None
     pipe_id = ops[0]['entityId'] if ops else None
-    check('[F] (the pipe\'s upload is refused: it is parked, the badge reads "Not Sent", the server has no pipe)',
-          parked and net['refused'] >= 1 and shown is not None and 'not sent' in shown['text'].lower()
+    check('[F] (the pipe\'s upload is refused: it is parked, the badge reads "not uploaded", the server has no pipe)',
+          parked and net['refused'] >= 1 and shown is not None and 'not uploaded' in shown['text'].lower()
           and server_pipes(bh_id) == [],
           f"parked={parked} refused={net['refused']} badge={shown} queue={page.evaluate(OUTBOX)} server={server_pipes(bh_id)}")
 
@@ -2860,8 +2879,8 @@ def part_f(browser, driller_tok, admin_tok):
                                   and o['payload'].get('formation') == FORMATIONS[2] for o in after),
           str([(o['id'], o.get('parked'), o['payload'].get('formation')) for o in after]))
     not_sent = page.evaluate(BADGE)
-    check('[F] RF-258 the badge no longer reads "Not Sent"',
-          not_sent is not None and 'not sent' not in not_sent['text'].lower(), str(not_sent))
+    check('[F] RF-258 the badge no longer reads "not uploaded"',
+          not_sent is not None and 'not uploaded' not in not_sent['text'].lower(), str(not_sent))
 
     emptied = drained(page, 60)
     rows = server_pipes(bh_id)
@@ -2875,9 +2894,9 @@ def part_f(browser, driller_tok, admin_tok):
     check('[F] RF-258 the refused values were never sent after the refusal: every write of the pipe carried the correction',
           len(sent) >= 1 and all(r.get('formation') == FORMATIONS[2] for r in sent),
           str([r.get('formation') for r in sent]))
-    settled = badge_reads(page, r'(Cloud )?Synced', 30)
-    check('[F] RF-258 the badge settles on synced, and nothing is "Not Sent"',
-          settled is not None and re.fullmatch(r'(Cloud )?Synced', settled['text']) is not None, str(settled))
+    settled = badge_reads(page, r'Uploaded', 30)
+    check('[F] RF-258 the badge settles on Uploaded, and nothing is "not uploaded"',
+          settled is not None and re.fullmatch(r'Uploaded', settled['text']) is not None, str(settled))
     check('[F] no page error', errs == [], str(errs[:3]))
     ctx.close()
 
@@ -2886,13 +2905,13 @@ def part_build(browser):
     section('Build (F-2 criterion 7, RF-236). "Reset Demo Data" in a built app and in the development server')
     page = browser.new_context(viewport={'width': 1280, 'height': 1100}).new_page()
     page.goto(APP, wait_until='networkidle')
-    page.get_by_role('button', name='Work offline for now').click()
+    page.get_by_role('button', name='Continue without signing in').click()
     page.get_by_text('START PIPE', exact=True).wait_for(state='visible', timeout=20000)
     open_rig_settings(page)
     body = page.inner_text('body')
     check('[build] F-2/7 the development server still offers "Reset Demo Data"',
           page.get_by_role('button', name='Reset Demo Data').count() == 1, body[-200:].replace('\n', ' | '))
-    check('[build] (next to "Delete Current Project", which every build keeps)', 'delete current project' in body.lower())
+    check('[build] (next to "Delete this borehole", which every build keeps)', 'delete this borehole' in body.lower())
     page.context.close()
 
     out = tempfile.mkdtemp(prefix='drill-f2-build-')        # outside the repository
@@ -2916,8 +2935,8 @@ def part_build(browser):
         check('[build] (the app builds: an index.html and its bundles)',
               built.returncode == 0 and 'index.html' in text and len(scripts) > 0,
               f'exit {built.returncode}: {(built.stderr or built.stdout)[-300:]}')
-        check('[build] (the bundles are the field app\'s: they hold "Delete Current Project")',
-              any('Delete Current Project' in t for t in text.values()))
+        check('[build] (the bundles are the field app\'s: they hold "Delete this borehole")',
+              any('Delete this borehole' in t for t in text.values()))
         problems = [x for x in (_target.production_source_problem(t, n) for n, t in text.items()) if x]
         check('[build] (and were not built for production)', not problems, str(problems[:2]))
         offering = sorted(n for n, t in text.items() if re.search(r'reset\s+demo\s+data', t, re.I))

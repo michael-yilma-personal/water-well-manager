@@ -124,19 +124,19 @@ export async function signIn(
   holdsUnsentWork = false
 ): Promise<AuthProfile & { previousId: string | null }> {
   const client = getSupabase();
-  if (!client) throw new Error('This build is not connected to a Supabase project');
+  if (!client) throw new Error('This copy of the app is not connected to a server, so you cannot sign in.');
 
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message);
   const user = data.user;
-  if (!user) throw new Error('Sign-in returned no user');
+  if (!user) throw new Error('Sign-in did not work. Try again.');
 
   const previousId = localStorage.getItem(CACHED_USER_ID_KEY);
   if (holdsUnsentWork && previousId && previousId !== user.id) {
     // Only this device's new session: the cached identity and the queue stay.
     await client.auth.signOut({ scope: 'local' });
     throw new Error(
-      'This device holds unsent work of another account, which must sign in first.'
+      'This phone holds work of another account that is not uploaded yet. That account must sign in first.'
     );
   }
 

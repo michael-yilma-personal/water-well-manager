@@ -17,8 +17,8 @@ with sync_playwright() as p:
     page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(_target.start_app(), wait_until='networkidle'); page.wait_for_timeout(2000)
-    if 'link this device' in page.inner_text('body').lower():
-        page.get_by_role('button', name='Work offline for now').click(); page.wait_for_timeout(2500)
+    if 'sign in once on this phone' in page.inner_text('body').lower():
+        page.get_by_role('button', name='Continue without signing in').click(); page.wait_for_timeout(2500)
     pipes_before = page.evaluate("() => JSON.parse(localStorage.getItem('wwdm_pipe_records')||'[]').length")
     pauses_before = len(page.evaluate(PAUSE_EVENTS))
 

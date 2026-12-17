@@ -144,10 +144,10 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
           </p>
 
           <div>
-            <label className={label}>
-              <Layers className="w-4 h-4 text-cyan-700 dark:text-cyan-400" /> Geological Formation / Lithology
+            <label htmlFor="editpipe-formation" className={label}>
+              <Layers className="w-4 h-4 text-cyan-700 dark:text-cyan-400" /> Formation
             </label>
-            <select value={draft.formation} onChange={(e) => set('formation', e.target.value)} className={field}>
+            <select id="editpipe-formation" value={draft.formation} onChange={(e) => set('formation', e.target.value)} className={field}>
               {withCurrent(FORMATION_OPTIONS, draft.formation).map((o) => (
                 <option key={o} value={o}>{o}</option>
               ))}
@@ -156,18 +156,19 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className={label}>
+              <label htmlFor="editpipe-bit-type" className={label}>
                 <Wrench className="w-4 h-4 text-cyan-700 dark:text-cyan-400" /> Bit Type
               </label>
-              <select value={draft.bitType} onChange={(e) => set('bitType', e.target.value)} className={field}>
+              <select id="editpipe-bit-type" value={draft.bitType} onChange={(e) => set('bitType', e.target.value)} className={field}>
                 {withCurrent(BIT_TYPE_OPTIONS, draft.bitType).map((o) => (
                   <option key={o} value={o}>{o}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className={label}>Bit Size (in)</label>
+              <label htmlFor="editpipe-bit-diameter" className={label}>Bit Diameter (in)</label>
               <input
+                id="editpipe-bit-diameter"
                 type="number"
                 step="0.125"
                 value={draft.bitDiameter}
@@ -179,16 +180,17 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={label}>
+              <label htmlFor="editpipe-air" className={label}>
                 <Gauge className="w-4 h-4 text-amber-700 dark:text-amber-400" /> Air Pressure (PSI)
               </label>
-              <input type="number" value={draft.airPressure} onChange={(e) => set('airPressure', Number(e.target.value))} className={field} />
+              <input id="editpipe-air" type="number" value={draft.airPressure} onChange={(e) => set('airPressure', Number(e.target.value))} className={field} />
             </div>
             <div>
-              <label className={label}>
-                <Gauge className="w-4 h-4 text-orange-700 dark:text-orange-400" /> Compressor (PSI)
+              <label htmlFor="editpipe-compressor" className={label}>
+                <Gauge className="w-4 h-4 text-orange-700 dark:text-orange-400" /> Compressor Pressure (PSI)
               </label>
               <input
+                id="editpipe-compressor"
                 type="number"
                 value={draft.compressorPressure}
                 onChange={(e) => set('compressorPressure', Number(e.target.value))}
@@ -215,7 +217,7 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
             {draft.waterStrike && (
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="editpipe-flow" className={label}>Flow (L/min) *</label>
+                  <label htmlFor="editpipe-flow" className={label}>Estimated Flow Rate (L/min) *</label>
                   <input
                     {...invalidField.attrs('editpipe-flow')}
                     type="number"
@@ -249,8 +251,9 @@ export const EditPipeModal: React.FC<EditPipeModalProps> = ({
           </div>
 
           <div>
-            <label className={label}>Remarks</label>
+            <label htmlFor="editpipe-remarks" className={label}>Remarks</label>
             <textarea
+              id="editpipe-remarks"
               rows={3}
               value={draft.remarks}
               onChange={(e) => set('remarks', e.target.value)}

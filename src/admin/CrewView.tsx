@@ -23,17 +23,20 @@ import { FIELD } from '../ui/field';
 
 const ROLES = ['Driller', 'Data Logger', 'Supervisor', 'Administrator'];
 
+/** The roles that see every crew's records, not only their own. */
+const reviews = (role: string) => role === 'Supervisor' || role === 'Administrator';
+
 /** An invited person has no name here until they accept. */
 const label = (m: Member) => m.name || m.email;
 
 const ROLE_HELP: Record<string, string> = {
-  Driller: 'Logs pipes on a rig. Sees only their own boreholes.',
+  Driller: 'Logs pipes and events on a rig. Sees only their own boreholes.',
   'Data Logger':
-    'Records pipes, formations and events for the rig. Same access as Driller; logged under their own name.',
+    'Logs pipes and events for the rig, under their own name. Sees only their own boreholes.',
   Supervisor:
-    'Currently identical to Driller — crew-wide visibility is not built yet.',
+    'Sees every crew\'s records, can correct saved pipes, and logs pipes and events on a rig.',
   Administrator:
-    'Reads every crew\'s records and manages accounts. Cannot log field data.',
+    'Sees every crew\'s records, can correct saved pipes, and manages crew accounts. Cannot log pipes or events.',
 };
 
 function AddForm({ orgId, onAdded }: { orgId: string; onAdded: (notice: string) => void }) {
@@ -122,8 +125,8 @@ function AddForm({ orgId, onAdded }: { orgId: string; onAdded: (notice: string) 
       )}
 
       <p className="mt-3 text-[11px] text-muted font-semibold">
-        Give them this password directly. They sign in once on their phone where
-        there is signal, and the device stays linked afterwards. If the email
+        Give them this password yourself. They sign in once on their phone, where
+        there is signal. After that the app works without signal. If the email
         already has an account, the person is invited instead and keeps their
         own password.
       </p>
@@ -155,7 +158,7 @@ export function CrewView({
   onBack: () => void;
 }) {
   const [crew, setCrew] = useState<Member[] | null>(null);
-  // Who holds the Super Administrator grant. Shown, never changed here: the
+  // Who holds the Records Manager right. Shown, never changed here: the
   // platform administrator gives and takes it.
   const [superAdmins, setSuperAdmins] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -177,8 +180,8 @@ export function CrewView({
   const remove = async (m: Member) => {
     const willDeactivate = readOnly || m.records > 0;
     const message = willDeactivate
-      ? `${label(m)} has logged ${m.records} record(s).\n\nTheir membership will be deactivated, so they lose access to this organization, but their records and their name stay in the drilling log. Continue?`
-      : `${label(m)} has logged nothing here, so they will be removed from this organization. Continue?`;
+      ? `${label(m)} has logged ${m.records} record(s).\n\nTheir membership will be deactivated, so they lose access to this company, but their records and their name stay in the drilling log. Continue?`
+      : `${label(m)} has logged nothing here, so they will be removed from this company. Continue?`;
     if (!(await askConfirm(message))) return;
     setBusy(true);
     try {
@@ -186,10 +189,10 @@ export function CrewView({
       if (readOnly) await saas.deactivateMember(orgId, m.id);
       const r = readOnly ? null : await saas.removeMember(orgId, m.id);
       setNotice(!r
-        ? `${label(m)} was deactivated in this organization. The records are untouched.`
+        ? `${label(m)} was deactivated in this company. The records are untouched.`
         : r.action === 'deactivated'
-        ? `${label(m)} was deactivated in this organization because they have ${r.records} record(s) here. The records are untouched.`
-        : `${label(m)} was removed from this organization.`);
+        ? `${label(m)} was deactivated in this company because they have ${r.records} record(s) here. The records are untouched.`
+        : `${label(m)} was removed from this company.`);
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -199,14 +202,25 @@ export function CrewView({
 
   const changeRole = async (m: Member, role: string) => {
     if (role === m.role) return;
-    // Administrator is the one role that changes access, in both directions,
-    // so say what is about to happen before it does.
+    // A role can change what they see and may do: say what the new one means,
+    // what they lose, and what happens to their records. Records still on the
+    // phone are refused once the role may not log any (RF-292).
+    const loses = [
+      ...(reviews(m.role) && !reviews(role) ? ["see other crews' records"] : []),
+      ...(m.role === 'Administrator' ? ['manage crew accounts'] : []),
+    ].join(' or ');
     const warning =
-      role === 'Administrator'
-        ? `\n\nAs an Administrator they will read every crew's records and will no longer be able to log field data.`
-        : m.role === 'Administrator'
-          ? `\n\nThey will lose access to other crews' records and to this dashboard.`
-          : `\n\nTheir access does not change, and their existing records are untouched.`;
+      `\n\n${role}: ${ROLE_HELP[role]}` +
+      (loses && `\n\nThey can no longer ${loses} in this dashboard.`) +
+      // The grant is deleted with the role and no later change brings it back
+      // (memberships_super_admin_end); it shows only on an Administrator.
+      (superAdmins.has(m.id) && m.role === 'Administrator'
+        ? '\n\nThey also stop being a Records Manager. Changing them back to Administrator does not return it.'
+        : '') +
+      (role === 'Administrator'
+        ? '\n\nFirst ask them to upload everything on their phone: an Administrator cannot upload drilling records.'
+        : '') +
+      '\n\nRecords already uploaded do not change.';
     if (!(await askConfirm(`Change ${label(m)} from ${m.role} to ${role}?${warning}`))) return;
     setBusy(true);
     try {
@@ -214,7 +228,7 @@ export function CrewView({
       // The crew list takes seconds to reload (it counts every account's
       // records); until then the select would snap back to the old role.
       setCrew((c) => c?.map((x) => (x.id === m.id ? { ...x, role } : x)) ?? c);
-      setNotice(`${label(m)} is now ${role === 'Administrator' ? 'an' : 'a'} ${role}. It takes effect the next time they open the app.`);
+      setNotice(`${label(m)} is now ${role === 'Administrator' ? 'an' : 'a'} ${role}. It applies at once. Their app shows it the next time it is opened with signal.`);
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -226,7 +240,7 @@ export function CrewView({
     setBusy(true);
     try {
       await saas.reactivateMember(orgId, m.id);
-      setNotice(`${label(m)} is active in this organization again.`);
+      setNotice(`${label(m)} is active in this company again.`);
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -297,9 +311,9 @@ export function CrewView({
                       </select>
                     )}
                     {superAdmins.has(m.id) && m.role === 'Administrator' && m.status === 'active' && (
-                      // Not upper-cased by CSS: the row must read "Super Administrator" as written.
+                      // Not upper-cased by CSS: the row must read "Records Manager" as written.
                       <span className="ml-2 px-2 py-0.5 rounded-lg bg-brand-50 border border-brand-300 text-brand-700 text-[10px] font-bold whitespace-nowrap">
-                        Super Administrator
+                        Records Manager
                       </span>
                     )}
                   </td>
@@ -310,7 +324,7 @@ export function CrewView({
                   </td>
                   <td className="p-3 whitespace-nowrap text-xs font-bold">
                     {m.status === 'deactivated'
-                      ? <span className="text-amber-700">Disabled</span>
+                      ? <span className="text-amber-700">Deactivated</span>
                       : m.status === 'invited'
                         ? <span className="text-blue-700">Invited</span>
                         : <span className="text-emerald-700">Active</span>}
@@ -321,18 +335,29 @@ export function CrewView({
                     ) : m.status === 'deactivated' ? (
                       <button onClick={() => reactivate(m)}
                               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 text-emerald-700 text-xs font-bold uppercase">
-                        <RotateCcw className="w-3.5 h-3.5" /> Restore
+                        <RotateCcw className="w-3.5 h-3.5" /> Reactivate
                       </button>
                     ) : (
                       <button onClick={() => remove(m)}
-                              title={readOnly || m.records > 0 ? 'Deactivates the membership; records are kept' : 'Removes them from this organization'}
+                              title={readOnly || m.records > 0 ? 'They lose access to this company; their records are kept' : 'Removes them from this company'}
                               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-500/40 text-rose-700 text-xs font-bold uppercase">
-                        <UserX className="w-3.5 h-3.5" /> {readOnly || m.records > 0 ? 'Disable' : 'Delete'}
+                        <UserX className="w-3.5 h-3.5" /> {readOnly || m.records > 0 ? 'Deactivate' : 'Remove'}
                       </button>
                     )}
                   </td>
                 </tr>
               ))}
+              {crew?.every((m) => m.isSelf) && (
+                <tr>
+                  <td colSpan={8} className="p-8 text-center text-muted">
+                    {/* On a phone the table is wider than the screen: the hint stays in view. */}
+                    <div className="sticky left-8 max-w-[calc(100vw-7rem)] md:static md:max-w-none">
+                      No crew yet.
+                      {!readOnly && ' Click “Add crew member” above to create an account for each person who logs pipes.'}
+                    </div>
+                  </td>
+                </tr>
+              )}
               {!crew && !error && (
                 <tr><td colSpan={8} className="p-8 text-center text-muted">Loading…</td></tr>
               )}
@@ -341,11 +366,14 @@ export function CrewView({
         </div>
 
         <p className="text-[11px] text-muted font-semibold max-w-3xl">
-          Someone who has logged work is disabled rather than deleted: their pipe
-          records name them. Disabling is reversible. Neither changes the
-          person&apos;s account or password, or their place in any other organization.
-          A Super Administrator may also delete and restore pipe records and events
-          from the office; that mark is given and taken by BoreRecord, not here.
+          Someone who has logged records is deactivated, not removed, because the
+          records carry their name. You can reactivate them later. Neither changes the
+          person&apos;s account or password, or their place in any other company.
+        </p>
+        <p className="text-[11px] text-muted font-semibold max-w-3xl">
+          Records Manager is a right on top of the Administrator role: it lets an
+          Administrator delete and restore pipe records and events in the office.
+          BoreRecord gives it and takes it away; you cannot change it here.
         </p>
       </div>
     </div>

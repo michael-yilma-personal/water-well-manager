@@ -95,7 +95,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   // The same strikes as the Pipe Log, the Downtime tab and the reports.
   const pipesWithStrike = strikePipeIds(listWaterStrikes(pipeRecords, events));
 
-  // Chart 1: Penetration rate by depth
+  // Chart 1: Drilling rate by depth
   const depthChartData = pipeRecords.map((r) => ({
     depth: r.endDepth,
     rate: Number(r.penetrationRate.toFixed(1)),
@@ -133,7 +133,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   const nptHours = Number((nptMinutes / 60).toFixed(1));
 
   const timeBreakdownData = [
-    { name: 'Drilling (Productive)', value: prodHours, color: '#4ADE80' },
+    { name: 'Drilling time', value: prodHours, color: '#4ADE80' },
     { name: 'Downtime', value: nptHours, color: '#F87171' },
   ];
 
@@ -149,10 +149,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-black tracking-tight uppercase">
-              STRATA LITHOLOGY & PENETRATION PERFORMANCE ANALYTICS
+              Charts
             </h2>
             <p className="text-xs opacity-75 font-bold">
-              Real-Time ROP Trends, Geological Horizons, & Efficiency Metrics
+              Drilling rate, formations, drilling time and downtime of this borehole
             </p>
           </div>
         </div>
@@ -166,8 +166,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         >
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-black text-xs sm:text-sm uppercase tracking-wider flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-accent" /> Rate of
-              Penetration (m/hr) vs. Depth (m)
+              <TrendingUp className="w-4 h-4 text-accent" /> Drilling
+              Rate by Depth
             </h3>
             <span className="text-[10px] font-bold opacity-60">
               Pipes #1–#{pipeRecords.length}
@@ -203,7 +203,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 <Area
                   type="monotone"
                   dataKey="rate"
-                  name="ROP (m/hr)"
+                  name="Drilling rate (m/hr)"
                   stroke="#0E8A86"
                   strokeWidth={3}
                   fill="#0E8A86"
@@ -220,12 +220,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         >
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-black text-xs sm:text-sm uppercase tracking-wider flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Meters Drilled by
-              Geological Formation
+              <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Meters Drilled in
+              Each Formation
             </h3>
-            <span className="text-[10px] font-bold opacity-60">
-              Lithology Summary
-            </span>
           </div>
 
           <div className="h-64 sm:h-72 w-full">
@@ -281,8 +278,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           className="p-4 rounded-xl border flex flex-col items-center justify-center bg-surface border-line text-fg shadow-sm"
         >
           <h3 className="font-black text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <Clock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Rig Efficiency
-            (Drilling vs Downtime)
+            <Clock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Drilling Time
+            and Downtime
           </h3>
           <div className="h-44 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -306,7 +303,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
           <div className="flex gap-4 text-xs font-black mt-2">
             <span className="text-emerald-600 dark:text-emerald-400">
-              ● Productive: {prodHours} hrs
+              ● Drilling time: {prodHours} hrs
             </span>
             <span className="text-red-600 dark:text-red-400">● Downtime: {nptHours} hrs</span>
           </div>
@@ -317,8 +314,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           className="lg:col-span-2 p-4 rounded-xl border flex flex-col bg-surface border-line text-fg shadow-sm"
         >
           <h3 className="font-black text-xs uppercase tracking-wider mb-3 flex items-center gap-1.5">
-            <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400" /> Subsurface Lithology
-            Profile ({borehole.name})
+            <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400" /> Formation of
+            Each Pipe ({borehole.name})
           </h3>
 
           <div className="space-y-2 overflow-y-auto max-h-52 pr-1">

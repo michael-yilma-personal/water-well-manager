@@ -3,6 +3,8 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { Borehole, DrillingEvent, PipeRecord, ShiftLog } from '../types';
 import { MIME_PDF, MIME_XLSX, saveReportFile } from './fileExport';
+import { savedFuelCost } from './currency';
+import { finiteNumber, pauseReasons, plainText } from './untyped';
 import { listWaterStrikes, strikePipeIds } from './waterStrikes';
 
 export interface StrataBand {
@@ -84,6 +86,22 @@ function pdfToBase64(doc: jsPDF): string {
 }
 
 /**
+ * The borehole's position as the exports print it. The position is free-form
+ * JSON on the server: a latitude and longitude are printed only when both are
+ * numbers, and an elevation only when it is one (RF-304).
+ */
+function savedPosition(borehole: Borehole) {
+  const gps: { lat?: unknown; lng?: unknown; elevation?: unknown } | null | undefined =
+    borehole.gpsCoordinates;
+  const lat = finiteNumber(gps?.lat);
+  const lng = finiteNumber(gps?.lng);
+  return {
+    position: lat !== undefined && lng !== undefined ? { lat, lng } : null,
+    elevation: finiteNumber(gps?.elevation),
+  };
+}
+
+/**
  * Generate a professional Borehole Completion & Pipe Log PDF Report
  */
 export async function generateBoreholePDF(
@@ -104,7 +122,7 @@ export async function generateBoreholePDF(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text('WATER WELL DRILLING COMPLETION REPORT', 14, 13);
+  doc.text('BOREHOLE COMPLETION REPORT', 14, 13);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
@@ -114,7 +132,7 @@ export async function generateBoreholePDF(
   doc.setTextColor(30, 41, 59);
   doc.setFontSize(11);
   doc.setFont('helvetica', 'bold');
-  doc.text('1. Borehole & Rig Specifications', 14, 38);
+  doc.text('1. Borehole & Rig Details', 14, 38);
 
   const totalPipes = pipeRecords.length;
   const totalDepth = borehole.currentDepth;
@@ -123,30 +141,29 @@ export async function generateBoreholePDF(
     totalSeconds > 0 ? (totalDepth / (totalSeconds / 3600)).toFixed(2) : '0.00';
   // The same strikes every screen counts: marked pipes and Water Strike events.
   const strikes = listWaterStrikes(pipeRecords, events);
+  const { position, elevation } = savedPosition(borehole);
   const pipesWithStrike = strikePipeIds(strikes);
   const waterStrikeDepth =
     strikes.length === 0
-      ? 'None Recorded'
+      ? 'None recorded'
       : strikes.length === 1
         ? `${strikes[0].depth} m`
         : `${strikes[0].depth} m (shallowest of ${strikes.length})`;
 
   autoTable(doc, {
     startY: 42,
-    head: [['Parameter', 'Specification', 'Parameter', 'Specification']],
+    head: [['Detail', 'Value', 'Detail', 'Value']],
     body: [
-      ['Borehole ID / Name', borehole.name, 'Client / Sponsor', borehole.client || ''],
-      ['Drilling Rig Name', borehole.rigName, 'Target Depth (m)', `${borehole.targetDepth} m`],
+      ['Borehole Name', borehole.name, 'Client / Community', borehole.client || ''],
+      ['Drilling Rig', borehole.rigName, 'Target Depth (m)', `${borehole.targetDepth} m`],
       ['Current Depth (m)', `${borehole.currentDepth} m`, 'Casing Depth (m)', `${borehole.casingInstalledDepth || 0} m`],
-      ['Total Pipes Drilled', `${totalPipes}`, 'Avg Penetration Rate', `${avgPenRate} m/hr`],
-      ['Water Strike Depth', waterStrikeDepth, 'Primary Bit Type', borehole.bitType],
+      ['Total Pipes Drilled', `${totalPipes}`, 'Average Drilling Rate', `${avgPenRate} m/hr`],
+      ['Water Strike Depth', waterStrikeDepth, 'Drill Bit Type', borehole.bitType],
       [
-        'GPS Coordinates',
-        `${borehole.gpsCoordinates.lat.toFixed(5)}, ${borehole.gpsCoordinates.lng.toFixed(5)}`,
+        'GPS Position',
+        position ? `${position.lat.toFixed(5)}, ${position.lng.toFixed(5)}` : 'Not recorded',
         'Elevation (m)',
-        borehole.gpsCoordinates.elevation !== undefined
-          ? `${borehole.gpsCoordinates.elevation} m ASL`
-          : 'Not recorded',
+        elevation !== undefined ? `${elevation} m above sea level` : 'Not recorded',
       ],
     ],
     theme: 'grid',
@@ -155,11 +172,11 @@ export async function generateBoreholePDF(
     styles: { cellPadding: 2.5 },
   });
 
-  // Section 2: Lithology & Water Strike Summary
+  // Section 2: Formations
   const yAfterMeta = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.text('2. Geological Strata & Lithology Summary', 14, yAfterMeta);
+  doc.text('2. Formations', 14, yAfterMeta);
 
   const strataRows = summariseStrata(pipeRecords).map((band) => [
     `${band.startDepth.toFixed(2)} m - ${band.endDepth.toFixed(2)} m`,
@@ -171,8 +188,8 @@ export async function generateBoreholePDF(
 
   autoTable(doc, {
     startY: yAfterMeta + 4,
-    head: [['Depth Interval', 'Geological Formation', 'Thickness', 'Pipes', 'Avg Speed (m/hr)']],
-    body: strataRows.length > 0 ? strataRows : [['No lithology logged yet', '-', '-', '-', '-']],
+    head: [['Depth From - To', 'Formation', 'Thickness', 'Pipes', 'Drilling Rate (m/hr)']],
+    body: strataRows.length > 0 ? strataRows : [['No formation logged yet', '-', '-', '-', '-']],
     theme: 'striped',
     headStyles: { fillColor: secondaryColor, textColor: 255, fontStyle: 'bold', fontSize: 9 },
     bodyStyles: { fontSize: 8.5 },
@@ -183,7 +200,7 @@ export async function generateBoreholePDF(
   const yAfterLith = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.text('3. Complete Pipe-by-Pipe Drilling Log', 14, yAfterLith);
+  doc.text('3. Pipe Log', 14, yAfterLith);
 
   const pipeRows = pipeRecords.map((r) => [
     `#${r.pipeNumber}`,
@@ -200,7 +217,7 @@ export async function generateBoreholePDF(
 
   autoTable(doc, {
     startY: yAfterLith + 4,
-    head: [['Pipe #', 'Depth Range', 'Length', 'Duration', 'Rate (m/hr)', 'Formation', 'Bit', 'Water Strike', 'Operator', 'Remarks']],
+    head: [['Pipe #', 'Depth From - To', 'Length', 'Drilling Time', 'Drilling Rate (m/hr)', 'Formation', 'Bit', 'Water Strike', 'Operator', 'Remarks']],
     body: pipeRows.length > 0 ? pipeRows : [['-', 'No pipes logged yet', '-', '-', '-', '-', '-', '-', '-', '-']],
     theme: 'grid',
     headStyles: { fillColor: primaryColor, textColor: 255, fontStyle: 'bold', fontSize: 7.5 },
@@ -218,11 +235,11 @@ export async function generateBoreholePDF(
     doc.addPage();
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
-    doc.text('4. Field Events & Downtime', 14, 20);
+    doc.text('4. Events & Downtime', 14, 20);
   } else {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
-    doc.text('4. Field Events & Downtime', 14, yAfterPipes);
+    doc.text('4. Events & Downtime', 14, yAfterPipes);
   }
 
   const eventRows = events.map((ev) => [
@@ -230,7 +247,7 @@ export async function generateBoreholePDF(
     ev.type,
     `${ev.depthAtEvent.toFixed(1)} m`,
     ev.durationMinutes ? `${ev.durationMinutes} min` : '-',
-    ev.isNPT ? 'Downtime' : 'Operation',
+    ev.isNPT ? 'Downtime' : '-',
     ev.title,
     ev.operator,
   ]);
@@ -238,7 +255,7 @@ export async function generateBoreholePDF(
   const eventStartY = yAfterPipes > 240 ? 24 : yAfterPipes + 4;
   autoTable(doc, {
     startY: eventStartY,
-    head: [['Time', 'Event Type', 'Depth', 'Duration', 'Category', 'Description / Title', 'Operator']],
+    head: [['Time', 'Event Type', 'Depth', 'Duration', 'Downtime', 'Title', 'Operator']],
     body: eventRows.length > 0 ? eventRows : [['-', 'No events logged', '-', '-', '-', '-', '-']],
     theme: 'striped',
     headStyles: { fillColor: secondaryColor, textColor: 255, fontStyle: 'bold', fontSize: 8.5 },
@@ -253,7 +270,7 @@ export async function generateBoreholePDF(
     doc.setFontSize(8);
     doc.setTextColor(120, 140, 160);
     doc.text(
-      `Water Well Drilling Management - ${borehole.name} | Page ${i} of ${totalPages} | Generated: ${new Date().toLocaleString()}`,
+      `BoreRecord Field - ${borehole.name} | Page ${i} of ${totalPages} | Generated: ${new Date().toLocaleString()}`,
       14,
       288
     );
@@ -276,6 +293,7 @@ export async function generateExcelReport(
   const wb = XLSX.utils.book_new();
   // The same strikes every screen counts: marked pipes and Water Strike events.
   const strikes = listWaterStrikes(pipeRecords, events);
+  const { position, elevation } = savedPosition(borehole);
 
   // Sheet 1: Borehole Summary
   const summaryData = [
@@ -291,8 +309,8 @@ export async function generateExcelReport(
     ['Default Pipe Length (m)', borehole.defaultPipeLength],
     ['Primary Bit Type', borehole.bitType],
     ['Bit Diameter (in)', borehole.bitDiameter],
-    ['GPS Coordinates', `${borehole.gpsCoordinates.lat}, ${borehole.gpsCoordinates.lng}`],
-    ['Elevation ASL (m)', borehole.gpsCoordinates.elevation ?? ''],
+    ['GPS Coordinates', position ? `${position.lat}, ${position.lng}` : 'Not recorded'],
+    ['Elevation ASL (m)', elevation ?? ''],
     ['Status', borehole.status.toUpperCase()],
     ['Total Pipes Drilled', pipeRecords.length],
     ['Water Strikes', strikes.length],
@@ -322,7 +340,7 @@ export async function generateExcelReport(
     'End Time': new Date(r.endTime).toLocaleString(),
     'Drilling Time (min)': Math.round(r.durationSeconds / 60),
     'Paused (min)': r.pausedSeconds ? Math.round(r.pausedSeconds / 60) : 0,
-    'Pause Reasons': r.pauses?.map((p) => p.reason).join('; ') ?? '',
+    'Pause Reasons': pauseReasons(r.pauses).join('; '),
     'Penetration Rate (m/hr)': r.penetrationRate,
     'Geological Formation': r.formation,
     'Water Strike?': strikeOfPipe(r.id) ? 'YES' : 'No',
@@ -339,18 +357,23 @@ export async function generateExcelReport(
   XLSX.utils.book_append_sheet(wb, wsPipes, 'Pipe Log');
 
   // Sheet 3: Events & NPT
-  const eventTable = events.map((ev) => ({
-    Timestamp: new Date(ev.timestamp).toLocaleString(),
-    'Event Type': ev.type,
-    Title: ev.title,
-    'Depth at Event (m)': ev.depthAtEvent,
-    'Duration (min)': ev.durationMinutes ?? '',
-    'Downtime / Drilling': ev.isNPT ? 'Downtime' : 'Operational',
-    Operator: ev.operator,
-    'Fuel Liters': ev.details.fuelLiters ?? '',
-    'Water Strike L/min': ev.details.waterStrikeLpm ?? '',
-    Notes: ev.details.notes || '',
-  }));
+  const eventTable = events.map((ev) => {
+    const fuel = savedFuelCost(ev.details);
+    return {
+      Timestamp: new Date(ev.timestamp).toLocaleString(),
+      'Event Type': ev.type,
+      Title: ev.title,
+      'Depth at Event (m)': ev.depthAtEvent,
+      'Duration (min)': ev.durationMinutes ?? '',
+      'Downtime / Drilling': ev.isNPT ? 'Downtime' : 'Operational',
+      Operator: ev.operator,
+      'Fuel Liters': finiteNumber(ev.details.fuelLiters) ?? '',
+      'Water Strike L/min': finiteNumber(ev.details.waterStrikeLpm) ?? '',
+      Notes: plainText(ev.details.notes),
+      'Fuel Cost': fuel?.cost ?? '',
+      Currency: fuel ? fuel.currency ?? 'not recorded' : '',
+    };
+  });
   const wsEvents = XLSX.utils.json_to_sheet(eventTable);
   XLSX.utils.book_append_sheet(wb, wsEvents, 'Events & Downtime');
 

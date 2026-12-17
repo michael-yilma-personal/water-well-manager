@@ -60,14 +60,14 @@ def stored(page, key):
 
 
 def linked(browser, account, errors):
-    """A fresh device on which `account` has just pressed "Link this device"."""
+    """A fresh device on which `account` has just pressed "Sign in"."""
     ctx = browser.new_context(viewport={'width': 411, 'height': 900}, is_mobile=True, has_touch=True)
     page = ctx.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(_target.start_app(), wait_until='networkidle')
     page.fill('input[type="email"]', account.email)
     page.fill('input[type="password"]', account.secret)
-    page.get_by_role('button', name='Link this device').click()
+    page.get_by_role('button', name='Sign in', exact=True).click()
     return ctx, page
 
 
@@ -109,7 +109,7 @@ def field_app():
         print('\n== 3. a person with one membership ==', flush=True)
         ctx, page = linked(browser, one, errors)
         check('linking goes straight to their records: nothing is asked',
-              waited(page, HAS_WELL, one_well) and 'Choose an organization.' not in page.inner_text('body'))
+              waited(page, HAS_WELL, one_well) and 'Choose a company.' not in page.inner_text('body'))
         queue = log_offline(ctx, page, one_well)
         check('work entered offline is queued under the founding organization',
               len(queue) >= 2 and all(o.get('orgId') == F for o in queue),
@@ -129,14 +129,14 @@ def field_app():
               not waited(page, PARKED, timeout=20000) and page.evaluate(QUEUED),
               m.short([(o['entity'], o.get('parked'), o.get('lastError')) for o in stored(page, 'wwdm_outbox')], 300))
         # RF-124, RF-126: the sign-in screen, another account over the queue, then the same account.
-        link = page.get_by_role('button', name='Link this device')
+        link = page.get_by_role('button', name='Sign in', exact=True)
         check('the sign-in screen shows', link.count() == 1)
         page.fill('input[type="email"]', two.email)
         page.fill('input[type="password"]', two.secret)
         link.click()
         held = "() => [localStorage.getItem('wwdm_auth_user_id'), localStorage.getItem('wwdm_active_org')]"
         check('a different account is refused over the unsent work',
-              seen(page, 'This device holds unsent work of another account, which must sign in first.'))
+              seen(page, 'This phone holds work of another account that is not uploaded yet. That account must sign in first.'))
         check('and the queue, the linked account and its organization are as they were; no session is kept',
               page.evaluate(QUEUED) and not page.evaluate(PARKED) and page.evaluate(held) == [one.id, F]
               and not page.evaluate("() => Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k))"),
@@ -156,7 +156,7 @@ def field_app():
         page.evaluate(drop_session)
         ctx.set_offline(False)
         page.reload(wait_until='networkidle')
-        page.get_by_text('Work offline for now').click()
+        page.get_by_text('Continue without signing in').click()
         page.get_by_text(one_well, exact=False).first.click()
         page.get_by_text('Rig Settings', exact=True).click()
         out = page.get_by_role('button', name='Sign Out', exact=True)
@@ -170,7 +170,7 @@ def field_app():
         out.click()
         _target.answer_dialog(page)
         check('confirming empties the device and shows the sign-in screen',
-              seen(page, 'Link this device') and stored(page, 'wwdm_outbox') == []
+              seen(page, 'Sign in once on this phone') and stored(page, 'wwdm_outbox') == []
               and stored(page, 'wwdm_boreholes') == [] and page.evaluate(held) == [None, None],
               m.short(page.evaluate(held)))
 
@@ -196,7 +196,7 @@ def field_app():
         ctx, page = linked(browser, two, errors)
         choice = page.locator('button', has_text=fx.second_name)
         check('they must choose: the organization screen, and no record on the device',
-              seen(page, 'Choose an organization.') and choice.count() == 1
+              seen(page, 'Choose a company.') and choice.count() == 1
               and stored(page, 'wwdm_boreholes') == [] and 'CURRENT DEPTH' not in page.inner_text('body'))
         choice.click()
         check('after choosing the second organization the device holds its borehole and not the founding one',
@@ -207,7 +207,7 @@ def field_app():
               m.short([(o['entity'], o.get('orgId')) for o in queue]))
         page.get_by_text(s_well, exact=False).first.click()
         page.get_by_text('Rig Settings', exact=True).click()
-        switch = page.get_by_label('Organization')
+        switch = page.get_by_label('Company', exact=True)
         check('a switch is refused while work is unsent',
               switch.count() == 1 and switch.is_disabled()
               and 'record(s) still uploading' in page.inner_text('body'))
@@ -237,7 +237,7 @@ def field_app():
         fx.remove_membership(who, F)
         ctx, page = linked(browser, who, errors)
         check('an account in no organization is told so, with Sign out, and the device holds no record',
-              seen(page, 'does not belong to any organization') and page.get_by_role('button', name='Sign out').count() == 1
+              seen(page, 'does not belong to any company') and page.get_by_role('button', name='Sign out').count() == 1
               and stored(page, 'wwdm_boreholes') == [] and page.evaluate(ACTIVE_ORG) is None)
         invited = m.fn('POST', fx['sa'], S, email=who.email, name='x', role='Driller')[0]
         page.reload(wait_until='networkidle')

@@ -70,7 +70,7 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
   // Calculate stats for header bar
   const totalMeters = pipeRecords.reduce((sum, r) => sum + r.pipeLength, 0);
   const totalSeconds = pipeRecords.reduce((sum, r) => sum + r.durationSeconds, 0);
-  const avgSpeed =
+  const avgRate =
     totalSeconds > 0
       ? (totalMeters / (totalSeconds / 3600)).toFixed(1)
       : '0.0';
@@ -88,10 +88,10 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-black tracking-tight uppercase">
-              {borehole.name} — PIPE-BY-PIPE LOG
+              {borehole.name} — PIPE LOG
             </h2>
             <p className="text-xs opacity-75 font-bold">
-              Total Pipes: {pipeRecords.length} | Drilled Depth: {totalMeters.toFixed(2)}m | Avg Speed: {avgSpeed} m/hr
+              Total Pipes: {pipeRecords.length} | Drilled Depth: {totalMeters.toFixed(2)}m | Drilling Rate: {avgRate} m/hr
             </p>
           </div>
         </div>
@@ -102,13 +102,13 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
             onClick={onExportPDF}
             className="flex-1 md:flex-initial py-2 px-3 min-h-[44px] rounded-lg bg-surface border border-line text-fg hover:border-brand-400 font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm"
           >
-            <Download className="w-4 h-4" /> Export PDF Log
+            <Download className="w-4 h-4" /> Completion Report (PDF)
           </button>
           <button
             onClick={onExportExcel}
             className="flex-1 md:flex-initial py-2 px-3 min-h-[44px] rounded-lg bg-brand hover:bg-brand-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm"
           >
-            <Download className="w-4 h-4" /> Export Excel
+            <Download className="w-4 h-4" /> Export to Excel
           </button>
         </div>
       </div>
@@ -120,7 +120,8 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
           <Search className="w-4 h-4 absolute left-3 top-3.5 opacity-50" />
           <input
             type="text"
-            placeholder="Search pipe #, strata, driller..."
+            aria-label="Search pipes"
+            placeholder="Search pipe, formation, driller"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-3 py-2.5 rounded-lg border font-bold text-xs sm:text-sm bg-surface border-line text-fg"
@@ -131,6 +132,7 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
         <div className="relative">
           <Filter className="w-4 h-4 absolute left-3 top-3.5 opacity-50" />
           <select
+            aria-label="Formation"
             value={formationFilter}
             onChange={(e) => setFormationFilter(e.target.value)}
             className="w-full pl-9 pr-3 py-2.5 rounded-lg border font-bold text-xs sm:text-sm bg-surface border-line text-fg"
@@ -175,13 +177,13 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
                 className="border-b text-xs uppercase tracking-wider font-black bg-sunken text-muted border-line"
               >
                 <th className="p-3">Pipe #</th>
-                <th className="p-3">Depth Interval</th>
+                <th className="p-3">Depth From – To</th>
                 <th className="p-3">Length</th>
-                <th className="p-3">Duration</th>
-                <th className="p-3">Rate (m/hr)</th>
-                <th className="p-3">Geological Strata</th>
+                <th className="p-3">Drilling Time</th>
+                <th className="p-3">Drilling Rate</th>
+                <th className="p-3">Formation</th>
                 <th className="p-3">Water Strike</th>
-                <th className="p-3">Air / Comp PSI</th>
+                <th className="p-3">Air / Compressor (PSI)</th>
                 <th className="p-3">Operator & Remarks</th>
               </tr>
             </thead>
@@ -191,7 +193,12 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
               {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="p-8 text-center opacity-60">
-                    No pipe records match your search filter.
+                    {/* On a phone the table is wider than the screen: the text stays in view. */}
+                    <div className="sticky left-8 max-w-[calc(100vw-5.5rem)] md:static md:max-w-none">
+                      {pipeRecords.length === 0
+                        ? 'No pipes yet. Tap START PIPE on the Rig Control screen to log the first one.'
+                        : 'No pipes match your search.'}
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -263,7 +270,7 @@ export const PipeLogView: React.FC<PipeLogViewProps> = ({
                             {rowStrikes.length > 1
                               ? `${rowStrikes.length} Strikes`
                               : rowStrikes[0].flowRateLpm !== undefined
-                                ? `Strike (${rowStrikes[0].flowRateLpm} L/m)`
+                                ? `Strike (${rowStrikes[0].flowRateLpm} L/min)`
                                 : 'Strike'}
                           </span>
                         ) : (

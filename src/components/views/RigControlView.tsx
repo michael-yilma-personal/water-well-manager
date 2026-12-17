@@ -214,7 +214,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                 <span className="text-sm sm:text-xl font-semibold">m/hr</span>
               </span>
               <span className="text-[9px] sm:text-[10px] font-medium text-muted mt-1">
-                Avg across borehole
+                Average so far
               </span>
             </div>
           </div>
@@ -260,9 +260,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               </span>
               <span className="bg-ink/85 text-white px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-bold uppercase text-xs sm:text-sm tracking-wider flex items-center gap-1.5">
                 <Play className="w-4 h-4 fill-current text-emerald-300" />
-                {activeTimer.isActive
-                  ? 'TIMER ACTIVE...'
-                  : `AUTO-TIMER READY (+${activeBorehole.defaultPipeLength}m)`}
+                {currentPause ? 'Paused' : activeTimer.isActive ? 'Drilling…' : 'Ready'}
               </span>
             </button>
 
@@ -273,7 +271,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                 if (activeTimer.isActive) triggerVibration([12]);
               }}
               // Without a running timer there is no start time, so duration and
-              // penetration rate would be recorded as NaN.
+              // drilling rate would be recorded as NaN.
               disabled={!activeTimer.isActive}
               className={`w-full sm:flex-1 touch-manipulation select-none min-h-[180px] sm:min-h-[220px] border-b-8 rounded-2xl flex flex-col items-center justify-center gap-2 sm:gap-4 p-4 active:border-b-0 active:translate-y-1 transition-colors duration-150 ${
                 !activeTimer.isActive
@@ -366,7 +364,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                   <div className="text-xs opacity-90">
                     {currentPause
                       ? `Since ${new Date(currentPause.start).toLocaleTimeString()} • ${currentPause.reason}`
-                      : `Started at: ${new Date(activeTimer.startTime).toLocaleTimeString()} • Strata: ${activeTimer.formation}`}
+                      : `Started at: ${new Date(activeTimer.startTime).toLocaleTimeString()} • Formation: ${activeTimer.formation}`}
                   </div>
                 </div>
               </div>
@@ -413,7 +411,7 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
               className={`${EVENT_BTN} hover:border-brand-400`}
             >
               <Link2 className="w-4 h-4 mr-1.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
-              Rod Conn.
+              Rod Connection
             </button>
 
             <button
@@ -472,16 +470,16 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
           </div>
         </div>
 
-        {/* Right Column (flex-1): Production Dashboard & Active Pipe Configuration */}
+        {/* Right Column (flex-1): summary of the borehole & pipe length */}
         <div className="flex-1 flex flex-col gap-3 sm:gap-4 min-w-[280px]">
-          {/* Production Dashboard Card */}
+          {/* Summary Card */}
           <div
             className="flex-1 rounded-xl p-4 sm:p-5 flex flex-col justify-between shadow-sm border border-line bg-surface text-fg"
           >
             <div>
               <div className="flex justify-between items-center mb-4 sm:mb-6">
                 <h2 className="font-bold uppercase tracking-widest text-xs sm:text-sm text-brand-600 dark:text-brand-300">
-                  Production Dashboard
+                  Borehole Summary
                 </h2>
                 <span className="text-[10px] text-muted font-medium">
                   UPDATED: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -499,13 +497,13 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                 </div>
                 <div className="flex justify-between border-b border-line pb-2">
                   <span className="text-xs text-muted font-medium">
-                    AVG RATE
+                    DRILLING RATE
                   </span>
                   <span className="font-bold">{avgRateAll} m/hr</span>
                 </div>
                 <div className="flex justify-between border-b border-line pb-2">
                   <span className="text-xs text-muted font-medium">
-                    PROD. TIME
+                    DRILLING TIME
                   </span>
                   <span className="font-bold text-emerald-700 dark:text-emerald-400">
                     {productiveHoursTotal} hrs
@@ -521,15 +519,15 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                 </div>
                 <div className="flex justify-between border-b border-line pb-2">
                   <span className="text-xs text-muted font-medium">
-                    PRIMARY BIT
+                    DRILL BIT
                   </span>
-                  <span className="font-bold truncate max-w-[140px]">
+                  <span className="font-bold text-right">
                     {activeBorehole.bitType}
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-line pb-2">
                   <span className="text-xs text-muted font-medium">
-                    EST. COMPLETION
+                    EXPECTED FINISH
                   </span>
                   <span className="font-bold text-brand-600 dark:text-brand-300">
                     {estCompletionDate}
@@ -543,23 +541,23 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                 onClick={onGenerateShiftReport}
                 className="w-full border border-line bg-sunken text-fg hover:border-brand-400 text-xs font-bold uppercase py-3 min-h-[44px] rounded-lg tracking-widest transition-colors flex items-center justify-center gap-1.5"
               >
-                <FileText className="w-4 h-4" /> Generate Shift Report (PDF)
+                <FileText className="w-4 h-4" /> Completion Report (PDF)
               </button>
               <button
                 onClick={onExportExcel}
                 className="w-full bg-brand hover:bg-brand-700 text-white text-xs font-bold uppercase py-3 min-h-[44px] rounded-lg tracking-widest transition-colors flex items-center justify-center gap-1.5"
               >
-                <Download className="w-4 h-4" /> Export Borehole Log (XLS)
+                <Download className="w-4 h-4" /> Export to Excel
               </button>
             </div>
           </div>
 
-          {/* Active Pipe Configuration Card */}
+          {/* Pipe Length Card */}
           <div
             className="border border-line bg-surface text-fg shadow-sm rounded-xl p-3 sm:p-4 flex flex-col justify-between"
           >
             <span className="type-label text-[10px] font-semibold uppercase text-muted mb-2">
-              Active Pipe Configuration
+              Drill Pipe
             </span>
             <div className="flex items-end justify-between">
               <div className="flex flex-col">
@@ -568,14 +566,14 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
                   <span className="text-sm">m</span>
                 </span>
                 <span className="text-[10px] font-medium text-muted">
-                  DRILL PIPE LENGTH
+                  LENGTH OF ONE PIPE
                 </span>
               </div>
               <button
                 onClick={onOpenSettings}
                 className="px-3 min-h-[44px] rounded-lg font-bold text-[10px] uppercase border border-line bg-sunken text-fg hover:border-brand-400 transition-colors flex items-center gap-1"
               >
-                <Settings className="w-3.5 h-3.5" /> Configure
+                <Settings className="w-3.5 h-3.5" /> Change
               </button>
             </div>
           </div>
@@ -584,21 +582,21 @@ export const RigControlView: React.FC<RigControlViewProps> = ({
 
       {/* FOOTER BAR: Matches Technical Dashboard / Data Grid footer */}
       <footer
-        className="h-10 px-3 sm:px-4 flex items-center justify-between text-[10px] font-semibold uppercase rounded-xl border border-line bg-sunken text-muted"
+        className="min-h-10 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10px] font-semibold uppercase rounded-xl border border-line bg-sunken text-muted"
       >
-        <div className="truncate">
-          Rig Hours: {activeBorehole.currentEngineHours.toFixed(1)} | Comp Hours:{' '}
+        <div>
+          Rig Hours: {activeBorehole.currentEngineHours.toFixed(1)} | Compressor Hours:{' '}
           {activeBorehole.currentCompressorHours.toFixed(1)}
         </div>
-        <div className="flex gap-2 sm:gap-4 shrink-0">
+        <div className="flex gap-2 sm:gap-4">
           <span className="hidden sm:inline">
             Bit: {activeBorehole.bitDiameter}&quot;
           </span>
-          <span className="hidden md:inline">Op: {currentUser.name}</span>
+          <span className="hidden md:inline">Operator: {currentUser.name}</span>
           <span
             className="font-bold text-fg"
           >
-            Strata:{' '}
+            Formation:{' '}
             {pipeRecords.length > 0
               ? pipeRecords[pipeRecords.length - 1].formation
               : 'Topsoil'}

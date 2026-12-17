@@ -5,7 +5,7 @@ criterion 4 over real HTTP, with 1, 3, 5 and 6 as a real client meets them.
   1. who is refused over HTTP, and that nobody gives themselves the super level
   2. the console of a platform administrator WITHOUT the super level: no button
   3. the console of a super platform administrator: "Delete company", the
-     dialog, a failure shown, the deletion, the "Deleted organizations" list
+     dialog, a failure shown, the deletion, the "Deleted companies" list
   4. locked out: records, photos, member management, an invitation accepted, a
      subscription reactivated; a member of another organization is not affected
   5. the deleted list for an administrator without the super level: no button
@@ -34,7 +34,7 @@ fixture's tear-down removes the rest and compares with the state before.
 THE HOOKS THE CONSOLE IS EXPECTED TO OFFER (criterion 7; platform.html)
   - the existing section with the heading "Organizations", its names being
     buttons; a deleted organization is not in it;
-  - a <section> with a heading named exactly "Deleted organizations", only
+  - a <section> with a heading named exactly "Deleted companies", only
     while there is one, with a <tr> per organization holding its name, when
     (the browser's toLocaleString()/toLocaleDateString(), or YYYY-MM-DD), the
     email of who, and the reason;
@@ -152,16 +152,16 @@ def wait_for(page, cond, seconds=15):
 
 def to_list(page):
     """Back to the first page of the console, with its organizations loaded."""
-    back = page.get_by_role('button', name='← All organizations')
+    back = page.get_by_role('button', name='← All companies')
     if back.count() == 1:
         back.click()
-    live = section(page, 'Organizations')
+    live = section(page, 'Companies')
     return wait_for(page, lambda: live.count() == 1 and live.locator('tbody button').count() > 0)
 
 
 def open_org(page, name):
     to_list(page)
-    section(page, 'Organizations').get_by_role('button', name=name, exact=True).click()
+    section(page, 'Companies').get_by_role('button', name=name, exact=True).click()
     return wait_for(page, lambda: page.get_by_role('heading', name=name, exact=True).count() == 1
                     and page.get_by_role('heading', name='Members', exact=True).count() == 1)
 
@@ -259,9 +259,9 @@ def _checks(F, S, name, pa, su):
         page = console(browser, su, errs)
         to_list(page)
         page.wait_for_timeout(1000)
-        check('"Deleted organizations" is shown only when there is one', (section(page, 'Deleted organizations').count() == 1) == (others_deleted > 0),
+        check('"Deleted companies" is shown only when there is one', (section(page, 'Deleted companies').count() == 1) == (others_deleted > 0),
               f'{others_deleted} other deleted organization(s) on the project')
-        check('the organization is in the Organizations list and its page opens', open_org(page, name))
+        check('the organization is in the Companies list and its page opens', open_org(page, name))
         offered = wait_for(page, lambda: delete_button(page).count() == 1)
         if not check('its page offers "Delete company"', offered):
             return
@@ -349,12 +349,12 @@ def _checks(F, S, name, pa, su):
             return
         check('... and no organization, membership, subscription, record, photo or account changed', picture(S) == before)
         to_list(page)
-        gone = section(page, 'Deleted organizations')
-        check('it is listed under "Deleted organizations"', wait_for(page, lambda: gone.locator('tr', has_text=name).count() == 1))
+        gone = section(page, 'Deleted companies')
+        check('it is listed under "Deleted companies"', wait_for(page, lambda: gone.locator('tr', has_text=name).count() == 1))
         line = gone.locator('tr', has_text=name)
         text = line.inner_text() if line.count() == 1 else ''
         check('... with when, by whom and why', su.email in text and REASON in text and shows_time(page, text, row['deleted_at']), m.short(text))
-        check('... and is no longer in the Organizations list', section(page, 'Organizations').get_by_role('button', name=name, exact=True).count() == 0)
+        check('... and is no longer in the Companies list', section(page, 'Companies').get_by_role('button', name=name, exact=True).count() == 0)
         page.screenshot(path=f'{_target.OUT}/company-delete.png', full_page=True)
 
         print('\n== 4. locked out, over real HTTP ==', flush=True)
@@ -413,10 +413,10 @@ def _checks(F, S, name, pa, su):
         print('\n== 5. the deleted list without the super level ==', flush=True)
         plain.reload(wait_until='networkidle')
         to_list(plain)
-        theirs = section(plain, 'Deleted organizations').locator('tr', has_text=name)
+        theirs = section(plain, 'Deleted companies').locator('tr', has_text=name)
         check('a platform administrator without the super level sees the deleted company, with why', wait_for(plain, lambda: theirs.count() == 1)
               and REASON in theirs.inner_text())
-        check('... with no "Restore" and no "Delete company" anywhere', section(plain, 'Deleted organizations').get_by_role('button', name=re.compile('^Restore')).count() == 0
+        check('... with no "Restore" and no "Delete company" anywhere', section(plain, 'Deleted companies').get_by_role('button', name=re.compile('^Restore')).count() == 0
               and delete_button(plain).count() == 0)
         check('... and calling restore directly is refused: 42501', rpc('platform_restore_organization', pa, p_org=S)[:2] == (403, '42501') and deleted(S) == row)
 
@@ -433,10 +433,10 @@ def _checks(F, S, name, pa, su):
         _target.answer_dialog(page)
         check('confirmed, the company is restored', wait_for(page, lambda: deleted(S) is None))
         to_list(page)
-        check('... is in the Organizations list again and no longer among the deleted',
-              wait_for(page, lambda: section(page, 'Organizations').get_by_role('button', name=name, exact=True).count() == 1
-                       and section(page, 'Deleted organizations').locator('tr', has_text=name).count() == 0))
-        check('"Deleted organizations" is shown only when there is one', (section(page, 'Deleted organizations').count() == 1) == (others_deleted > 0))
+        check('... is in the Companies list again and no longer among the deleted',
+              wait_for(page, lambda: section(page, 'Companies').get_by_role('button', name=name, exact=True).count() == 1
+                       and section(page, 'Deleted companies').locator('tr', has_text=name).count() == 0))
+        check('"Deleted companies" is shown only when there is one', (section(page, 'Deleted companies').count() == 1) == (others_deleted > 0))
         after = [x for x in picture(S) if x[0] != 'subscriptions']
         check('everything of it is as it was before the deletion (the subscription as the platform left it)',
               after == [x for x in before if x[0] != 'subscriptions']
@@ -475,8 +475,8 @@ def _checks(F, S, name, pa, su):
         old.get_by_role('button', name='Sign in').click()
         check('the console still opens, lists the organizations and opens one', open_org(old, name))
         old.wait_for_timeout(1500)
-        check('... without "Delete company" and without "Deleted organizations"', delete_button(old).count() == 0
-              and to_list(old) and section(old, 'Deleted organizations').count() == 0)
+        check('... without "Delete company" and without "Deleted companies"', delete_button(old).count() == 0
+              and to_list(old) and section(old, 'Deleted companies').count() == 0)
         check('no JS errors', not errs, m.short(errs[:2]))
         browser.close()
 

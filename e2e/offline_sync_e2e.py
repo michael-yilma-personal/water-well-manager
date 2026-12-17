@@ -43,16 +43,16 @@ with sync_playwright() as p:
 
     # --- provision the device -----------------------------------------------
     check('sign-in screen shown on an unprovisioned device',
-          'link this device' in page.inner_text('body').lower())
+          'sign in once on this phone' in page.inner_text('body').lower())
     page.fill('input[type="email"]', _target.DRILLER1)
     page.fill('input[type="password"]', _target.PASSWORD)
-    page.get_by_role('button', name='Link this device').click()
+    page.get_by_role('button', name='Sign in', exact=True).click()
     page.wait_for_timeout(4000)
     # Linking clears the seeded sample job, so a newly linked device correctly
     # lands on the empty state rather than a fake borehole.
     after_link = page.inner_text('body')
     check('linking lands on a usable screen',
-          'No borehole on this device yet' in after_link or 'CURRENT DEPTH' in after_link,
+          'No borehole on this phone yet' in after_link or 'CURRENT DEPTH' in after_link,
           after_link[:70].replace('\n', ' | '))
     page.screenshot(path=f'{OUT}/e2e-signed-in.png')
 
@@ -125,14 +125,18 @@ with sync_playwright() as p:
     page.wait_for_timeout(1000)
 
     # tap the sync button in the header
-    # Back online the unsent work reads "N Pending" (RF-208); "N Offline" only without a connection.
-    page.locator('button:has-text("Pending"), button:has-text("Offline"), button:has-text("Synced"),'
-                 ' button:has-text("Sync")').first.click()
+    # Back online the unsent work reads "N waiting to upload" (RF-208); "N waiting (offline)" only without a connection.
+    # The app uploads by itself as well, and the badge is disabled once nothing waits: press it only while work waits.
+    badge = page.locator('button:has-text("waiting to upload"), button:has-text("waiting (offline)")')
+    try:
+        badge.first.click(timeout=2000)
+    except Exception:
+        pass    # gone or going by itself: the checks below require the queue empty and the rows on the server
     page.wait_for_timeout(6000)
 
     after_state = page.evaluate("""() => ({
       queue: JSON.parse(localStorage.getItem('wwdm_outbox')||'[]').length,
-      body: (document.body.innerText.match(/Could not upload[^\\n]*/)||[''])[0],
+      body: (document.body.innerText.match(/(Could not upload|The upload did not finish|There is no connection)[^\\n]*/)||[''])[0],
     })""")
     page.screenshot(path=f'{OUT}/e2e-after-sync.png')
 

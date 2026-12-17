@@ -211,6 +211,23 @@ The Low items are scheduled into Phase 0 task P0-6 (guard and scope follow-ups) 
 | RF-288 | D-2 | SR46 | Info | A photo link issued before the deletion works until it expires (an hour for the dashboard's). | Accepted: as for a suspension. |
 | RF-289 | D-2 | SR46 | Info | Out of order, older files undo the lock-out (documented in the migration's header); the D-1 rollback header still says it runs first. | **Fixed** (TEST_RESULTS 162). |
 | RF-290 | D-2 | Test Engineer | Low | A member who downloaded a photo before the deletion can be served the same photo again from the cache in front of Supabase Storage (`cf-cache-status: HIT`). The server itself refuses, and 30 requests by others for the cached photo were all refused. | Accepted (Lead), as RF-288: the copy goes only to the person who already had it, the apps use signed links, and the cache is not ours to clear. Criterion 4 clarified (e); the suite lets only a cached answer to that person through, and still fails on one from the server. |
+| RF-291 | W-1 | Test Engineer | Info | Some messages of `saas-members` and `admin-users`, and of the applied migrations, still say "organization" and can reach the screen. | Deferred (Lead): rare refusals; to be changed when those functions are next deployed. |
+| RF-292 | W-1 | SR47 | Medium | The role-change question says "The records they have already logged do not change", which is untrue for records still on the person's phone: promoted to Administrator, the server refuses them (`42501`) and the phone parks them. | Confirmed. To the Developer: speak of uploaded records only and, for a change to Administrator, say that the person must upload what is on their phone first. |
+| RF-293 | W-2 | SR47 | Medium | `fuelCost` and `fuelCurrency` are used as the server sends them. A hand-made event can put a live formula in the office's Excel export or make the borehole's page fail while rendering. `Fuel Liters`, `Water Strike L/min` and `Notes` had the Excel weakness before. | Confirmed. To the Developer: accept a finite number and a known currency code only, in one place for lists and export; the three older cells take plain numbers and text only. |
+| RF-294 | W-1 | SR47 | Low | The office's sentence for `42501` also covers a session that has ended, and sends a Records Manager to ask for a right they have. | Confirmed. To the Developer: without a session say to sign in again. |
+| RF-295 | W-1 | SR47 | Low | "No events yet. Log one" shows when a filter hides the events. | Confirmed. To the Developer: two texts, as in the pipe log. |
+| RF-296 | W-1 | SR47 | Low | A failed manual upload is always explained as no connection. | Confirmed. To the Developer: name no cause the app does not know. |
+| RF-297 | W-1 | SR47 | Low | History titles state results: "Custom user limit set" when it was removed, "Subscription extended" for an earlier date. | Confirmed. To the Developer: neutral titles ("Custom user limit changed", "End date changed"). |
+| RF-298 | W-1 | SR47 | Low | The sign-out hint names the upload button also where the phone has no borehole and the screen no header. | Confirmed. To the Developer: there, say that the upload happens when there is signal. |
+| RF-299 | W-1 | Test Engineer | Low | Changing an Administrator to Driller or Data Logger no longer warns that they lose the office dashboard and the other crews' records. | Confirmed. To the Developer: say it again for that change. |
+| RF-300 | W-1 | Test Engineer | Low | The event dialog shows "Duration (min)" while a screen reader hears "Estimated duration (min)" (criterion 1). | Confirmed. To the Developer; the suites' field helper follows. |
+| RF-301 | W-1 | SR48 | Medium | Numeric columns (`current_depth`, pipe depths) accept `NaN` and `Infinity`; PostgREST returns them as strings and the mappers pass them on, so `.toFixed` throws and the office's borehole list stops rendering for the whole company. Only the record's author can write one, by a hand-made request; older than W-1. | Confirmed. To the Developer: numeric columns through `finiteNumber` in the mappers, with the existing defaults. |
+| RF-302 | W-1 | SR48 | Low | The role-change question does not say that a Records Manager loses that right when they stop being an Administrator, and does not get it back by changing the role back. | Confirmed. To the Developer. |
+| RF-303 | W-1 | SR48 | Low | "It takes effect the next time they open the app" after a role change: the server applies the new role at once. Older than W-1. | Confirmed. To the Developer: it applies now; their app shows it the next time it is opened. |
+| RF-304 | W-1 | SR48 | Low | A malformed GPS position (author only, hand-made request) makes the PDF fail; in the office the button then does nothing and says nothing. | Confirmed. To the Developer: positions through `finiteNumber` in both exports, "Not recorded" otherwise; a failed export shows a message. |
+| RF-305 | W-1 | SR48 | Info | A Supervisor sees "loading…" for ever on another crew's photo, which the storage policy refuses them. | Confirmed. To the Developer: say that the photo cannot be opened. |
+| RF-306 | W-1 | SR49 | Low | A phone that downloaded a row holding `NaN` before 1.4.0 keeps it in local storage until the row changes on the server; its Pipe Log can then still fail. | Accepted (Lead): it needs a hand-made request by the record's author; the staging clean-up removes every record. Before production, a read-only search of production for such values, if the owner approves it. |
+| RF-307 | W-1 | SR49 | Info | The server accepts `NaN` and `Infinity` in `numeric` columns. | Deferred (Lead): a `CHECK` constraint is a design decision for a later migration. |
 | RF-199 | A-1 | Lead | Low | `sync_badge_e2e.py` also leaves a DRILLER2 borehole (`BH-BADGE`) behind; `newcrew_e2e.py` run after it fails (the new crew is not empty). Same cause as RF-192. | Confirmed (Lead: found `BH-BADGE` live after the full run, removed it by hand). Fix: the same cleanup in `sync_badge_e2e.py`. Fixed; verified by the re-review. |
 | RF-192 | C-1 | TE | Low | `newcrew_e2e.py` and `operator_identity_e2e.py` leave driller2 boreholes behind, so newcrew fails on the next run until they are removed. | Open: test hygiene; clean up by hand after each run until fixed. Fixed in A-1 (suites clean up; shared `e2e/_cleanup.py`). |
 | RF-185 | B-1 | TE, SR33 | Info | Light is the default only for new installs: installed phones stored `sunlightMode: false` on first run, so they keep the dark look until tapped. | Accepted for now; owner told; a one-time switch is a small change if wanted. Fixed in A-1 (one-time switch to light, persisted). |
@@ -313,6 +330,18 @@ Needs the owner (not a defect in the change): `main` has no branch protection on
 | RF-047 | WF-5 | SR3 | Low | The suite had only run on macOS with Node 24. | Closed: green on Ubuntu with Node 22 (TEST_RESULTS 15). |
 
 ## Detail
+
+### Forty-seventh review (SR47): plain wording and the currency, W-1 and W-2 — 2026-12-16
+
+CHANGES REQUESTED: 0 Critical, 0 High, 2 Medium, 5 Low (RF-292 to RF-298). No stored value, comparison, storage key or API call changed beyond what W-2 adds; the role descriptions match the policies; the delete question is true. By reading, unit tests and two scratch scripts; no browser, database or device.
+
+### Forty-eighth review (SR48): the fixes of RF-292 to RF-300 — 2026-12-16
+
+CHANGES REQUESTED: 0 Critical, 0 High, 1 Medium, 3 Low, 1 Info (RF-301 to RF-305). RF-292 to RF-300 closed; every role-change statement checked against the policies for all 12 role pairs; 14 hostile `details` values through the mappers, both exports and the two lists with no formula cell and no crash. Sync, outbox and what the app sends unchanged. Unit 1,024/1,024, `tsc` clean. No browser, staging or device.
+
+### Forty-ninth review (SR49): the fixes of RF-301 to RF-305 — 2026-12-17
+
+APPROVED: 0 Critical, 0 High, 0 Medium, 1 Low, 3 Info (RF-306, RF-307; two Info notes need nothing). RF-301 to RF-305 closed. The old and new mappers gave identical results on 310 rows of valid values (zero, negative zero, decimals, null, absent keys); the row-writing mappers and what the app sends are unchanged; the new sentences are true against the membership triggers and the policies. Unit 1,030/1,030, `tsc` clean.
 
 ### Forty-sixth review (SR46): deleting a company, D-2 — 2026-12-15
 

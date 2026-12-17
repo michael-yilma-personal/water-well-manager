@@ -47,7 +47,7 @@ function base64ToBytes(base64: string): Uint8Array {
 export function createPhotoTransport(deps: PhotoTransportDeps) {
   return async (item: OutboxItem): Promise<void> => {
     const client = deps.getClient();
-    if (!client) throw new Error('Supabase is not configured on this build');
+    if (!client) throw new Error('This copy of the app is not connected to a server (not configured)');
 
     const userId = await deps.getUserId();
     if (!userId) throw new NoSessionError('no active session; will retry after sign-in');
