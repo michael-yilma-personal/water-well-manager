@@ -24,6 +24,7 @@ FLOW_LPM = '120'
 DURATION_MIN = '30'
 FUEL_LITRES = '200'
 FUEL_COST = '32000'
+FUEL_CURRENCY = 'KES'
 DISCHARGE_LPM = '180'
 
 
@@ -36,7 +37,7 @@ def fill_new_borehole(page, rig=RIG, target_depth=TARGET_DEPTH, pipe_length=PIPE
                       bit_diameter=BIT_DIAMETER, lat=LATITUDE, lng=LONGITUDE,
                       engine_hours=ENGINE_HOURS, compressor_hours=COMPRESSOR_HOURS):
     """Type every required measurement of the open New Borehole dialog. The
-    name, the project and the press on CREATE BOREHOLE SITE stay the suite's.
+    name, the project and the press on Create borehole stay the suite's.
     Pass None for a field to leave it as it is."""
     if rig is not None:
         page.locator('input[placeholder*="Schramm"]:visible').fill(rig)
@@ -62,15 +63,17 @@ def fill_end_pipe(page, air=AIR_PSI, compressor=COMPRESSOR_PSI, flow=None):
         _field(page, 'Estimated flow rate (L/min)').fill(flow)
 
 
-def fill_event(page, duration=None, litres=None, cost=None, discharge=None):
+def fill_event(page, duration=None, litres=None, cost=None, discharge=None, currency=None):
     """Type the measurements of the open event dialog: the duration of a
-    downtime event, the litres and cost of a refuelling, the discharge of a
-    water strike. Only what is passed is typed."""
-    _field(page, 'Estimated duration (min)').wait_for(state='visible', timeout=15000)
-    for label, value in (('Estimated duration (min)', duration), ('Diesel added (liters)', litres),
+    downtime event, the litres, cost and currency (its ISO code) of a
+    refuelling, the discharge of a water strike. Only what is passed is typed."""
+    _field(page, 'Duration (min)').wait_for(state='visible', timeout=15000)
+    for label, value in (('Duration (min)', duration), ('Diesel added (liters)', litres),
                          ('Total cost', cost), ('Estimated discharge (L/min)', discharge)):
         if value is not None:
             _field(page, label).fill(value)
+    if currency is not None:
+        _field(page, 'Currency').select_option(currency)
 
 
 # What each event button's dialog needs before it saves.

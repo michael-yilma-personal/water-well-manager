@@ -55,7 +55,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     },
     {
       id: 'analytics',
-      label: 'Analytics',
+      label: 'Charts',
       icon: <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6" />,
     },
   ];

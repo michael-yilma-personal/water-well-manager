@@ -21,7 +21,7 @@ reason. Nobody else may.
      author see neither Delete nor Restore and are refused by the API; the
      Crew view marks a Super Administrator and offers no way to change it (15)
   7. the platform console: which members are Super Administrators, "Make
-     Super Administrator" and "Remove Super Administrator", each behind the
+     Records Manager" and "Remove Records Manager", each behind the
      console's confirmation; the grant ends with the role (16, 3, 4)
   8. a read-only organization: SS002 from both functions, neither button (7, 15)
   9. the grants are taken away again; the audit rows (1, 4, 9)
@@ -71,21 +71,21 @@ THE HOOKS THE DASHBOARD IS EXPECTED TO OFFER (admin.html)
     reason - for every role that can open the borehole. "Who" (criterion 15
     as clarified on 2026-12-13) is the deleter's name for those who may
     already read the organization's profiles (Supervisors, Administrators);
-    a crew role, which reads only its own profile, is shown the text "Super
-    Administrator" instead and never the name;
+    a crew role, which reads only its own profile, is shown the text "Records
+    Manager" instead and never the name;
   - in an office-deleted row, for a Super Administrator with full access
     only, a button whose accessible name starts with "Restore"; it opens a
     confirmation (role="dialog" or "alertdialog") with "Cancel" and a confirm
     button named exactly "Restore record";
   - in the Crew view, the <tr> of a Super Administrator contains the text
-    "Super Administrator"; no other row does, and the view holds no button,
-    checkbox, switch or option naming "Super Administrator".
+    "Records Manager"; no other row does, and the view holds no button,
+    checkbox, switch or option naming "Records Manager".
 
 THE HOOKS THE CONSOLE IS EXPECTED TO OFFER (platform.html, an organization's page)
   - in the Members table, the <tr> of an active Administrator without the
-    grant holds a button named exactly "Make Super Administrator";
+    grant holds a button named exactly "Make Records Manager";
   - the <tr> of a Super Administrator holds a button named exactly "Remove
-    Super Administrator" (that button is how the console shows who is one);
+    Records Manager" (that button is how the console shows who is one);
   - no other row holds either button;
   - both ask through the console's existing confirmation
     (role="alertdialog", _target.answer_dialog) before anything is sent.
@@ -477,7 +477,7 @@ def _checks(F, S, pa):
             return ctx, page
 
         def open_borehole(page, name=BH_NAME, org=F):
-            switcher = page.get_by_label('Organization')
+            switcher = page.get_by_label('Company', exact=True)
             if switcher.count() == 1:
                 switcher.select_option(org)
                 page.wait_for_timeout(2500)
@@ -495,7 +495,7 @@ def _checks(F, S, pa):
 
         def list_depth(page, name=BH_NAME, org=F):
             """The depth the borehole list shows ('18.0 / 100 m' -> '18.0'), or what the row says instead."""
-            switcher = page.get_by_label('Organization')
+            switcher = page.get_by_label('Company', exact=True)
             if switcher.count() == 1:
                 switcher.select_option(org)
                 page.wait_for_timeout(2500)
@@ -620,24 +620,26 @@ def _checks(F, S, pa):
             check('Cancel closes the dialog and deletes nothing', not dlg.is_visible() and live_and_unstamped('pipe_record', P3)
                   and not struck(pipe_row(page, 3)))
 
-        # ---- a failure shows the server's message and changes nothing on screen
+        # ---- a failure is said and changes nothing on screen: the office's own sentence for 42501, else the server's
         forced = f'Forced refusal {RUN}'
-        page.route('**/rest/v1/rpc/office_delete_record', lambda route: route.fulfill(
-            status=403, content_type='application/json',
-            body=json.dumps({'code': '42501', 'message': forced, 'details': None, 'hint': None})))
-        delete_btn(pipe_row(page, 3)).click()
-        page.wait_for_timeout(700)
-        if dlg.is_visible():
-            dlg.get_by_label('Reason').fill('this one is refused')
-            dlg.get_by_role('button', name='Delete record', exact=True).click()
-            page.wait_for_timeout(1500)
-        check('a failure shows the server\'s message', forced in body(page), body(page)[-200:].replace('\n', ' | '))
-        check('... and changes nothing on screen: the row is live, with Delete, and the totals are as before',
-              not struck(pipe_row(page, 3)) and stat(page, 'Pipes') == '3' and stat(page, 'Measured depth') == '18.00 m')
-        page.unroute('**/rest/v1/rpc/office_delete_record')
-        if dlg.is_visible():
-            dlg.get_by_role('button', name='Cancel').click()
-            page.wait_for_timeout(600)
+        for code, sentence in (('42501', 'Only a Records Manager can delete or restore a record.'), ('SS002', forced)):
+            page.route('**/rest/v1/rpc/office_delete_record', lambda route: route.fulfill(
+                status=403, content_type='application/json',
+                body=json.dumps({'code': code, 'message': forced, 'details': None, 'hint': None})))
+            delete_btn(pipe_row(page, 3)).click()
+            page.wait_for_timeout(700)
+            if dlg.is_visible():
+                dlg.get_by_label('Reason').fill('this one is refused')
+                dlg.get_by_role('button', name='Delete record', exact=True).click()
+                page.wait_for_timeout(1500)
+            check(f'a refusal {code} shows "{sentence}"', sentence in body(page) and (code != '42501' or forced not in body(page)),
+                  body(page)[-200:].replace('\n', ' | '))
+            check('... and changes nothing on screen: the row is live, with Delete, and the totals are as before',
+                  not struck(pipe_row(page, 3)) and stat(page, 'Pipes') == '3' and stat(page, 'Measured depth') == '18.00 m')
+            page.unroute('**/rest/v1/rpc/office_delete_record')
+            if dlg.is_visible():
+                dlg.get_by_role('button', name='Cancel').click()
+                page.wait_for_timeout(600)
         check('... and nothing changed on the server', live_and_unstamped('pipe_record', P3))
 
         # ---- delete pipe 3
@@ -770,8 +772,8 @@ def _checks(F, S, pa):
             if account is author:
                 check(f'{who} still reads no profile but their own (no profile read was widened to show the name)',
                       read_ids == {account.id}, f'HTTP {s} {m.short(sorted(read_ids) if read_ids is not None else readable, 120)}')
-                check(f'{who} is shown "Super Administrator" as who deleted it, and NOT the deleter\'s name',
-                      opened and bool(admin_name) and 'Super Administrator' in o3text and admin_name not in o3text,
+                check(f'{who} is shown "Records Manager" as who deleted it, and NOT the deleter\'s name',
+                      opened and bool(admin_name) and 'Records Manager' in o3text and admin_name not in o3text,
                       o3text[:160].replace('\n', ' | ') or 'no row')
                 check(f'... and the deleter\'s name is nowhere on the page {who} is shown',
                       opened and bool(admin_name) and admin_name not in body(other))
@@ -796,16 +798,16 @@ def _checks(F, S, pa):
 
                 listed = wait_for(other, lambda: crew(boss).count() == 1 and crew(plain).count() == 1)
                 check('the Crew view lists the Super Administrator and the plain Administrator', listed)
-                check('the Crew view marks the Super Administrator: their row says "Super Administrator"',
-                      listed and 'Super Administrator' in crew(boss).inner_text(), crew(boss).inner_text()[:160].replace('\n', ' | ') if listed else '')
+                check('the Crew view marks the Super Administrator: their row says "Records Manager"',
+                      listed and 'Records Manager' in crew(boss).inner_text(), crew(boss).inner_text()[:160].replace('\n', ' | ') if listed else '')
                 check('... and marks nobody else: neither the plain Administrator\'s row nor the Supervisor\'s says so',
-                      listed and 'Super Administrator' not in crew(plain).inner_text()
-                      and (crew(sup_a).count() == 0 or 'Super Administrator' not in crew(sup_a).first.inner_text()))
-                check('... and offers no way to change it: no button, checkbox, switch or option names "Super Administrator"',
-                      listed and other.get_by_role('button', name=re.compile('Super Administrator', re.I)).count() == 0
-                      and other.get_by_role('checkbox', name=re.compile('Super Administrator', re.I)).count() == 0
-                      and other.get_by_role('switch', name=re.compile('Super Administrator', re.I)).count() == 0
-                      and other.locator('option', has_text=re.compile('Super Administrator', re.I)).count() == 0)
+                      listed and 'Records Manager' not in crew(plain).inner_text()
+                      and (crew(sup_a).count() == 0 or 'Records Manager' not in crew(sup_a).first.inner_text()))
+                check('... and offers no way to change it: no button, checkbox, switch or option names "Records Manager"',
+                      listed and other.get_by_role('button', name=re.compile('Records Manager', re.I)).count() == 0
+                      and other.get_by_role('checkbox', name=re.compile('Records Manager', re.I)).count() == 0
+                      and other.get_by_role('switch', name=re.compile('Records Manager', re.I)).count() == 0
+                      and other.locator('option', has_text=re.compile('Records Manager', re.I)).count() == 0)
             c2.close()
 
         # ====================================================== restore (criteria 8, 14)
@@ -886,10 +888,10 @@ def _checks(F, S, pa):
             return console.locator('section:has(h2:text("Members")) tbody tr', has_text=account.email)
 
         def make(account):
-            return member(account).get_by_role('button', name='Make Super Administrator', exact=True)
+            return member(account).get_by_role('button', name='Make Records Manager', exact=True)
 
         def remove(account):
-            return member(account).get_by_role('button', name='Remove Super Administrator', exact=True)
+            return member(account).get_by_role('button', name='Remove Records Manager', exact=True)
 
         def controls(account):
             return make(account).count(), remove(account).count()
@@ -923,23 +925,23 @@ def _checks(F, S, pa):
 
         check('the platform administrator opens the founding organization in the console and sees its members', open_org())
         wait_for(console, lambda: controls(boss) == (0, 1))
-        check('the console shows who is a Super Administrator: that member\'s row offers "Remove Super Administrator" and not "Make"',
+        check('the console shows who is a Super Administrator: that member\'s row offers "Remove Records Manager" and not "Make"',
               controls(boss) == (0, 1), str(controls(boss)))
         for who, account in (('an active Administrator without the grant', plain), ('another active Administrator without the grant', lapsing)):
-            check(f'the row of {who} offers "Make Super Administrator" and not "Remove"', controls(account) == (1, 0), str(controls(account)))
+            check(f'the row of {who} offers "Make Records Manager" and not "Remove"', controls(account) == (1, 0), str(controls(account)))
         for who, account in (('a Supervisor', sup_a), ('a Driller', author)):
             check(f'the row of {who} offers neither', member(account).count() == 1 and controls(account) == (0, 0), str(controls(account)))
 
         before = supers(F)
         question = asked(False) if press(make(lapsing)) else None
         console.wait_for_timeout(1500)
-        check('"Make Super Administrator" asks for confirmation, and declining it gives nothing',
+        check('"Make Records Manager" asks for confirmation, and declining it gives nothing',
               question is not None and supers(F) == before and controls(lapsing) == (1, 0), m.short(question))
         question = asked(True) if press(make(lapsing)) else None
         given = wait_for(console, lambda: supers(F) == before | {lapsing.id})
         check('confirmed, the member is a Super Administrator', question is not None and given, m.short(supers(F)))
         wait_for(console, lambda: controls(lapsing) == (0, 1))
-        check('... and their row now offers "Remove Super Administrator" and not "Make"', controls(lapsing) == (0, 1), str(controls(lapsing)))
+        check('... and their row now offers "Remove Records Manager" and not "Make"', controls(lapsing) == (0, 1), str(controls(lapsing)))
         check('... and is_org_super_admin answers true to them', is_super(lapsing, F) is True, str(is_super(lapsing, F)))
         s, b = rpc_delete(lapsing.token, 'drilling_event', E_NOTE, f'By the one made in the console {RUN}')
         check('... and they can now delete a record from the office', s < 300 and deletion('drilling_event', E_NOTE)[1] == lapsing.id,
@@ -977,20 +979,20 @@ def _checks(F, S, pa):
         # ---- given again and taken away in the console
         check('the console is opened again', open_org())
         wait_for(console, lambda: controls(lapsing) == (1, 0))
-        check('the row of the reactivated Administrator offers "Make Super Administrator" again', controls(lapsing) == (1, 0), str(controls(lapsing)))
+        check('the row of the reactivated Administrator offers "Make Records Manager" again', controls(lapsing) == (1, 0), str(controls(lapsing)))
         if press(make(lapsing)):
             asked(True)
         wait_for(console, lambda: controls(lapsing) == (0, 1))
         check('set-up: the grant is given again in the console', supers(F) == before | {lapsing.id}, m.short(supers(F)))
         question = asked(False) if press(remove(lapsing)) else None
         console.wait_for_timeout(1500)
-        check('"Remove Super Administrator" asks for confirmation, and declining it takes nothing away',
+        check('"Remove Records Manager" asks for confirmation, and declining it takes nothing away',
               question is not None and supers(F) == before | {lapsing.id} and controls(lapsing) == (0, 1), m.short(question))
         question = asked(True) if press(remove(lapsing)) else None
         taken = wait_for(console, lambda: supers(F) == before)
         check('confirmed, the member is no Super Administrator any more', question is not None and taken, m.short(supers(F)))
         wait_for(console, lambda: controls(lapsing) == (1, 0))
-        check('... their row offers "Make Super Administrator" again, and the other Super Administrator\'s row is as it was',
+        check('... their row offers "Make Records Manager" again, and the other Super Administrator\'s row is as it was',
               controls(lapsing) == (1, 0) and controls(boss) == (0, 1), f'{controls(lapsing)} {controls(boss)}')
         check('... and is_org_super_admin answers false to them', is_super(lapsing, F) is False, str(is_super(lapsing, F)))
         rows = audit(f"action like 'super_admin.%' and target = {tf.text_lit(lapsing.id)}")
@@ -1008,7 +1010,7 @@ def _checks(F, S, pa):
         outsider.get_by_role('button', name='Sign in').click()
         outsider.wait_for_timeout(5000)
         check('a Super Administrator opening the console sees no member and neither button',
-              outsider.get_by_role('button', name=re.compile('Super Administrator')).count() == 0
+              outsider.get_by_role('button', name=re.compile('Records Manager')).count() == 0
               and plain.email not in outsider.inner_text('body'), m.short(outsider.inner_text('body')))
         octx.close()
 
@@ -1071,6 +1073,52 @@ def _checks(F, S, pa):
         s, b = rpc_restore(st, 'pipe_record', S_P1)
         check('full again: the restore goes through', s < 300 and deletion('pipe_record', S_P1, st) == (None, None, None), f'HTTP {s} {m.short(b)}')
         rctx.close()
+
+        # ====================================================== the right ends with the role, and the Crew view says so (RF-302, RF-303)
+        print('\n== a Records Manager is given another role in the Crew view ==', flush=True)
+        STOPS = 'They also stop being a Records Manager. Changing them back to Administrator does not return it.'
+        s, b = set_super(pa.token, F, lapsing, True)
+        check('set-up: the platform administrator makes a second Administrator a Records Manager',
+              s < 300 and supers(F) == before | {lapsing.id}, f'HTTP {s} {m.short(supers(F))}')
+        cctx2, crew_page = office(plain)
+        crew_page.get_by_role('button', name='Crew').click()
+        theirs = crew_page.locator('tr', has_text=lapsing.email)
+        marked = wait_for(crew_page, lambda: theirs.count() == 1 and 'Records Manager' in theirs.inner_text())
+        check('set-up: the Crew view marks them', marked)
+
+        def to_role(role, accept=True):
+            theirs.locator('select').select_option(role)
+            question = _target.answer_dialog(crew_page, accept=accept)
+            crew_page.wait_for_timeout(1500)
+            return question
+
+        question = to_role('Supervisor', accept=False)
+        check('RF-302 the question says that they stop being a Records Manager and that changing back does not return it',
+              STOPS in question, question)
+        check('... and answering No takes nothing away', supers(F) == before | {lapsing.id} and m.memberships(lapsing.id) == [(F, 'Administrator', 'active')],
+              f'{m.short(supers(F))} {m.memberships(lapsing.id)}')
+        question = to_role('Supervisor')
+        ended = wait_for(crew_page, lambda: supers(F) == before)
+        check('RF-302 it is true: confirmed, the right is gone and the server says so to them',
+              STOPS in question and ended and is_super(lapsing, F) is False, f'{m.short(supers(F))} / {is_super(lapsing, F)}')
+        said = wait_for(crew_page, lambda: 'is now a Supervisor. It applies at once.' in body(crew_page))
+        check('RF-303 the notice says that the new role applies at once', said, body(crew_page)[:300].replace('\n', ' | '))
+        s, b = rpc_delete(lapsing.token, 'pipe_record', P2, 'with the token from before the change')
+        check('RF-303 it is true: the session they already had is refused at once (42501), nothing changes',
+              refused(s, b, '42501') and live_and_unstamped('pipe_record', P2), f'HTTP {s} {m.short(b)}')
+        wait_for(crew_page, lambda: theirs.count() == 1 and 'Records Manager' not in theirs.inner_text())
+        question = to_role('Administrator')
+        back = wait_for(crew_page, lambda: m.memberships(lapsing.id) == [(F, 'Administrator', 'active')])
+        check('RF-302 changed back to Administrator: the question no longer speaks of the right, and it has not returned',
+              STOPS not in question and 'Records Manager' not in question and back and supers(F) == before
+              and is_super(lapsing, F) is False, f'{question!r} {m.short(supers(F))} / {is_super(lapsing, F)}')
+        crew_page.reload(wait_until='networkidle')
+        crew_page.get_by_role('button', name='Crew').click()
+        wait_for(crew_page, lambda: theirs.count() == 1)
+        crew_page.wait_for_timeout(3000)
+        check('... and their row is not marked', theirs.count() == 1 and 'Records Manager' not in theirs.inner_text(),
+              theirs.inner_text()[:160].replace('\n', ' | ') if theirs.count() == 1 else 'no row')
+        cctx2.close()
 
         check('no JS errors', not errs, m.short(errs[:2]))
         browser.close()

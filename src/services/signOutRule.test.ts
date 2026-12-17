@@ -127,12 +127,12 @@ test('the notice names the organization the phone is linked to', () => {
   assert.match(lostMembershipNotice('removed', 'Acme Drilling', 2), /Acme Drilling/);
 });
 
-test('with no organization name known the notice still reads as a sentence: no "null", "undefined" or empty gap', () => {
+test('with no company name known the notice still reads as a sentence: no "null", "undefined" or empty gap', () => {
   for (const name of [null, undefined, '']) {
     for (const reason of ['removed', 'deactivated'] as const) {
       const text = lostMembershipNotice(reason, name, 1);
       assert.doesNotMatch(text, /null|undefined|of {2}|of \./);
-      assert.match(text, /organization/i);
+      assert.match(text, /company/i);
     }
   }
 });

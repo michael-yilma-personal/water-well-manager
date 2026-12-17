@@ -41,7 +41,7 @@ try:
 
         page.goto(URL)
         page.wait_for_load_state('networkidle')
-        page.get_by_role('button', name='Work offline for now').click()
+        page.get_by_role('button', name='Continue without signing in').click()
         page.wait_for_timeout(1500)
 
         ls = lambda key: page.evaluate(
@@ -100,7 +100,7 @@ try:
 
         def open_settings():
             goto_tab('Rig Control')
-            page.click('button:has-text("CONFIGURE")')
+            page.get_by_role('button', name='Change', exact=True).click()
             page.wait_for_timeout(400)
 
         # ---------------------------------------------------------------- boot
@@ -116,7 +116,7 @@ try:
         s = section('2. Navigation')
         for tab, marker in [('Pipe Log', 'input[placeholder*="Search pipe"]'),
                             ('Downtime', 'button:has-text("LOG NEW EVENT"), button:has-text("BREAKDOWN")'),
-                            ('Analytics', 'svg.recharts-surface'),
+                            ('Charts', 'svg.recharts-surface'),
                             ('Rig Control', 'button:has-text("START PIPE")')]:
             goto_tab(tab)
             check(s, f'{tab} tab renders', page.locator(marker).count() > 0)
@@ -192,12 +192,21 @@ try:
         s = section('5. NPT / events')
         goto_tab('Rig Control')
         ev_base = len(events())
+        currency = page.locator('[aria-label="Currency"]:visible')
         for label in ['BREAKDOWN', 'BIT CHANGE', 'REFUELING', 'WATER STRIKE']:
             page.locator(f'button:has-text("{label}")').first.click()
             page.wait_for_timeout(450)
             _forms.fill_event(page, **_forms.EVENT_NEEDS[label])
             page.locator('button:has-text("SAVE")').last.click()
             page.wait_for_timeout(500)
+            if label == 'REFUELING':   # W-2: the cost was typed, the currency not picked
+                refused = currency.count() == 1 and not any(e['details'].get('fuelCost') == float(_forms.FUEL_COST)
+                                                            for e in events())
+                check(s, 'W-2 a fuel cost without a currency is refused', refused)
+                if refused:
+                    currency.select_option(_forms.FUEL_CURRENCY)
+                    page.locator('button:has-text("SAVE")').last.click()
+                    page.wait_for_timeout(500)
         evs = events()
         check(s, 'four events appended', len(evs) == ev_base + 4, f'{ev_base} -> {len(evs)}')
         check(s, 'event ids unique', len({e['id'] for e in evs}) == len(evs))
@@ -208,6 +217,8 @@ try:
               str(refuel['details'].get('fuelLiters')))
         check(s, 'refuel captured the cost typed', refuel['details'].get('fuelCost') == float(_forms.FUEL_COST),
               str(refuel['details'].get('fuelCost')))
+        check(s, 'W-2 the currency is stored beside the cost', refuel['details'].get('fuelCurrency') == _forms.FUEL_CURRENCY,
+              str(refuel['details'].get('fuelCurrency')))
         check(s, 'downtime duration saved as typed',
               all(e.get('durationMinutes') == float(_forms.DURATION_MIN)
                   for e in evs[:4] if e['type'] != 'Water Strike'),
@@ -220,6 +231,18 @@ try:
         check(s, 'bit change captured new bit', bitchg['details'].get('newBitType'), str(bitchg['details'].get('newBitType')))
         check(s, 'NPT flags set', next(e for e in evs if e['type'] == 'Breakdown')['isNPT'] is True)
         check(s, 'water strike not NPT', next(e for e in evs if e['type'] == 'Water Strike')['isNPT'] is False)
+
+        page.locator('button:has-text("REFUELING")').first.click()
+        page.wait_for_timeout(450)
+        offered = currency.input_value() if currency.count() else None
+        check(s, 'W-2 the last currency saved is offered next time', offered == _forms.FUEL_CURRENCY, str(offered))
+        _forms.fill_event(page, duration=_forms.DURATION_MIN, litres=_forms.FUEL_LITRES)
+        page.locator('button:has-text("SAVE")').last.click()
+        page.wait_for_timeout(500)
+        uncosted = events()[0]
+        check(s, 'W-2 with no cost, neither cost nor currency is stored',
+              uncosted['type'] == 'Refueling' and not {'fuelCost', 'fuelCurrency'} & set(uncosted['details']),
+              str(uncosted['details']))
 
         # the event modal stays mounted between opens - notes must not leak forward
         page.locator('button:has-text("BREAKDOWN")').first.click()
@@ -240,6 +263,7 @@ try:
               f'field={carried!r} saved={latest["details"].get("notes")!r}')
 
         goto_tab('Downtime')
+        check(s, 'W-2 the event list shows the fuel cost with its currency', '32,000 KES' in page.inner_text('tbody'))
         page.get_by_role('button', name='Breakdown', exact=True).click()
         page.wait_for_timeout(400)
         breakdowns = len([e for e in events() if e['type'] == 'Breakdown'])
@@ -258,7 +282,7 @@ try:
 
         # ---------------------------------------------------------------- analytics
         s = section('6. Analytics')
-        goto_tab('Analytics')
+        goto_tab('Charts')
         body = page.locator('main').inner_text()
         check(s, 'no NaN on screen', 'NaN' not in body)
         check(s, 'no undefined on screen', 'undefined' not in body)
@@ -270,10 +294,10 @@ try:
         s = section('7. Reports export')
         # Both screens that offer the exports: Rig Control and the Pipe Log tab.
         for tab, button, name, ext in [
-            ('Rig Control', 'GENERATE SHIFT REPORT', 'PDF report downloads', ('.pdf',)),
-            ('Rig Control', 'EXPORT BOREHOLE LOG', 'Excel report downloads', ('.xlsx', '.xls')),
-            ('Pipe Log', 'Export PDF Log', 'Pipe Log PDF downloads', ('.pdf',)),
-            ('Pipe Log', 'Export Excel', 'Pipe Log Excel downloads', ('.xlsx', '.xls')),
+            ('Rig Control', 'Completion Report (PDF)', 'PDF report downloads', ('.pdf',)),
+            ('Rig Control', 'Export to Excel', 'Excel report downloads', ('.xlsx', '.xls')),
+            ('Pipe Log', 'Completion Report (PDF)', 'Pipe Log PDF downloads', ('.pdf',)),
+            ('Pipe Log', 'Export to Excel', 'Pipe Log Excel downloads', ('.xlsx', '.xls')),
         ]:
             goto_tab(tab)
             try:
@@ -374,7 +398,7 @@ try:
         snapshot = (len(pipes('bh-2026-04')), len(events('bh-2026-04')), len(ls('wwdm_boreholes')))
         page.reload()
         page.wait_for_load_state('networkidle')
-        page.get_by_role('button', name='Work offline for now').click()   # not remembered across a reload
+        page.get_by_role('button', name='Continue without signing in').click()   # not remembered across a reload
         page.wait_for_timeout(800)
         # The boot after the first one moves the demo ids to uuids (idMigration), so find it by name.
         kibera = next(b['id'] for b in ls('wwdm_boreholes') if b['name'].startswith('BH-2026-04'))
@@ -385,7 +409,7 @@ try:
         # ---------------------------------------------------------------- delete project
         s = section('14. Delete project')
         open_settings()
-        page.click('button:has-text("Delete Project")')
+        page.click('button:has-text("Delete Borehole")')
         _target.answer_dialog(page)
         page.wait_for_timeout(900)
         check(s, 'project removed', all(b['id'] != new_bh['id'] for b in ls('wwdm_boreholes')))

@@ -199,7 +199,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="absolute left-0 mt-2 w-72 sm:w-80 rounded-xl border border-line bg-surface text-fg shadow-xl z-50 p-2"
               >
                 <div className="text-[11px] uppercase tracking-wider font-semibold px-2 py-1 text-muted">
-                  Select Active Borehole
+                  Choose a borehole
                 </div>
                 <div className="max-h-64 overflow-y-auto space-y-1 my-1">
                   {allBoreholes.map((bh) => (
@@ -273,12 +273,12 @@ export const Header: React.FC<HeaderProps> = ({
             disabled={isSyncing || pendingSyncCount + parkedSyncCount === 0}
             title={
               parkedSyncCount > 0
-                ? `${parkedSyncCount} record(s) could not be uploaded and were given up on. Click to try again.`
+                ? `${parkedSyncCount} record(s) could not be uploaded. Tap to try again.`
                 : pendingSyncCount > 0
                   ? isOnline
-                    ? `${pendingSyncCount} change(s) waiting to upload. Click to upload now.`
-                    : `${pendingSyncCount} change(s) saved on this device while offline. They upload when the connection returns.`
-                  : 'All drilling records synchronized to cloud'
+                    ? `${pendingSyncCount} change(s) waiting to upload. Tap to upload now.`
+                    : `${pendingSyncCount} change(s) saved on this phone while offline. They are uploaded when the connection returns.`
+                  : 'All records are uploaded'
             }
             className={`type-data flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-black min-h-[44px] ${
               isSyncing
@@ -297,15 +297,15 @@ export const Header: React.FC<HeaderProps> = ({
             {isSyncing ? (
               <>
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Syncing…</span>
+                <span>Uploading…</span>
               </>
             ) : parkedSyncCount > 0 ? (
               /* Retrying on its own has already been tried and has stopped.
-                 Saying "Synced" here loses the record silently, so this state
+                 Saying "Uploaded" here loses the record silently, so this state
                  stays loud until a person clears it. */
               <>
                 <AlertTriangle className="w-3.5 h-3.5" />
-                <span>{parkedSyncCount} Not Sent</span>
+                <span>{parkedSyncCount} not uploaded</span>
               </>
             ) : pendingSyncCount > 0 ? (
               <>
@@ -314,19 +314,16 @@ export const Header: React.FC<HeaderProps> = ({
                 ) : (
                   <CloudOff className={`w-3.5 h-3.5 ${sunlightMode ? 'text-ink' : 'text-amber-400'}`} />
                 )}
-                {/* "Offline" only when the device is: changes waiting on a
-                    working connection are pending, not offline. */}
+                {/* "Offline" only when the device is: otherwise the changes
+                    are waiting on a connection that works. */}
                 <span>
-                  {pendingSyncCount} {isOnline ? 'Pending' : 'Offline'}
+                  {pendingSyncCount} {isOnline ? 'waiting to upload' : 'waiting (offline)'}
                 </span>
               </>
             ) : (
               <>
                 <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                {/* A driller needs to read this at a glance, so the phone gets
-                    a short word rather than a bare icon. */}
-                <span className="sm:hidden">Synced</span>
-                <span className="hidden sm:inline">Cloud Synced</span>
+                <span>Uploaded</span>
               </>
             )}
           </Pressable>
@@ -335,9 +332,9 @@ export const Header: React.FC<HeaderProps> = ({
           <Pressable
             onClick={onToggleSound}
             haptic
-            aria-label={soundEnabled ? 'Turn field beeps off' : 'Turn field beeps on'}
+            aria-label={soundEnabled ? 'Turn sounds off' : 'Turn sounds on'}
             aria-pressed={soundEnabled}
-            title={soundEnabled ? 'Audio field beeps ON' : 'Audio field beeps OFF'}
+            title={soundEnabled ? 'Sounds are on' : 'Sounds are off'}
             className="p-2.5 rounded-xl border border-line bg-sunken text-muted hover:border-brand-400 min-h-[44px] min-w-[44px] flex items-center justify-center"
           >
             {soundEnabled ? <Volume2 className="w-4 h-4 text-accent" /> : <VolumeX className="w-4 h-4 opacity-60" />}
@@ -443,8 +440,8 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                 </div>
                 <div className="border-t border-line px-2 pt-2 text-[11px] leading-relaxed text-muted">
-                  Every record logged here is filed under this account. Crew
-                  accounts are managed by an administrator in the dashboard. To
+                  Every record logged here is saved under this account. An
+                  Administrator manages crew accounts in the office dashboard. To
                   hand this phone to another driller, use Rig Settings → Sign Out.
                 </div>
               </motion.div>

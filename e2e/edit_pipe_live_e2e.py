@@ -130,7 +130,7 @@ with sync_playwright() as p:
     field.on('pageerror', lambda e: errs.append(str(e)))
     field.goto(APP, wait_until='networkidle'); field.wait_for_timeout(2000)
     field.fill('input[type="email"]', _target.DRILLER1); field.fill('input[type="password"]', PW)
-    field.get_by_role('button', name='Link this device').click(); field.wait_for_timeout(9000)
+    field.get_by_role('button', name='Sign in', exact=True).click(); field.wait_for_timeout(9000)
     local = field.evaluate("(id) => JSON.parse(localStorage.getItem('wwdm_pipe_records')||'[]').find(r => r.id === id) || null", PIPE)
     check('the phone downloads the corrected pipe', bool(local) and local['formation'] == 'Weathered Basalt'
           and local['bitType'] == 'Tricone Roller Bit' and local['remarks'] == 'supervisor corrected', str(local)[:160])
@@ -161,7 +161,7 @@ with sync_playwright() as p:
     office.get_by_role('button', name='Edit pipe 1').click(); office.wait_for_timeout(700)
     before_strike = row()
     dlg.get_by_role('button', name='NO', exact=True).click()
-    flow = dlg.get_by_label('Flow (L/min)')
+    flow = dlg.get_by_label('Estimated Flow Rate (L/min)')
     check('RF-219 dashboard: a strike switched on starts with an empty flow, not 0',
           flow.count() == 1 and flow.input_value() == '', repr(flow.input_value() if flow.count() else None))
     dlg.get_by_role('button', name='Save Changes').click(); office.wait_for_timeout(2500)

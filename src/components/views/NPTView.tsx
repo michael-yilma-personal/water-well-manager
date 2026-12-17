@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Borehole, DrillingEvent, EventType, PipeRecord } from '../../types';
 import { localDateTime } from '../../utils/localDate';
+import { fuelCostText } from '../../utils/currency';
+import { plainText } from '../../utils/untyped';
 import { listWaterStrikes } from '../../utils/waterStrikes';
 import { askConfirm } from '../../saas/confirm';
 import {
@@ -60,10 +62,10 @@ export const NPTView: React.FC<NPTViewProps> = ({
           </div>
           <div>
             <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight">
-              DOWNTIME &amp; RIG EVENT LOG
+              Downtime &amp; Events
             </h2>
             <p className="text-xs opacity-80 font-bold">
-              Track Mechanical Breakdowns, Tool Replacements, Strata Shifts, & Water Strikes
+              Breakdowns, bit changes, refueling, water strikes and other events
             </p>
           </div>
         </div>
@@ -72,7 +74,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
           onClick={() => onOpenEventModal('Breakdown')}
           className="w-full md:w-auto px-4 py-2.5 min-h-[44px] rounded-lg bg-brand hover:bg-brand-700 text-white font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow-sm"
         >
-          <Plus className="w-4 h-4" /> Log Field Event / Breakdown
+          <Plus className="w-4 h-4" /> Log a Breakdown
         </button>
       </div>
 
@@ -88,7 +90,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
             {totalNPTHours} <span className="text-base font-bold">hrs</span>
           </span>
           <span className="text-[10px] font-bold opacity-60">
-            {totalNPTMinutes} mins total
+            {totalNPTMinutes} min in total
           </span>
         </div>
 
@@ -96,13 +98,13 @@ export const NPTView: React.FC<NPTViewProps> = ({
           className="border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm"
         >
           <span className="text-[10px] uppercase font-black opacity-60">
-            Breakdowns Recorded
+            Breakdowns
           </span>
           <span className="text-3xl font-black mt-1">
             {breakdownCount}
           </span>
           <span className="text-[10px] font-bold opacity-60">
-            Mechanical / Hydraulics
+            The rig stopped working
           </span>
         </div>
 
@@ -110,13 +112,13 @@ export const NPTView: React.FC<NPTViewProps> = ({
           className="border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm"
         >
           <span className="text-[10px] uppercase font-black opacity-60">
-            Bit Replacements
+            Bit Changes
           </span>
           <span className="text-3xl font-black text-amber-600 dark:text-amber-400 mt-1">
             {bitChangeCount}
           </span>
           <span className="text-[10px] font-bold opacity-60">
-            Bit wear & inspections
+            A new drill bit was fitted
           </span>
         </div>
 
@@ -124,13 +126,13 @@ export const NPTView: React.FC<NPTViewProps> = ({
           className="border p-3 rounded-lg flex flex-col justify-between bg-surface border-line text-fg shadow-sm"
         >
           <span className="text-[10px] uppercase font-black opacity-60">
-            Water Strikes Logged
+            Water Strikes
           </span>
           <span className="text-3xl font-black text-cyan-600 dark:text-cyan-400 mt-1">
             {waterStrikeCount}
           </span>
           <span className="text-[10px] font-bold opacity-60">
-            Yield / Aquifer alerts
+            Water was found
           </span>
         </div>
       </div>
@@ -141,7 +143,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
       >
         <div className="p-3 border-b border-line flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-black uppercase">
-            <Filter className="w-4 h-4 opacity-60" /> Filter Event Type:
+            <Filter className="w-4 h-4 opacity-60" /> Show:
           </div>
           <div className="flex gap-1.5 flex-wrap">
             <button
@@ -180,7 +182,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
                 <th className="p-3">Event Type</th>
                 <th className="p-3">Downtime</th>
                 <th className="p-3">Depth (m)</th>
-                <th className="p-3">Description & Action Taken</th>
+                <th className="p-3">Description</th>
                 <th className="p-3">Logged By</th>
                 <th className="p-3 text-right">Actions</th>
               </tr>
@@ -191,7 +193,12 @@ export const NPTView: React.FC<NPTViewProps> = ({
               {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-8 text-center opacity-60">
-                    No events or downtime incidents recorded.
+                    {/* On a phone the table is wider than the screen: the text stays in view. */}
+                    <div className="sticky left-8 max-w-[calc(100vw-5.5rem)] md:static md:max-w-none">
+                      {events.length === 0
+                        ? 'No events yet. Log one with the buttons on the Rig Control screen.'
+                        : 'No events of this type. Tap All to see every event.'}
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -205,7 +212,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
                     </td>
                     <td className="p-3">
                       <span
-                        className={`px-2 py-1 rounded font-black text-xs uppercase ${
+                        className={`px-2 py-1 rounded whitespace-nowrap font-black text-xs uppercase ${
                           evt.type === 'Breakdown'
                             ? 'bg-red-50 text-red-700 border border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/40'
                             : evt.type === 'Water Strike'
@@ -221,10 +228,10 @@ export const NPTView: React.FC<NPTViewProps> = ({
                         <span className="text-amber-600 dark:text-amber-400 uppercase">Paused now</span>
                       ) : evt.isNPT ? (
                         <span className="text-red-600 dark:text-red-400">
-                          {evt.durationMinutes ?? 0} mins (NPT)
+                          {evt.durationMinutes ?? 0} min
                         </span>
                       ) : (
-                        <span className="text-muted">0 mins</span>
+                        <span className="text-muted">0 min</span>
                       )}
                     </td>
                     <td className="p-3 type-data">
@@ -232,9 +239,12 @@ export const NPTView: React.FC<NPTViewProps> = ({
                     </td>
                     <td className="p-3 max-w-sm">
                       <div className="font-bold">{evt.title}</div>
-                      {evt.details?.notes && (
+                      {fuelCostText(evt.details) && (
+                        <div className="text-xs mt-0.5">Fuel cost: {fuelCostText(evt.details)}</div>
+                      )}
+                      {plainText(evt.details?.notes) && (
                         <div className="text-xs opacity-75 mt-0.5">
-                          {evt.details.notes}
+                          {plainText(evt.details.notes)}
                         </div>
                       )}
                     </td>
@@ -244,7 +254,7 @@ export const NPTView: React.FC<NPTViewProps> = ({
                         onClick={async () => {
                           if (
                             await askConfirm(
-                              `Remove ${evt.type} log entry?`
+                              `Delete the event “${evt.type}”?`
                             )
                           ) {
                             onDeleteEvent(evt.id);

@@ -240,15 +240,15 @@ test('it is pure: the queue, the events and the pipes are left exactly as they w
 
 // --- the question --------------------------------------------------------------------
 
-const AS_BEFORE = (name: string) => `Delete the current project “${name}” and all of its records? This cannot be undone.`;
+const PLAIN = (name: string) => `Delete the borehole “${name}” and all of its records from this phone? Records already uploaded stay in the office. This cannot be undone.`;
 
-test('with nothing unsent the question is exactly what it was before: no count, no mention of the office', () => {
-  assert.equal(deleteProjectQuestion('BH-01', 0), AS_BEFORE('BH-01'));
+test('with nothing unsent the question is the plain one: no count, nothing said to be lost', () => {
+  assert.equal(deleteProjectQuestion('BH-01', 0), PLAIN('BH-01'));
 });
 
 test('a count that is not a positive number is never printed: negative, NaN', () => {
   for (const n of [-1, -0, Number.NaN, Number.NEGATIVE_INFINITY]) {
-    assert.equal(deleteProjectQuestion('BH-01', n), AS_BEFORE('BH-01'), String(n));
+    assert.equal(deleteProjectQuestion('BH-01', n), PLAIN('BH-01'), String(n));
   }
 });
 
@@ -256,7 +256,7 @@ test('with unsent records the question says how many will never reach the office
   for (const n of [1, 2, 37]) {
     const q = deleteProjectQuestion('BH-01', n);
     assert.ok(
-      q.includes(`${n} record(s) of this project have not been uploaded and will never reach the office`),
+      q.includes(`${n} record(s) of this borehole have not been uploaded and will never reach the office`),
       q
     );
   }
@@ -264,12 +264,12 @@ test('with unsent records the question says how many will never reach the office
 
 test('with unsent records the question still names the project, still asks, and still says it cannot be undone', () => {
   const q = deleteProjectQuestion('BH-KITUI-07', 3);
-  assert.ok(q.startsWith('Delete the current project “BH-KITUI-07” and all of its records?'), q);
-  assert.ok(q.endsWith('This cannot be undone.'), q);
+  assert.ok(q.startsWith('Delete the borehole “BH-KITUI-07” and all of its records from this phone?'), q);
+  assert.ok(q.endsWith(' Records already uploaded stay in the office. This cannot be undone.'), q);
 });
 
 test('the count in the question is the number given, not rounded into another', () => {
-  assert.ok(deleteProjectQuestion('X', 10).includes(' 10 record(s) of this project'));
+  assert.ok(deleteProjectQuestion('X', 10).includes(' 10 record(s) of this borehole'));
   assert.ok(!deleteProjectQuestion('X', 10).includes(' 1 record(s)'));
 });
 
@@ -278,8 +278,8 @@ test('the question never claims the unsent records are safe, uploaded or synced'
 });
 
 test('a project name is printed as typed, whatever it holds', () => {
-  for (const name of ['', '”? 9 record(s) of this project', '<b>BH</b>', '${unsent}']) {
-    assert.equal(deleteProjectQuestion(name, 0), AS_BEFORE(name));
+  for (const name of ['', '”? 9 record(s) of this borehole', '<b>BH</b>', '${unsent}']) {
+    assert.equal(deleteProjectQuestion(name, 0), PLAIN(name));
   }
 });
 

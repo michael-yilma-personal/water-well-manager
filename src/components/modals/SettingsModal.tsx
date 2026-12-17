@@ -121,17 +121,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           className="px-4 sm:px-6 py-4 border-b flex items-center justify-between bg-navy-900 text-white border-navy-700"
         >
           <div className="flex items-center gap-3">
-            <div
-              className="p-2 rounded font-black text-sm bg-brand text-white"
-            >
-              RIG-CONFIG
+            <div className="p-2 rounded bg-brand text-white">
+              <Settings className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black tracking-tight">
-                DRILLING RIG & PIPE SETTINGS
+                Rig Settings
               </h2>
-              <p className="text-xs opacity-80 font-bold uppercase">
-                Configure Pipe Lengths & Field Preferences
+              <p className="text-xs opacity-80 font-bold">
+                Pipe length, sounds, password and sign out
               </p>
             </div>
           </div>
@@ -147,7 +145,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Primary Setting: Drill Pipe Length */}
           <div className="p-4 rounded-xl border border-brand/40 bg-brand-50 dark:bg-brand-500/10 space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase text-accent tracking-wider">
+              <label htmlFor="settings-pipe-length" className="text-xs font-bold uppercase text-accent tracking-wider">
                 Drill Pipe Length (Meters) *
               </label>
               <span className="text-xs opacity-75 font-bold">
@@ -156,16 +154,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             {/* A flex item defaults to min-width:auto, so this text-2xl input
                 refused to shrink and pushed the 3m/4.55m/6m presets ~130px past
-                the modal edge on every phone width. min-w-0 lets it shrink;
+                the modal edge on every phone width. min-w-28 lets it shrink as
+                far as its value stays readable;
                 flex-wrap drops the presets to their own line when it can't. */}
             <div className="flex flex-wrap items-center gap-3">
               <input
+                id="settings-pipe-length"
                 type="number"
                 step="0.05"
                 required
                 value={defaultPipeLength}
                 onChange={(e) => setDefaultPipeLength(Number(e.target.value))}
-                className="flex-1 min-w-0 p-3 rounded-lg border border-line bg-surface font-bold text-2xl text-emerald-700 dark:text-emerald-400"
+                className="flex-1 min-w-28 p-3 rounded-lg border border-line bg-surface font-bold text-2xl text-emerald-700 dark:text-emerald-400"
               />
               <div className="flex gap-1 shrink-0">
                 {[3.0, 4.55, 6.0].map((val) => (
@@ -185,18 +185,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
             <p className="text-[11px] opacity-75 font-semibold">
-              When you press END PIPE, depth will automatically increment by
-              this pipe length.
+              Each time you end a pipe, this length is added to the depth.
             </p>
           </div>
 
-          {/* Default Strata / Bit Settings */}
+          {/* Default Formation / Bit Settings */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
-                Default Geological Strata
+              <label htmlFor="settings-formation" className="block text-xs font-black uppercase mb-1 opacity-80">
+                Default Formation
               </label>
               <select
+                id="settings-formation"
                 value={defaultFormation}
                 onChange={(e) => setDefaultFormation(e.target.value)}
                 className={`${FIELD} p-2.5`}
@@ -209,10 +209,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-black uppercase mb-1 opacity-80">
+              <label htmlFor="settings-bit-diameter" className="block text-xs font-black uppercase mb-1 opacity-80">
                 Default Bit Diameter (Inches)
               </label>
               <select
+                id="settings-bit-diameter"
                 value={defaultBitDiameter}
                 onChange={(e) =>
                   setDefaultBitDiameter(Number(e.target.value))
@@ -229,10 +230,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-black uppercase mb-1 opacity-80">
+            <label htmlFor="settings-bit-type" className="block text-xs font-black uppercase mb-1 opacity-80">
               Default Drill Bit Type
             </label>
             <select
+              id="settings-bit-type"
               value={defaultBitType}
               onChange={(e) => setDefaultBitType(e.target.value)}
               className={`${FIELD} p-2.5`}
@@ -245,14 +247,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </select>
           </div>
 
-          {/* Audio & Haptic Options */}
+          {/* Sounds, vibration and look */}
           <div className="p-3 rounded-xl border border-line bg-sunken space-y-3">
             <div className="text-xs font-black uppercase text-muted">
-              Field Rig Alerts & Glove Mode
+              Sounds, vibration and screen
             </div>
             <div className="flex items-center justify-between">
-              <span className="font-bold text-sm">Industrial Audio Beeps</span>
+              <label htmlFor="settings-sounds" className="font-bold text-sm">Sounds</label>
               <input
+                id="settings-sounds"
                 type="checkbox"
                 checked={soundEnabled}
                 onChange={(e) => setSoundEnabled(e.target.checked)}
@@ -260,10 +263,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </div>
             <div className="flex items-center justify-between">
-              <span className="font-bold text-sm">
-                Haptic Vibration on Button Press
-              </span>
+              <label htmlFor="settings-vibration" className="font-bold text-sm">
+                Vibrate on button press
+              </label>
               <input
+                id="settings-vibration"
                 type="checkbox"
                 checked={vibrationEnabled}
                 onChange={(e) => setVibrationEnabled(e.target.checked)}
@@ -271,10 +275,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </div>
             <div className="flex items-center justify-between">
-              <span className="font-bold text-sm">
+              <label htmlFor="settings-light" className="font-bold text-sm">
                 Light look (best in bright sun)
-              </span>
+              </label>
               <input
+                id="settings-light"
                 type="checkbox"
                 checked={sunlight}
                 onChange={(e) => setSunlight(e.target.checked)}
@@ -296,8 +301,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Crew Accounts
               </div>
               <div className="text-[11px] opacity-70">
-                Crew accounts are managed by an administrator in the dashboard.
-                This phone logs everything under the account signed in above.
+                An Administrator manages crew accounts in the office dashboard.
+                This phone saves everything under the account that is signed in.
               </div>
             </div>
           </div>
@@ -309,11 +314,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
-          {/* Advanced / Destructive Actions */}
+          {/* Danger zone */}
           <div className="pt-3 border-t border-line">
             <div className="mb-2 flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-rose-700 dark:text-rose-400">
               <AlertTriangle className="w-3.5 h-3.5" />
-              Advanced / Destructive Actions
+              Danger zone
             </div>
 
             <div className="rounded-lg border border-rose-500/40 bg-gradient-to-br from-rose-500/15 to-red-600/10 p-3 space-y-3 shadow-inner">
@@ -347,7 +352,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {organizations.length > 1 && (
                 <div className="flex justify-between items-center gap-2">
                   <div>
-                    <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Switch Organization</div>
+                    <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Switch Company</div>
                     <div className="text-[11px] opacity-70">
                       {switchRefused
                         ? switchRefused
@@ -355,11 +360,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           ? pendingText
                           : parkedCount > 0
                             ? `${parkedCount} record(s) could not be uploaded and will be discarded.`
-                            : 'Clears this phone and loads the other organization\'s records. They stay on the server.'}
+                            : 'Clears this phone and loads the other company\'s records. This company\'s records stay on the server.'}
                     </div>
                   </div>
                   <select
-                    aria-label="Organization"
+                    aria-label="Company"
                     // Unsent work blocks the switch for the reason it blocks
                     // signing out: clearing the phone would destroy it.
                     disabled={pendingCount > 0}
@@ -371,7 +376,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       if (
                         parkedCount === 0 &&
                         !(await askConfirm(
-                          'Switch organization and clear this phone? Records already uploaded stay safe on the server.'
+                          'Switch company and clear this phone? Records already uploaded stay safe on the server.'
                         ))
                       ) {
                         return;
@@ -439,8 +444,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <div className="flex justify-between items-center gap-2">
                 <div>
-                  <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Delete Current Project</div>
-                  <div className="text-[11px] opacity-70">Removes this project and all related records.</div>
+                  <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Delete this borehole</div>
+                  <div className="text-[11px] opacity-70">Removes this borehole and all its records from this phone.</div>
                 </div>
                 <button
                   type="button"
@@ -452,7 +457,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }}
                   className="px-3 py-1.5 rounded text-xs font-black bg-rose-600/20 text-rose-700 dark:text-rose-400 border border-rose-500/50 hover:bg-rose-600/40"
                 >
-                  Delete Project
+                  Delete Borehole
                 </button>
               </div>
             </div>
@@ -480,10 +485,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
 };
 
-const pendingWorkText = (pendingCount: number, heldForSubscription?: boolean) =>
+const pendingWorkText = (pendingCount: number, heldForSubscription?: boolean, noUploadButton?: boolean) =>
   heldForSubscription
     ? `${pendingCount} record(s) are kept on this phone until the subscription is renewed.`
-    : `${pendingCount} record(s) still uploading. Wait, or tap the sync badge.`;
+    : noUploadButton
+      ? `${pendingCount} record(s) are not uploaded yet. Keep the app open: they are uploaded by themselves when there is signal.`
+      : `${pendingCount} record(s) still uploading. Wait, or tap the upload button at the top of the screen.`;
 
 /**
  * Ask before signing out over records that cannot be uploaded (RF-231): how
@@ -510,19 +517,21 @@ export const SignOutRow: React.FC<{
   pendingCount: number;
   parkedCount: number;
   heldForSubscription?: boolean;
+  /** The screen has no header, so no upload button to point at. */
+  noUploadButton?: boolean;
   /** A rejection is shown in the open question (see `ConfirmDialog`). */
   onExport?: () => void | Promise<void>;
   onSignOut: () => void;
-}> = ({ pendingCount, parkedCount, heldForSubscription, onExport, onSignOut }) => (
+}> = ({ pendingCount, parkedCount, heldForSubscription, noUploadButton, onExport, onSignOut }) => (
   <div className="flex justify-between items-center gap-2 text-left">
     <div>
       <div className="text-xs font-black uppercase text-rose-700 dark:text-rose-300">Sign Out / Switch Driller</div>
       <div className="text-[11px] opacity-70">
         {pendingCount > 0
-          ? pendingWorkText(pendingCount, heldForSubscription)
+          ? pendingWorkText(pendingCount, heldForSubscription, noUploadButton)
           : parkedCount > 0
             ? `${parkedCount} record(s) could not be uploaded and will be discarded.`
-            : 'Unlinks this phone and clears its records. They stay on the server.'}
+            : 'Signs you out and clears the records from this phone. They stay on the server.'}
       </div>
     </div>
     <button

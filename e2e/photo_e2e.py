@@ -73,7 +73,7 @@ with sync_playwright() as p:
 
     page.fill('input[type="email"]', _target.DRILLER1)
     page.fill('input[type="password"]', _target.PASSWORD)
-    page.get_by_role('button', name='Link this device').click()
+    page.get_by_role('button', name='Sign in', exact=True).click()
     page.wait_for_timeout(4000)
 
     # a real (non-demo) borehole so the event has a syncable parent
@@ -129,7 +129,7 @@ with sync_playwright() as p:
     # --- sync ---------------------------------------------------------------
     # The worker drains on its own after each write, so nudge it only if there
     # is still work pending, then wait for the queue to clear.
-    btn = page.locator('button[title*="sync"], button[title*="synchron"]').first
+    btn = page.locator('button[title*="upload"]').first
     if btn.count() and btn.is_enabled():
         btn.click()
     drained = False
@@ -142,7 +142,7 @@ with sync_playwright() as p:
 
     final = page.evaluate("""() => ({
       queue: JSON.parse(localStorage.getItem('wwdm_outbox')||'[]').length,
-      err: (document.body.innerText.match(/Could not upload[^\\n]*/)||[''])[0],
+      err: (document.body.innerText.match(/(Could not upload|The upload did not finish|There is no connection)[^\\n]*/)||[''])[0],
     })""")
     page.screenshot(path=f'{OUT}/e2e-photo-synced.png')
     check('queue drained after sync', final['queue'] == 0,

@@ -50,21 +50,21 @@ test('the note of an office-deleted record says who, when and why', () => {
   assert.ok(said.endsWith('Reason: Logged twice'), said);
 });
 
-test('a deleter whose profile name is empty or blank is called "a Super Administrator", never left out', () => {
+test('a deleter whose profile name is empty or blank is called "a Records Manager", never left out', () => {
   for (const name of ['', ' ', ' \t\n ', ' ']) {
     const said = text(deleted, named(name));
-    assert.ok(said.startsWith('Deleted by a Super Administrator ·'), `${JSON.stringify(name)}: ${said}`);
+    assert.ok(said.startsWith('Deleted by a Records Manager ·'), `${JSON.stringify(name)}: ${said}`);
   }
 });
 
-test('a deleter whose profile is not readable, has no name, or whose account is gone is called "a Super Administrator"', () => {
+test('a deleter whose profile is not readable, has no name, or whose account is gone is called "a Records Manager"', () => {
   for (const said of [
     text(deleted),
     text(deleted, named(null)),
     text(deleted, named(undefined)),
     text({ ...deleted, deletedBy: null }, named('Sara Super')),
   ]) {
-    assert.ok(said.startsWith('Deleted by a Super Administrator ·'), said);
+    assert.ok(said.startsWith('Deleted by a Records Manager ·'), said);
     assert.ok(said.endsWith('Reason: Logged twice'), said);
   }
 });

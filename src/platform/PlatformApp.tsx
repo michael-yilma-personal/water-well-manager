@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AuditEntry, DeletedOrganization, Organization, Plan, PlatformApi, PlatformMember } from './api';
 import { ChangePassword, ForgotPassword } from '../saas/PasswordForms';
 import { askConfirm } from '../saas/confirm';
+import { describeAction, describeDetails, describeTarget } from './describe';
 
 /**
  * The platform administrator's console: organizations, their first
@@ -13,6 +14,13 @@ import { askConfirm } from '../saas/confirm';
 
 type User = { id: string; email?: string };
 type Person = { email: string; name: string; password: string };
+/** The application's own words; nothing here knows what it is. */
+export type AppWords = {
+  /** The right on top of the administrator role: its name, and what its holder can do ("the person can …"). */
+  adminRight: { name: string; allows: string };
+  /** What the history calls the application's own actions, by action. */
+  actions: Record<string, string>;
+};
 type Run = (work: () => Promise<unknown>, done: string) => Promise<void>;
 
 const field = 'p-2 rounded-lg border border-line bg-surface text-sm font-bold focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30';
@@ -30,12 +38,12 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
 const endOfDay = (date: string) => `${date}T23:59:59Z`;
 // What org_access() allows now: an active subscription past its end date is no longer full.
-const ACCESS: Record<string, string> = { full: 'Full', read_only: 'Read-only', none: 'No access' };
+const ACCESS: Record<string, string> = { full: 'Full', read_only: 'View only', none: 'No access' };
 const access = (a: string) => ACCESS[a] ?? a;
 
 const ACTIONS = [
   ['start_trial', 'Start trial'], ['activate', 'Activate'], ['extend', 'Extend'], ['change_plan', 'Change plan'],
-  ['override', 'Override the user limit'], ['suspend', 'Suspend'], ['reactivate', 'Reactivate'], ['cancel', 'Cancel'],
+  ['override', 'Set a custom user limit'], ['suspend', 'Suspend'], ['reactivate', 'Reactivate'], ['cancel', 'Cancel subscription'],
 ];
 const MAX_REASON = 500;
 const NO_PERSON: Person = { email: '', name: '', password: '' };
@@ -52,7 +60,10 @@ function Table({ head, rows, empty }: { head: string[]; rows: React.ReactNode[][
             <tr key={i}>{cells.map((c, j) => <td key={j} className="p-3 align-top">{c}</td>)}</tr>
           ))}
           {!rows?.length && (
-            <tr><td colSpan={head.length} className="p-6 text-center text-muted">{rows ? empty : 'Loading…'}</td></tr>
+            <tr><td colSpan={head.length} className="p-6 text-center text-muted">
+              {/* On a phone the table is wider than the screen: the text stays in view. */}
+              <div className="sticky left-6 max-w-[calc(100vw-6rem)] md:static md:max-w-none">{rows ? empty : 'Loading…'}</div>
+            </td></tr>
           )}
         </tbody>
       </table>
@@ -79,7 +90,7 @@ function PersonFields({ role, value, onChange }: { role: string; value: Person; 
   );
 }
 
-function Audit({ api, orgId, names }: { api: PlatformApi; orgId?: string; names: Record<string, string> }) {
+function Audit({ api, app, orgId, names }: { api: PlatformApi; app: AppWords; orgId?: string; names: Record<string, string> }) {
   const [rows, setRows] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -88,21 +99,24 @@ function Audit({ api, orgId, names }: { api: PlatformApi; orgId?: string; names:
     return () => { stale = true; };
   }, [api, orgId]);
   const name = (id: string | null) => (id ? names[id] ?? id : '—');
+  // Ids of people this page can name are shown as their email.
+  const named = (text: string) => text.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, name);
   return (
     <section className="flex flex-col gap-2">
-      <h2 className={heading}>Audit history</h2>
+      <h2 className={heading}>Activity history</h2>
       {error ? <div className={errorBox}>{error}</div> : (
         <Table
-          head={['Time', 'Actor', ...(orgId ? [] : ['Organization']), 'Action', 'Details']}
+          head={['Time', 'Done by', ...(orgId ? [] : ['Company']), 'Action', 'Details']}
           empty="Nothing recorded yet."
           rows={rows && rows.map((a) => [
             <span className="whitespace-nowrap text-xs">{new Date(a.at).toLocaleString()}</span>,
             <span className="text-xs">{a.actorEmail ?? name(a.actorId)}</span>,
             ...(orgId ? [] : [<span className="text-xs">{a.orgName ?? name(a.orgId)}</span>]),
-            <span className="whitespace-nowrap font-bold">{a.action}</span>,
-            <span className="type-data text-xs break-all text-fg">
-              {a.target ? `${a.targetEmail ?? name(a.target)} ` : ''}{a.details == null ? '' : JSON.stringify(a.details)}
-            </span>,
+            <span className="whitespace-nowrap font-bold">{describeAction(a.action, app.actions)}</span>,
+            <div className="text-xs min-w-48 whitespace-pre-line wrap-anywhere text-fg">
+              {a.target && <div>{a.targetEmail ?? named(describeTarget(a.target))}</div>}
+              {named(describeDetails(a.details))}
+            </div>,
           ])}
         />
       )}
@@ -150,7 +164,7 @@ function CreateForm({ api, plans, onCreated }: {
 
   return (
     <form onSubmit={submit} className={card}>
-      <h2 className={`${heading} w-full`}>New organization</h2>
+      <h2 className={`${heading} w-full`}>New company</h2>
       <label className={label}>Company name
         <input required value={name} onChange={(e) => setName(e.target.value)} className={field} />
       </label>
@@ -259,8 +273,8 @@ function DeleteDialog({ api, org, onClose, onDeleted }: {
   );
 }
 
-function OrgPage({ api, org, plans, me, version, busy, run, canDelete, onDeleted }: {
-  api: PlatformApi; org: Organization; plans: Plan[]; me: User; version: number; busy: boolean; run: Run;
+function OrgPage({ api, app, org, plans, me, version, busy, run, canDelete, onDeleted }: {
+  api: PlatformApi; app: AppWords; org: Organization; plans: Plan[]; me: User; version: number; busy: boolean; run: Run;
   canDelete: boolean; onDeleted: () => void;
 }) {
   const [deleting, setDeleting] = useState(false);
@@ -300,7 +314,8 @@ function OrgPage({ api, org, plans, me, version, busy, run, canDelete, onDeleted
     if (note !== (org.notes ?? '')) args.notes = note;
     if (action === 'suspend' || action === 'cancel') {
       const what = action === 'suspend' ? 'Suspend' : 'Cancel the subscription of';
-      if (!(await askConfirm(`${what} ${org.name}? Its members lose access until it is reactivated.`))) return;
+      if (!(await askConfirm(`${what} ${org.name}? Its members lose access until it is reactivated.`,
+        { confirmLabel: actionLabel, cancelLabel: 'Go back' }))) return;
     }
     void run(() => api.updateSubscription(org.id, action, args), `${actionLabel}: done.`);
     // Nothing about the end date carries over to the next action.
@@ -317,13 +332,14 @@ function OrgPage({ api, org, plans, me, version, busy, run, canDelete, onDeleted
     }, `${email} was added as the administrator.`);
   };
 
-  // The grant is named after the application's administrator role, which is configuration.
-  const superName = `Super ${api.adminRole}`;
+  // The grant's name and what it allows are the application's: configuration.
+  const { name: superName, allows } = app.adminRight;
+  const aboutSuper = `${superName} is a right on top of the ${api.adminRole} role: the person can ${allows}.`;
   const setSuper = async (m: PlatformMember, value: boolean) => {
     const who = m.name || m.email;
     const question = value
-      ? `Make ${who} a ${superName} of ${org.name}?\n\nThey will be able to delete and restore records from the office.`
-      : `Remove ${who} as a ${superName} of ${org.name}?\n\nThey keep their role, and can no longer delete or restore records.`;
+      ? `Make ${who} a ${superName} of ${org.name}?\n\n${aboutSuper}`
+      : `Remove ${who} as a ${superName} of ${org.name}?\n\nThey keep the ${api.adminRole} role, and can no longer ${allows}.`;
     if (!(await askConfirm(question))) return;
     void run(() => api.setSuperAdmin(org.id, m.id, value),
       value ? `${who} is now a ${superName}.` : `${who} is no longer a ${superName}.`);
@@ -349,7 +365,7 @@ function OrgPage({ api, org, plans, me, version, busy, run, canDelete, onDeleted
       <section className="flex flex-col gap-2">
         <h2 className={heading}>Subscription</h2>
         <Table
-          head={['Plan', 'Status', 'Access', 'Started', 'End date', 'Grace days', 'User limit override', 'Members', 'Note']}
+          head={['Plan', 'Status', 'Access', 'Started', 'End date', 'Extra days after the end date', 'Custom user limit', 'Members', 'Note']}
           empty=""
           rows={[[
             org.plan ?? '—', org.status ?? 'No subscription', access(org.access), day(org.startsAt), day(org.endsAt),
@@ -400,9 +416,12 @@ function OrgPage({ api, org, plans, me, version, busy, run, canDelete, onDeleted
             rows={members && members.map((m) => [m.name || '—', m.email, m.role, m.status, superCell(m)])}
           />
         )}
+        <p className="text-xs text-muted">
+          {aboutSuper} Only an active {api.adminRole} can have it.
+        </p>
         {members && !hasAdmin && (
           <form onSubmit={addPerson} className={card}>
-            <h3 className={`${heading} w-full`}>This organization has no active administrator</h3>
+            <h3 className={`${heading} w-full`}>This company has no active administrator</h3>
             <PersonFields role={api.adminRole} value={person} onChange={setPerson} />
             <button type="submit" disabled={busy} className={primary}>Add administrator</button>
           </form>
@@ -419,7 +438,7 @@ function OrgPage({ api, org, plans, me, version, busy, run, canDelete, onDeleted
       )}
       {deleting && <DeleteDialog api={api} org={org} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
 
-      <Audit key={version} api={api} orgId={org.id} names={names} />
+      <Audit key={version} api={api} app={app} orgId={org.id} names={names} />
     </>
   );
 }
@@ -432,7 +451,7 @@ const listDeleted = (api: PlatformApi): Promise<DeletedOrganization[]> =>
     throw e;
   });
 
-function Console({ api, me }: { api: PlatformApi; me: User }) {
+function Console({ api, app, me }: { api: PlatformApi; app: AppWords; me: User }) {
   // Every organization, the deleted ones included.
   const [orgs, setOrgs] = useState<Organization[] | null>(null);
   const [deleted, setDeleted] = useState<DeletedOrganization[]>([]);
@@ -492,7 +511,7 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
     <div className="p-6 flex flex-col gap-6">
       {open && (
         <div className="flex items-center gap-4">
-          <button onClick={() => go(null)} className={plain}>← All organizations</button>
+          <button onClick={() => go(null)} className={plain}>← All companies</button>
           <h1 className="text-lg font-bold">{open.name}</h1>
         </div>
       )}
@@ -501,7 +520,7 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
         <div className="p-3 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-sm font-bold">{notice}</div>
       )}
       {open ? (
-        <OrgPage key={open.id} api={api} org={open} plans={plans} me={me} version={version} busy={busy} run={run}
+        <OrgPage key={open.id} api={api} app={app} org={open} plans={plans} me={me} version={version} busy={busy} run={run}
                  canDelete={superLevel}
                  onDeleted={() => { go(null); setNotice(`${open.name} was deleted.`); void reload(); }} />
       ) : (
@@ -512,10 +531,10 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
             onCreated={(id, n, e) => { setOpenId(id); setNotice(n); setError(e); void reload(); }}
           />
           <section className="flex flex-col gap-2">
-            <h2 className={heading}>Organizations</h2>
+            <h2 className={heading}>Companies</h2>
             <Table
               head={['Name', 'Plan', 'Status', 'Access', 'End date', 'Members']}
-              empty="No organizations yet."
+              empty="No companies yet. Fill in “New company” above and click Create."
               rows={live && live.map((o) => [
                 <button onClick={() => go(o.id)} className="font-bold underline text-left">{o.name}</button>,
                 o.plan ?? '—', o.status ?? 'No subscription', access(o.access), day(o.endsAt), o.members,
@@ -524,7 +543,7 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
           </section>
           {deleted.length > 0 && (
             <section className="flex flex-col gap-2">
-              <h2 className={heading}>Deleted organizations</h2>
+              <h2 className={heading}>Deleted companies</h2>
               <Table
                 head={['Name', 'Deleted', 'By', 'Reason', ...(superLevel ? ['Restore'] : [])]}
                 empty=""
@@ -540,7 +559,7 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
               />
             </section>
           )}
-          <Audit key={version} api={api} names={names} />
+          <Audit key={version} api={api} app={app} names={names} />
         </>
       )}
     </div>
@@ -553,7 +572,7 @@ function SignIn({ client, title, logo, onIn }: {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(client ? null : 'No backend is configured for this build.');
+  const [error, setError] = useState<string | null>(client ? null : 'This copy of the app is not connected to a server, so you cannot sign in.');
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -571,9 +590,9 @@ function SignIn({ client, title, logo, onIn }: {
       <form onSubmit={submit} className="w-full max-w-sm flex flex-col gap-3">
         <h1 className="text-2xl font-bold tracking-tight">{logo ?? title}</h1>
         <p className="text-sm text-muted font-semibold mb-3">Platform administrator sign-in.</p>
-        <input type="email" required placeholder="Email" autoComplete="username" value={email}
+        <input type="email" required aria-label="Email" placeholder="Email" autoComplete="username" value={email}
                onChange={(e) => setEmail(e.target.value)} className="p-3 rounded-lg border border-line bg-surface shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 font-bold" />
-        <input type="password" required placeholder="Password" autoComplete="current-password" value={password}
+        <input type="password" required aria-label="Password" placeholder="Password" autoComplete="current-password" value={password}
                onChange={(e) => setPassword(e.target.value)} className="p-3 rounded-lg border border-line bg-surface shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 font-bold" />
         {error && <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 rounded-lg p-2">{error}</p>}
         <button type="submit" disabled={busy} className={`mt-1 py-3 ${primary}`}>{busy ? 'Signing in…' : 'Sign in'}</button>
@@ -584,8 +603,8 @@ function SignIn({ client, title, logo, onIn }: {
 }
 
 /** `logo`, when given, stands for the title on the sign-in screen and the top bar (drawn in white there). */
-export default function PlatformApp({ api, client, title, logo }: {
-  api: PlatformApi; client: SupabaseClient | null; title: string; logo?: React.ReactNode;
+export default function PlatformApp({ api, app, client, title, logo }: {
+  api: PlatformApi; app: AppWords; client: SupabaseClient | null; title: string; logo?: React.ReactNode;
 }) {
   // undefined: not known yet.
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -635,7 +654,7 @@ export default function PlatformApp({ api, client, title, logo }: {
         )}
       </header>
       {user && passwordOpen && <div className="p-6 max-w-sm"><ChangePassword client={client} /></div>}
-      {user && admin === true ? <Console key={user.id} api={api} me={user} /> : (
+      {user && admin === true ? <Console key={user.id} api={api} app={app} me={user} /> : (
         <div className="p-6 flex flex-col gap-3">
           {admin === undefined && <p className="text-muted">Checking…</p>}
           {admin === false && !error && <p className="font-bold">This account is not a platform administrator.</p>}

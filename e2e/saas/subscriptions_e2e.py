@@ -177,7 +177,7 @@ def read_again(ctx, page, s_well):
                lambda: None, 75)
     comes_back(ctx, page, s_well, ('active', -30), EXPIRED, 'expired then renewed, the sync badge is pressed',
                lambda: page.locator('header button').filter(
-                   has_text=re.compile(r'Pending|Offline|Not Sent')).first.click(), 20)
+                   has_text=re.compile(r'waiting|not uploaded')).first.click(), 20)
     comes_back(ctx, page, s_well, ('active', -30), EXPIRED, 'expired then renewed, the timer alone',
                lambda: None, 75)
 
@@ -231,7 +231,7 @@ def browser(s_well):
         page.fill('input[placeholder*="BH-2026-08"]', f'TISO {fx.run} lapse well')
         page.fill('input[placeholder*="Rift Valley"]', 'subscriptions e2e')
         _forms.fill_new_borehole(page)
-        page.get_by_text('CREATE BOREHOLE SITE').click()
+        page.get_by_role('button', name='Create borehole', exact=True).click()
         page.get_by_text('START PIPE', exact=True).click()
         page.wait_for_timeout(700)
         page.get_by_text('END PIPE', exact=True).click()
@@ -247,7 +247,7 @@ def browser(s_well):
         pipes = [o['entityId'] for o in queue if o['entity'] == 'pipeRecord']
         m.made.extend(pipes + [well] if well else pipes)
         check('expired: a new borehole and its pipe both stay queued, neither parked, neither on the server (RF-149)',
-              noticed and not parked and well and len(pipes) == 1 and 'Not Sent' not in page.inner_text('body')
+              noticed and not parked and well and len(pipes) == 1 and 'not uploaded' not in page.inner_text('body')
               and any(o['entity'] == 'borehole' and o['entityId'] == well for o in queue)
               and not fx.record_state(pipes + [well]),
               m.short([(o['entity'], o.get('parked'), o.get('lastError')) for o in queue], 300))

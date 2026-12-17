@@ -1,4 +1,5 @@
 import type { DrillingEvent, PipeRecord } from '../types';
+import { finiteNumber } from './untyped';
 
 /**
  * One definition of a water strike, used by every screen and report.
@@ -30,6 +31,16 @@ function pipeOfEvent(sortedPipes: PipeRecord[], timestamp: string): PipeRecord |
   return last;
 }
 
+/** The flow and the water level of a strike, each only when it was saved as a number. */
+function measured(flow: unknown, level: unknown): Pick<WaterStrike, 'flowRateLpm' | 'staticWaterLevel'> {
+  const flowRateLpm = finiteNumber(flow);
+  const staticWaterLevel = finiteNumber(level);
+  return {
+    ...(flowRateLpm !== undefined ? { flowRateLpm } : {}),
+    ...(staticWaterLevel !== undefined ? { staticWaterLevel } : {}),
+  };
+}
+
 /** Every water strike of a borehole, shallowest first. Inputs are not modified. */
 export function listWaterStrikes(pipes: PipeRecord[], events: DrillingEvent[]): WaterStrike[] {
   const sortedPipes = [...pipes].sort((a, b) => a.pipeNumber - b.pipeNumber);
@@ -39,9 +50,8 @@ export function listWaterStrikes(pipes: PipeRecord[], events: DrillingEvent[]): 
     if (!p.waterStrike) continue;
     const d = p.waterStrikeDetails;
     strikes.push({
-      depth: d?.depth ?? p.endDepth,
-      ...(d?.flowRateLpm !== undefined ? { flowRateLpm: d.flowRateLpm } : {}),
-      ...(d?.staticWaterLevel !== undefined ? { staticWaterLevel: d.staticWaterLevel } : {}),
+      depth: finiteNumber(d?.depth) ?? p.endDepth,
+      ...measured(d?.flowRateLpm, d?.staticWaterLevel),
       timestamp: p.endTime,
       pipeId: p.id,
       source: 'pipe',
@@ -53,9 +63,8 @@ export function listWaterStrikes(pipes: PipeRecord[], events: DrillingEvent[]): 
     const owner = pipeOfEvent(sortedPipes, e.timestamp);
     if (owner?.waterStrike) continue; // the same strike; the pipe's details win
     strikes.push({
-      depth: e.details.waterStrikeDepth ?? e.depthAtEvent,
-      ...(e.details.waterStrikeLpm !== undefined ? { flowRateLpm: e.details.waterStrikeLpm } : {}),
-      ...(e.details.staticWaterLevel !== undefined ? { staticWaterLevel: e.details.staticWaterLevel } : {}),
+      depth: finiteNumber(e.details.waterStrikeDepth) ?? e.depthAtEvent,
+      ...measured(e.details.waterStrikeLpm, e.details.staticWaterLevel),
       timestamp: e.timestamp,
       ...(owner ? { pipeId: owner.id } : {}),
       source: 'event',

@@ -148,8 +148,8 @@ export function unsentOfProject(uploads: readonly OutboxItem[]): UnsentOfProject
 }
 
 /**
- * The question asked before Delete Current Project. With records of the
- * project not yet uploaded it says how many will never reach the office
+ * The question asked before Delete this borehole. With records of the
+ * borehole not yet uploaded it says how many will never reach the office
  * (RF-244): the delete discards their queued uploads. When only the project's
  * own details or photos are waiting it says that, without a number (RF-255).
  * A plain number is a count of records.
@@ -158,18 +158,18 @@ export function deleteProjectQuestion(name: string, unsent: number | UnsentOfPro
   const u = typeof unsent === 'number' ? { records: unsent, details: false, photos: false } : unsent;
   let lost = '';
   if (u.records > 0) {
-    lost = ` ${u.records} record(s) of this project have not been uploaded and will never reach the office.`;
+    lost = ` ${u.records} record(s) of this borehole have not been uploaded and will never reach the office.`;
   } else if (u.details && u.photos) {
-    lost = ' Changes to this project and photos that have not been uploaded will never reach the office.';
+    lost = ' Changes to this borehole and photos that have not been uploaded will never reach the office.';
   } else if (u.details) {
-    lost = ' Changes to this project that have not been uploaded will never reach the office.';
+    lost = ' Changes to this borehole that have not been uploaded will never reach the office.';
   } else if (u.photos) {
-    lost = ' Photos of this project that have not been uploaded will never reach the office.';
+    lost = ' Photos of this borehole that have not been uploaded will never reach the office.';
   }
   return (
-    `Delete the current project “${name}” and all of its records?` +
+    `Delete the borehole “${name}” and all of its records from this phone?` +
     lost +
-    ' This cannot be undone.'
+    ' Records already uploaded stay in the office. This cannot be undone.'
   );
 }
 
@@ -212,6 +212,8 @@ const STORAGE_KEYS = {
   PULL_WATERMARK: 'wwdm_pull_watermark',
   // Set once the light default has been applied (RF-185); never cleared.
   LIGHT_DEFAULT_APPLIED: 'wwdm_light_default_applied',
+  // The currency last saved with a fuel cost, offered for the next one (W-2).
+  FUEL_CURRENCY: 'wwdm_fuel_currency',
 };
 
 export const SAMPLE_USERS: User[] = [
@@ -569,6 +571,15 @@ export class DrillingStorage {
 
   static saveSettings(settings: AppSettings): void {
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+  }
+
+  /** The currency last saved with a fuel cost on this phone; '' when there is none. */
+  static getFuelCurrency(): string {
+    return localStorage.getItem(STORAGE_KEYS.FUEL_CURRENCY) ?? '';
+  }
+
+  static saveFuelCurrency(code: string): void {
+    localStorage.setItem(STORAGE_KEYS.FUEL_CURRENCY, code);
   }
 
   static getUsers(): User[] {
@@ -1047,8 +1058,8 @@ export class DrillingStorage {
    * wrong person - and one still sitting here when the records are cleared is
    * gone for good.
    *
-   * Settings stay. Screen brightness and field beeps belong to the handset, not
-   * to whoever is holding it.
+   * Settings stay. Screen brightness, field beeps and the currency last used
+   * belong to the handset, not to whoever is holding it.
    */
   static clearForAccountSwitch(): void {
     // Parked work cannot be uploaded by this account and must not follow the

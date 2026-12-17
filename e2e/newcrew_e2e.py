@@ -30,9 +30,9 @@ try:
         page.goto(_target.start_app(), wait_until='networkidle'); page.wait_for_timeout(2000)
         page.fill('input[type="email"]',_target.DRILLER2)
         page.fill('input[type="password"]',_target.PASSWORD)
-        page.get_by_role('button', name='Link this device').click(); page.wait_for_timeout(6000)
+        page.get_by_role('button', name='Sign in', exact=True).click(); page.wait_for_timeout(6000)
         check('new crew sees an empty-state prompt, not a crash',
-              'No borehole on this device yet' in page.inner_text('body'))
+              'No borehole on this phone yet' in page.inner_text('body'))
 
         page.get_by_role('button', name='Create a borehole').click(); page.wait_for_timeout(2000)
         check('create-borehole modal opens', page.locator('.fixed.inset-0').count() > 0)
@@ -43,7 +43,7 @@ try:
         # The measurements start empty and are required (RF-206): type them.
         _forms.fill_new_borehole(page, rig=None)
         page.screenshot(path=f'{OUT}/newcrew-form.png')
-        btn=[t for t in ['CREATE BOREHOLE','SAVE','CREATE'] if page.get_by_text(t).count()]
+        btn=[t for t in ['Create borehole','SAVE','CREATE'] if page.get_by_text(t).count()]
         if btn: page.get_by_text(btn[0]).first.click()
         page.wait_for_timeout(3000)
         check('rig UI appears after creating the first borehole',

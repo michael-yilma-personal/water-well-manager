@@ -54,7 +54,7 @@ try:
 
         page.fill('input[type="email"]', DRILLER[0])
         page.fill('input[type="password"]', DRILLER[1])
-        page.get_by_role('button', name='Link this device').click()
+        page.get_by_role('button', name='Sign in', exact=True).click()
         page.wait_for_timeout(7000)
 
         identity = page.evaluate("""() => {

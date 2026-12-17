@@ -61,7 +61,7 @@ with sync_playwright() as p:
     # --- driller links the device and opens a real borehole
     field.goto(APP, wait_until='networkidle'); field.wait_for_timeout(2000)
     field.fill('input[type="email"]', DRILLER[0]); field.fill('input[type="password"]', DRILLER[1])
-    field.get_by_role('button', name='Link this device').click(); field.wait_for_timeout(7000)
+    field.get_by_role('button', name='Sign in', exact=True).click(); field.wait_for_timeout(7000)
     bh_id = field.evaluate("""(name) => {
       const bh = { id: crypto.randomUUID(), name, project:'Pause test', client:'C',
         rigName:'Rig #1', targetDepth:100, currentDepth:0, defaultPipeLength:4.55,

@@ -110,7 +110,7 @@ export function createSupabaseTransport(deps: TransportDeps): OutboxTransport {
   return async (item: OutboxItem): Promise<void> => {
     const client = deps.getClient();
     if (!client) {
-      throw new Error('Supabase is not configured on this build');
+      throw new Error('This copy of the app is not connected to a server (not configured)');
     }
 
     const userId = await deps.getUserId();

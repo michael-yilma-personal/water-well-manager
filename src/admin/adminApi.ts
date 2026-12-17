@@ -15,6 +15,7 @@ import {
 import type { Borehole, DrillingEvent, PipeRecord } from '../types';
 import { correctionRowFor, type PipeCorrection } from '../services/pipeCorrection';
 import type { OfficeRecordKind } from '../services/officeDelete';
+import { finiteNumber } from '../utils/untyped';
 
 /**
  * Queries for the office dashboard: reads, plus corrections to a saved pipe.
@@ -30,7 +31,7 @@ import type { OfficeRecordKind } from '../services/officeDelete';
 
 function client() {
   const c = getSupabase();
-  if (!c) throw new Error('This build is not connected to a Supabase project');
+  if (!c) throw new Error('This copy of the app is not connected to a server, so no records can be shown.');
   return c;
 }
 
@@ -84,7 +85,7 @@ async function fetchMeasuredDepths(orgId: string): Promise<Map<string, number>> 
       b.id as string,
       measuredDepth(
         (b.pipes as Pick<PipeRecordRow, 'end_depth' | 'deleted_at'>[]).map((p) => ({
-          endDepth: p.end_depth ?? 0,
+          endDepth: finiteNumber(p.end_depth) ?? 0,
           deletedAt: p.deleted_at ?? null,
         }))
       ),
@@ -118,7 +119,7 @@ export async function fetchBoreholes(orgId: string): Promise<AdminBorehole[]> {
 
 export interface AdminPipeRecord extends PipeRecord {
   deletedAt: string | null;
-  /** The Super Administrator who deleted it from the office. */
+  /** The Records Manager who deleted it from the office. */
   deletedBy: string | null;
   /** Set on a record deleted from the office, and only there. */
   deleteReason: string | null;
@@ -230,7 +231,7 @@ export async function fetchOngoingPauses(orgId: string): Promise<Map<string, Adm
 }
 
 /**
- * Whether the signed-in person is a Super Administrator of the organization:
+ * Whether the signed-in person is a Records Manager of the organization:
  * an active Administrator the platform administrator has given the grant.
  * Only `true` is a yes.
  */
@@ -240,7 +241,7 @@ export async function fetchIsSuperAdmin(orgId: string): Promise<boolean> {
   return data === true;
 }
 
-/** The members of the organization who are Super Administrators. An Administrator may read them. */
+/** The members of the organization who are Records Managers. An Administrator may read them. */
 export async function fetchSuperAdminIds(orgId: string): Promise<Set<string>> {
   const { data, error } = await client().from('super_admins').select('user_id').eq('org_id', orgId);
   if (error) throw new Error(error.message);
@@ -248,8 +249,23 @@ export async function fetchSuperAdminIds(orgId: string): Promise<Set<string>> {
 }
 
 /**
+ * A refusal of the two office functions, in the words of the dashboard where
+ * those of the database differ. A request sent after the session has ended is
+ * refused with the same code as one without the right.
+ */
+async function officeRefusal(error: { code?: string; message: string }): Promise<Error> {
+  if (error.code !== '42501') return new Error(error.message);
+  const { data } = await client().auth.getSession();
+  return new Error(
+    data.session
+      ? 'Only a Records Manager can delete or restore a record.'
+      : 'You are no longer signed in. Reload the page and sign in again.'
+  );
+}
+
+/**
  * Delete a pipe record or an event from the office: a soft delete with a
- * reason, for Super Administrators. The database decides and records who; a
+ * reason, for Records Managers. The database decides and records who; a
  * refusal rejects with its sentence.
  */
 export async function deleteRecordFromOffice(
@@ -262,13 +278,13 @@ export async function deleteRecordFromOffice(
     p_id: id,
     p_reason: reason.trim(),
   });
-  if (error) throw new Error(error.message);
+  if (error) throw await officeRefusal(error);
 }
 
 /** Bring back a record that was deleted from the office. */
 export async function restoreRecordFromOffice(kind: OfficeRecordKind, id: string): Promise<void> {
   const { error } = await client().rpc('office_restore_record', { p_kind: kind, p_id: id });
-  if (error) throw new Error(error.message);
+  if (error) throw await officeRefusal(error);
 }
 
 export interface Profile {

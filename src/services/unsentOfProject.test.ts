@@ -171,15 +171,15 @@ test('RF-255: counted from what unsentUploadsOfProject returns, another project\
 
 // --- the question ------------------------------------------------------------------------------------
 
-const AS_BEFORE = (name: string) => `Delete the current project “${name}” and all of its records? This cannot be undone.`;
+const PLAIN = (name: string) => `Delete the borehole “${name}” and all of its records from this phone? Records already uploaded stay in the office. This cannot be undone.`;
 const WITH = (name: string, lost: string) =>
-  `Delete the current project “${name}” and all of its records? ${lost} This cannot be undone.`;
-const DETAILS_AND_PHOTOS = 'Changes to this project and photos that have not been uploaded will never reach the office.';
-const DETAILS = 'Changes to this project that have not been uploaded will never reach the office.';
-const PHOTOS = 'Photos of this project that have not been uploaded will never reach the office.';
+  `Delete the borehole “${name}” and all of its records from this phone? ${lost} Records already uploaded stay in the office. This cannot be undone.`;
+const DETAILS_AND_PHOTOS = 'Changes to this borehole and photos that have not been uploaded will never reach the office.';
+const DETAILS = 'Changes to this borehole that have not been uploaded will never reach the office.';
+const PHOTOS = 'Photos of this borehole that have not been uploaded will never reach the office.';
 
-test('RF-255: nothing unsent, given as an object, asks exactly the question as it was', () => {
-  assert.equal(deleteProjectQuestion('BH-01', NOTHING), AS_BEFORE('BH-01'));
+test('RF-255: nothing unsent, given as an object, asks the plain question', () => {
+  assert.equal(deleteProjectQuestion('BH-01', NOTHING), PLAIN('BH-01'));
 });
 
 test('RF-255: only the project\'s own details unsent: the details sentence, and no number', () => {
@@ -194,7 +194,7 @@ test('RF-255: only photos unsent: the photos sentence, and no number', () => {
   const q = deleteProjectQuestion('BH-01', { records: 0, details: false, photos: true });
   assert.equal(q, WITH('BH-01', PHOTOS));
   assert.doesNotMatch(q.replace('BH-01', ''), /\d/);
-  assert.doesNotMatch(q, /Changes to this project/);
+  assert.doesNotMatch(q, /Changes to this borehole/);
 });
 
 test('RF-255: details and photos unsent, no record: the sentence naming both, and no number', () => {
@@ -214,7 +214,7 @@ test('RF-255: with unsent records the question states their number, whatever els
       const q = deleteProjectQuestion('BH-01', { records, details, photos });
       assert.equal(
         q,
-        WITH('BH-01', `${records} record(s) of this project have not been uploaded and will never reach the office.`),
+        WITH('BH-01', `${records} record(s) of this borehole have not been uploaded and will never reach the office.`),
         `${records} ${details} ${photos}`
       );
     }
@@ -233,13 +233,13 @@ test('RF-255: a number and an object saying the same ask the same question', () 
 test('RF-255: a plain number is a number of records: it never produces the details or photos sentence', () => {
   for (const n of [0, 1, 4]) {
     const q = deleteProjectQuestion('BH-01', n);
-    assert.doesNotMatch(q, /Changes to this project|Photos of this project/);
+    assert.doesNotMatch(q, /Changes to this borehole|Photos of this borehole/);
   }
 });
 
 test('RF-255: a record count that is not a positive number is never printed, also in an object: the details and photos still are said', () => {
   for (const records of [-1, Number.NaN, Number.NEGATIVE_INFINITY]) {
-    assert.equal(deleteProjectQuestion('BH-01', { records, details: false, photos: false }), AS_BEFORE('BH-01'), String(records));
+    assert.equal(deleteProjectQuestion('BH-01', { records, details: false, photos: false }), PLAIN('BH-01'), String(records));
     assert.equal(
       deleteProjectQuestion('BH-01', { records, details: true, photos: false }),
       WITH('BH-01', DETAILS),
@@ -259,8 +259,8 @@ test('RF-255: every form of the question names the project, asks, and ends on "T
   ];
   for (const unsent of forms) {
     const q = deleteProjectQuestion('BH-KITUI-07', unsent);
-    assert.ok(q.startsWith('Delete the current project “BH-KITUI-07” and all of its records?'), q);
-    assert.ok(q.endsWith(' This cannot be undone.'), q);
+    assert.ok(q.startsWith('Delete the borehole “BH-KITUI-07” and all of its records from this phone?'), q);
+    assert.ok(q.endsWith(' Records already uploaded stay in the office. This cannot be undone.'), q);
     assert.doesNotMatch(q, /are safe|synced|will be uploaded|still uploading/i);
   }
 });
@@ -422,7 +422,7 @@ test('RF-255: one unsent pipe on an uploaded project is 1 record, although more 
   assert.equal(pipesQueued, 1, 'precondition: exactly one pipe is queued');
   assert.equal(operations(), getOutbox().pending().length, 'the operation count is the whole queue');
   assert.ok(
-    deleteProjectQuestion('BH-DEL-02', stated()).includes(' 1 record(s) of this project have not been uploaded'),
+    deleteProjectQuestion('BH-DEL-02', stated()).includes(' 1 record(s) of this borehole have not been uploaded'),
     deleteProjectQuestion('BH-DEL-02', stated())
   );
 });

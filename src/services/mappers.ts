@@ -23,6 +23,7 @@ import type {
   ShiftLog,
   WaterStrikeDetails,
 } from '../types';
+import { finiteNumber } from '../utils/untyped';
 
 export type BoreholeRow = {
   id: string;
@@ -117,6 +118,16 @@ export type ShiftLogRow = {
   deleted_at?: string | null;
 };
 
+/**
+ * A numeric column as the app reads it. Postgres `numeric` accepts NaN and
+ * Infinity, and the API returns those as strings: such a value is read as if
+ * the column were empty, so no screen or export meets a number it cannot
+ * print (RF-301). Reading only: what the app writes does not pass here.
+ */
+function num(value: unknown): number | undefined {
+  return finiteNumber(value);
+}
+
 /** Drop keys whose value is undefined so absent stays absent. */
 function omitUndefined<T extends object>(obj: T): T {
   return Object.fromEntries(
@@ -166,20 +177,20 @@ export function rowToBorehole(row: BoreholeRow): Borehole {
     project: row.project ?? '',
     client: row.client ?? '',
     rigName: row.rig_name ?? '',
-    targetDepth: row.target_depth ?? 0,
-    currentDepth: row.current_depth ?? 0,
-    defaultPipeLength: row.default_pipe_length ?? 0,
-    bitDiameter: row.bit_diameter ?? 0,
+    targetDepth: num(row.target_depth) ?? 0,
+    currentDepth: num(row.current_depth) ?? 0,
+    defaultPipeLength: num(row.default_pipe_length) ?? 0,
+    bitDiameter: num(row.bit_diameter) ?? 0,
     bitType: row.bit_type ?? '',
     gpsCoordinates: row.gps ?? { lat: 0, lng: 0 },
     status: (row.status ?? 'active') as Borehole['status'],
     createdAt: row.created_at ?? row.recorded_at,
     updatedAt: row.updated_at ?? row.recorded_at,
-    engineHoursStart: row.engine_hours_start ?? 0,
-    compressorHoursStart: row.compressor_hours_start ?? 0,
-    currentEngineHours: row.current_engine_hours ?? 0,
-    currentCompressorHours: row.current_compressor_hours ?? 0,
-    casingInstalledDepth: orUndefined(row.casing_installed_depth),
+    engineHoursStart: num(row.engine_hours_start) ?? 0,
+    compressorHoursStart: num(row.compressor_hours_start) ?? 0,
+    currentEngineHours: num(row.current_engine_hours) ?? 0,
+    currentCompressorHours: num(row.current_compressor_hours) ?? 0,
+    casingInstalledDepth: num(row.casing_installed_depth),
   }) as Borehole;
 }
 
@@ -224,22 +235,22 @@ export function rowToPipe(row: PipeRecordRow): PipeRecord {
     id: row.id,
     boreholeId: row.borehole_id,
     pipeNumber: row.pipe_number,
-    startDepth: row.start_depth ?? 0,
-    endDepth: row.end_depth ?? 0,
-    pipeLength: row.pipe_length ?? 0,
+    startDepth: num(row.start_depth) ?? 0,
+    endDepth: num(row.end_depth) ?? 0,
+    pipeLength: num(row.pipe_length) ?? 0,
     startTime: row.start_time ?? row.recorded_at,
     endTime: row.end_time ?? row.recorded_at,
-    durationSeconds: row.duration_seconds ?? 0,
-    pausedSeconds: orUndefined(row.paused_seconds),
+    durationSeconds: num(row.duration_seconds) ?? 0,
+    pausedSeconds: num(row.paused_seconds),
     pauses: orUndefined(row.pauses),
-    penetrationRate: row.penetration_rate ?? 0,
+    penetrationRate: num(row.penetration_rate) ?? 0,
     formation: row.formation ?? '',
     waterStrike: row.water_strike,
     waterStrikeDetails: orUndefined(row.water_strike_details),
-    airPressure: row.air_pressure ?? 0,
-    compressorPressure: row.compressor_pressure ?? 0,
+    airPressure: num(row.air_pressure) ?? 0,
+    compressorPressure: num(row.compressor_pressure) ?? 0,
     bitType: row.bit_type ?? '',
-    bitDiameter: row.bit_diameter ?? 0,
+    bitDiameter: num(row.bit_diameter) ?? 0,
     operator: row.operator ?? '',
     gpsCoordinates: row.gps ?? { lat: 0, lng: 0 },
     remarks: row.remarks ?? '',
@@ -279,10 +290,10 @@ export function rowToEvent(row: DrillingEventRow): DrillingEvent {
     type: (row.type ?? 'General Note') as EventType,
     title: row.title ?? '',
     timestamp: row.occurred_at ?? row.recorded_at,
-    durationMinutes: orUndefined(row.duration_minutes),
+    durationMinutes: num(row.duration_minutes),
     isNPT: row.is_npt,
     operator: row.operator ?? '',
-    depthAtEvent: row.depth_at_event ?? 0,
+    depthAtEvent: num(row.depth_at_event) ?? 0,
     details: row.details ?? {},
     synced: true,
   }) as DrillingEvent;
@@ -321,12 +332,12 @@ export function rowToShiftLog(row: ShiftLogRow): ShiftLog {
     shiftName: row.shift_name ?? '',
     drillerName: row.driller_name ?? '',
     supervisorName: row.supervisor_name ?? '',
-    startDepth: row.start_depth ?? 0,
-    endDepth: row.end_depth ?? 0,
-    metersDrilledToday: row.meters_drilled_today ?? 0,
-    productiveHours: row.productive_hours ?? 0,
-    nonProductiveHours: row.non_productive_hours ?? 0,
-    fuelUsedLiters: row.fuel_used_liters ?? 0,
+    startDepth: num(row.start_depth) ?? 0,
+    endDepth: num(row.end_depth) ?? 0,
+    metersDrilledToday: num(row.meters_drilled_today) ?? 0,
+    productiveHours: num(row.productive_hours) ?? 0,
+    nonProductiveHours: num(row.non_productive_hours) ?? 0,
+    fuelUsedLiters: num(row.fuel_used_liters) ?? 0,
     notes: row.notes ?? '',
   }) as ShiftLog;
 }

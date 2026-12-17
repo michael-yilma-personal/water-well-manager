@@ -8,6 +8,7 @@ import {
   FORMATION_OPTIONS,
   BIT_TYPE_OPTIONS,
   BIT_DIAMETER_OPTIONS,
+  DrillingStorage,
 } from '../../services/storage';
 import { preparePhoto } from '../../services/photos';
 import { queuePhotoUpload } from '../../services/photoQueue';
@@ -28,6 +29,7 @@ import { ModalShell } from '../../ui/ModalShell';
 import { FIELD } from '../../ui/field';
 import { useInvalidField } from '../../ui/invalidField';
 import { typedNumber, typedWholeNumber } from '../../utils/numberInput';
+import { CURRENCIES, fuelCostError } from '../../utils/currency';
 
 /** Downtime: these are the event types whose duration is counted as lost time. */
 const isDowntime = (type: EventType): boolean =>
@@ -62,6 +64,7 @@ export const EventModal: React.FC<EventModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [fuelLiters, setFuelLiters] = useState<string>('');
   const [fuelCost, setFuelCost] = useState<string>('');
+  const [fuelCurrency, setFuelCurrency] = useState<string>('');
   const [engineHours, setEngineHours] = useState<string>(
     String(borehole.currentEngineHours)
   );
@@ -105,6 +108,7 @@ export const EventModal: React.FC<EventModalProps> = ({
     setDurationMinutes('');
     setFuelLiters('');
     setFuelCost('');
+    setFuelCurrency(DrillingStorage.getFuelCurrency());
     setEngineHours(String(borehole.currentEngineHours));
     setCompressorHours(String(borehole.currentCompressorHours));
     setNewBitType(borehole.bitType || BIT_TYPE_OPTIONS[0]);
@@ -128,16 +132,16 @@ export const EventModal: React.FC<EventModalProps> = ({
           setTitle('Rig Diesel Refueling');
           break;
         case 'Maintenance':
-          setTitle('Preventative Rig Maintenance');
+          setTitle('Rig Maintenance');
           break;
         case 'Water Strike':
-          setTitle('Groundwater Aquifer Strike');
+          setTitle('Water Strike');
           break;
         case 'Change Formation':
-          setTitle('Geological Strata Change');
+          setTitle('Formation Change');
           break;
         case 'Take Photo':
-          setTitle('Field Site / Lithology Sample Photo');
+          setTitle('Site Photo');
           break;
         default:
           setTitle(eventType);
@@ -198,6 +202,9 @@ export const EventModal: React.FC<EventModalProps> = ({
     if (eventType === 'Refueling' && cost !== undefined && cost < 0) {
       return refuse('event-fuel-cost', 'The total cost cannot be negative.');
     }
+    const costError = eventType === 'Refueling' ? fuelCostError(cost, fuelCurrency) : null;
+    if (costError) return refuse('event-fuel-currency', costError);
+    const currency = eventType === 'Refueling' && cost !== undefined ? fuelCurrency : undefined;
     if (eventType === 'Water Strike' && invalid(strikeLpm)) {
       return refuse('event-strike-lpm', 'Enter the estimated discharge of the water strike.');
     }
@@ -216,6 +223,7 @@ export const EventModal: React.FC<EventModalProps> = ({
       details: {
         fuelLiters: eventType === 'Refueling' ? litres : undefined,
         fuelCost: eventType === 'Refueling' ? cost : undefined,
+        fuelCurrency: currency,
         engineHours:
           eventType === 'Refueling' ? typedNumber(engineHours) : undefined,
         compressorHours:
@@ -236,6 +244,7 @@ export const EventModal: React.FC<EventModalProps> = ({
       },
       synced: false,
     });
+    if (currency) DrillingStorage.saveFuelCurrency(currency);
     onClose();
   };
 
@@ -282,10 +291,10 @@ export const EventModal: React.FC<EventModalProps> = ({
             <div className="p-2 rounded-xl bg-surface border border-line">{getEventIcon()}</div>
             <div>
               <h2 className="text-lg sm:text-xl font-black leading-tight uppercase">
-                {eventType} OPERATION
+                {eventType}
               </h2>
               <p className="text-xs opacity-80 font-bold">
-                Logged at Depth: {borehole.currentDepth.toFixed(2)} m
+                Depth: {borehole.currentDepth.toFixed(2)} m
               </p>
             </div>
           </div>
@@ -303,7 +312,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <label htmlFor="event-title" className="block text-xs font-bold uppercase mb-1">
-                Event Title / Description
+                Event Title
               </label>
               <input
                 id="event-title"
@@ -315,7 +324,7 @@ export const EventModal: React.FC<EventModalProps> = ({
             </div>
             <div>
               <label htmlFor="event-duration" className="block text-xs font-bold uppercase mb-1">
-                Est. Duration (min){isDowntime(eventType) ? ' *' : ''}
+                Duration (min){isDowntime(eventType) ? ' *' : ''}
               </label>
               {/* step stays "any": with a step of 1 the browser blocks a decimal
                   with its own bubble and the form's message is never shown. */}
@@ -324,7 +333,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                 type="number"
                 step="any"
                 inputMode="numeric"
-                aria-label="Estimated duration (min)"
+                aria-label="Duration (min)"
                 aria-required={isDowntime(eventType)}
                 placeholder={isDowntime(eventType) ? 'e.g. 30' : 'Optional'}
                 value={durationMinutes}
@@ -341,10 +350,10 @@ export const EventModal: React.FC<EventModalProps> = ({
           {eventType === 'Refueling' && (
             <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/20 space-y-3">
               <div className="font-black text-sm uppercase text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                <Fuel className="w-4 h-4" /> Refueling Telemetry
+                <Fuel className="w-4 h-4" /> Refueling Details
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-2 gap-3 items-end">
+                <div className="col-span-2">
                   <label htmlFor="event-fuel-liters" className="block text-xs font-bold uppercase mb-1">
                     Diesel Added (Liters) *
                   </label>
@@ -366,7 +375,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                 </div>
                 <div>
                   <label htmlFor="event-fuel-cost" className="block text-xs font-bold uppercase mb-1">
-                    Total Cost (KES/USD)
+                    Total Cost
                   </label>
                   <input
                     {...invalidField.attrs('event-fuel-cost')}
@@ -374,7 +383,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     step="any"
                     inputMode="decimal"
                     aria-label="Total cost"
-                    placeholder="Optional, e.g. 32000"
+                    placeholder="Optional"
                     value={fuelCost}
                     onChange={(e) => {
                       setFuelCost(e.target.value);
@@ -382,6 +391,28 @@ export const EventModal: React.FC<EventModalProps> = ({
                     }}
                     className={`${FIELD} p-2.5`}
                   />
+                </div>
+                <div>
+                  <label htmlFor="event-fuel-currency" className="block text-xs font-bold uppercase mb-1">
+                    Currency
+                  </label>
+                  <select
+                    {...invalidField.attrs('event-fuel-currency')}
+                    aria-label="Currency"
+                    value={fuelCurrency}
+                    onChange={(e) => {
+                      setFuelCurrency(e.target.value);
+                      invalidField.touched('event-fuel-currency');
+                    }}
+                    className={`${FIELD} p-2.5`}
+                  >
+                    <option value="">Choose…</option>
+                    {CURRENCIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} – {c.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label htmlFor="event-engine-hours" className="block text-xs font-bold uppercase mb-1">
@@ -419,7 +450,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           {eventType === 'Bit Change' && (
             <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-50 dark:bg-amber-950/20 space-y-3">
               <div className="font-black text-sm uppercase text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-                <Wrench className="w-4 h-4" /> Drill Bit Replacement
+                <Wrench className="w-4 h-4" /> New Drill Bit
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -464,12 +495,12 @@ export const EventModal: React.FC<EventModalProps> = ({
           {eventType === 'Water Strike' && (
             <div className="p-4 rounded-xl border border-cyan-500/40 bg-cyan-50 dark:bg-cyan-950/20 space-y-3">
               <div className="font-black text-sm uppercase text-cyan-700 dark:text-cyan-400 flex items-center gap-1.5">
-                <Droplets className="w-4 h-4" /> Aquifer Struck Details
+                <Droplets className="w-4 h-4" /> Water Strike Details
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 items-end">
                 <div>
                   <label htmlFor="event-strike-lpm" className="block text-xs font-bold uppercase mb-1">
-                    Est. Discharge (L/min) *
+                    Estimated Discharge (L/min) *
                   </label>
                   <input
                     {...invalidField.attrs('event-strike-lpm')}
@@ -497,7 +528,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     step="any"
                     inputMode="decimal"
                     aria-label="Static water level (m)"
-                    placeholder="Optional, e.g. 22.0"
+                    placeholder="Optional"
                     value={staticWaterLevel}
                     onChange={(e) => setStaticWaterLevel(e.target.value)}
                     className={`${FIELD} p-2.5`}
@@ -511,10 +542,10 @@ export const EventModal: React.FC<EventModalProps> = ({
           {eventType === 'Change Formation' && (
             <div className="p-4 rounded-xl border border-blue-500/30 bg-blue-50 dark:bg-blue-950/20 space-y-3">
               <div className="font-black text-sm uppercase text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
-                <Layers className="w-4 h-4" /> New Geological Strata
+                <Layers className="w-4 h-4" /> New Formation
               </div>
               <select
-                aria-label="New geological strata"
+                aria-label="New formation"
                 value={newFormation}
                 onChange={(e) => setNewFormation(e.target.value)}
                 className={`${FIELD} p-3`}
@@ -532,11 +563,11 @@ export const EventModal: React.FC<EventModalProps> = ({
           <div className="p-4 rounded-xl border border-line space-y-3">
             <label className="flex items-center gap-1.5 text-xs font-bold uppercase">
               <Camera className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-              Attach Site Photo / Lithology Sample
+              Add a Site Photo
             </label>
             <div className="flex items-center gap-3">
               <label className="cursor-pointer py-2 px-4 rounded-lg bg-surface border border-line text-fg hover:border-brand-400 font-bold text-xs">
-                Upload / Capture Photo
+                Take or Choose a Photo
                 <input
                   type="file"
                   accept="image/*"
@@ -547,7 +578,7 @@ export const EventModal: React.FC<EventModalProps> = ({
               </label>
               {photoPreview && (
                 <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold">
-                  ✓ Photo Attached
+                  ✓ Photo added
                 </span>
               )}
             </div>
@@ -555,7 +586,7 @@ export const EventModal: React.FC<EventModalProps> = ({
               <div className="relative mt-2 rounded-lg overflow-hidden border border-line max-h-48">
                 <img
                   src={photoPreview}
-                  alt="Site sample"
+                  alt="Site photo"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute bottom-0 inset-x-0 bg-black/70 p-1.5 text-[10px] text-white type-data flex justify-between">
@@ -569,7 +600,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           {/* Notes */}
           <div>
             <label htmlFor="event-notes" className="block text-xs font-bold uppercase mb-1">
-              Remarks / Operational Notes
+              Remarks
             </label>
             <textarea
               id="event-notes"

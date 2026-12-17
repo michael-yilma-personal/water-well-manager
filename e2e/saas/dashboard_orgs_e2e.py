@@ -82,7 +82,7 @@ def dashboard():
     status, body = m.fn('POST', fx['sa'], S, email=invited.email, name='x', role='Supervisor')
     check('set-up: a founding member is invited to the second organization',
           status == 201 and body.get('outcome') == 'invited', f'HTTP {status} {m.short(body)}')
-    switcher = lambda page: page.get_by_label('Organization')  # noqa: E731
+    switcher = lambda page: page.get_by_label('Company', exact=True)  # noqa: E731
     errors = []
 
     with sync_playwright() as p:
@@ -92,7 +92,7 @@ def dashboard():
         print('\n== a person active in two organizations ==', flush=True)
         page = signed_in(browser, base, dual, errors)
         check('with nothing remembered they are asked to choose an organization',
-              seen(page, 'Choose an organization.') and page.locator('button', has_text=fx.second_name).count() == 1)
+              seen(page, 'Choose a company.') and page.locator('button', has_text=fx.second_name).count() == 1)
         body = page.inner_text('body')
         check('no record of either organization is shown before they choose',
               f_well not in body and s_well not in body and switcher(page).count() == 0)
@@ -112,7 +112,7 @@ def dashboard():
         check('after sign-out, a member of the second organization only gets its borehole, unasked,'
               ' and nothing of the organization the first person had active',
               seen(page, s_well) and f_well not in page.inner_text('body')
-              and 'Choose an organization.' not in page.inner_text('body'))
+              and 'Choose a company.' not in page.inner_text('body'))
 
         print('\n== the role is the membership\'s, not the profile\'s ==', flush=True)
         crew = lambda page: page.get_by_role('button', name='Crew')  # noqa: E731

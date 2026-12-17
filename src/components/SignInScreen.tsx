@@ -62,14 +62,13 @@ export function SignInScreen({
           <BrandLockup product="Field" className="w-60" />
         </h1>
         <p className="text-sm text-muted font-medium mb-6">
-          Sign in once to link this device to your rig. You will not be asked
-          again, and the app keeps working with no signal.
+          Sign in once on this phone. After that the app works without signal.
         </p>
 
         {!configured && (
           <div className="mb-4 p-3 rounded-lg border border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 text-xs font-bold">
-            This build has no Supabase project configured. Data will stay on
-            this device only.
+            This copy of the app is not connected to a server. You cannot sign
+            in, and records stay on this phone only.
           </div>
         )}
 
@@ -110,7 +109,7 @@ export function SignInScreen({
             className="mt-2 w-full py-3.5 min-h-[48px] rounded-xl bg-brand hover:bg-brand-700 text-white font-bold uppercase tracking-wider text-base shadow-sm active:translate-y-px disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <LogIn className="w-5 h-5" />
-            {busy ? 'Linking device…' : 'Link this device'}
+            {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
         {configured && (
@@ -125,10 +124,10 @@ export function SignInScreen({
           className="mt-4 w-full py-3 min-h-[48px] rounded-xl border border-line bg-surface/70 text-fg hover:border-brand-400 font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-2"
         >
           <WifiOff className="w-4 h-4" />
-          Work offline for now
+          Continue without signing in
         </button>
         <p className="mt-2 text-[11px] text-muted font-medium text-center">
-          Records are kept on the device and upload once this device is linked.
+          Records stay on this phone and are uploaded after you sign in.
         </p>
       </div>
     </div>

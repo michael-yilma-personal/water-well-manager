@@ -102,7 +102,8 @@ with apk_page() as (page, logs):
     page.screenshot(path=f'{OUT}/apk-photo-attached.png')
 
     page.locator('.fixed.inset-0 input[type="text"]').fill('APK photo event')
-    _forms.fill_event(page, duration=_forms.DURATION_MIN)
+    # The installed APK is older than 1.4.0 and still has this name; from 1.4.0 it is "Duration (min)" (_forms.fill_event).
+    _forms._field(page, 'Estimated duration (min)').fill(_forms.DURATION_MIN)
     page.get_by_text('SAVE FIELD EVENT').first.click()
     page.wait_for_timeout(2500)
 

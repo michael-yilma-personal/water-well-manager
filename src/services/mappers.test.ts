@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import {
   boreholeToRow,
   rowToBorehole,
@@ -89,6 +90,8 @@ const event: DrillingEvent = {
   depthAtEvent: 91,
   details: {
     fuelLiters: 30,
+    fuelCost: 32000,
+    fuelCurrency: 'KES',
     engineHours: 4144.2,
     waterStrikeLpm: 180,
     notes: 'Replaced hose, resumed after 45 min',
@@ -184,4 +187,66 @@ test('a pipe never paused reports zero paused time, not unknown', () => {
   // The office reads null as "this device predates pausing", 0 as "no pause".
   const row = pipeToRow({ ...pipeRecord, pausedSeconds: undefined, pauses: undefined }, UID);
   assert.equal(row.paused_seconds, 0);
+});
+
+// RF-301: Postgres `numeric` holds NaN and Infinity, and the API sends those as
+// strings. Reading a row, such a value counts as an empty column.
+const NUMERIC_COLUMNS = {
+  borehole: ['target_depth', 'current_depth', 'default_pipe_length', 'bit_diameter', 'engine_hours_start',
+    'compressor_hours_start', 'current_engine_hours', 'current_compressor_hours', 'casing_installed_depth'],
+  pipe: ['start_depth', 'end_depth', 'pipe_length', 'duration_seconds', 'paused_seconds', 'penetration_rate',
+    'air_pressure', 'compressor_pressure', 'bit_diameter'],
+  event: ['depth_at_event', 'duration_minutes'],
+  shiftLog: ['start_depth', 'end_depth', 'meters_drilled_today', 'productive_hours', 'non_productive_hours',
+    'fuel_used_liters'],
+};
+
+test('RF-301: a numeric column that holds no finite number is read as an empty column, in every row mapper', () => {
+  const readers: { [K in keyof typeof NUMERIC_COLUMNS]: [object, (row: never) => object] } = {
+    borehole: [boreholeToRow(borehole, UID), rowToBorehole],
+    pipe: [pipeToRow(pipeRecord, UID), rowToPipe],
+    event: [eventToRow({ ...event, durationMinutes: 45 }, UID), rowToEvent],
+    shiftLog: [shiftLogToRow(shiftLog, UID), rowToShiftLog],
+  };
+  for (const [kind, columns] of Object.entries(NUMERIC_COLUMNS) as [keyof typeof NUMERIC_COLUMNS, string[]][]) {
+    const [row, read] = readers[kind];
+    for (const column of columns) {
+      assert.ok(column in row, `${kind}.${column} is a column of the row`);
+      const reading = (value: unknown) => read({ ...row, [column]: value } as never);
+      const empty = reading(null);
+      for (const value of ['NaN', 'Infinity', '-Infinity', NaN, Infinity, { t: 'n', f: '1+1' }, [5]]) {
+        assert.deepEqual(reading(value), empty, `${kind}.${column} = ${JSON.stringify(value) ?? String(value)}`);
+      }
+      // A number sent as text is read as that number or as an empty column: never as text.
+      const asText = reading('12');
+      assert.ok(isDeepStrictEqual(asText, empty) || isDeepStrictEqual(asText, reading(12)), `${kind}.${column} = "12"`);
+    }
+  }
+});
+
+test('RF-301: an empty numeric column is 0, and absent where the field is optional', () => {
+  const empty = (row: object, columns: string[]) => ({ ...row, ...Object.fromEntries(columns.map((c) => [c, null])) });
+  const hole = rowToBorehole(empty(boreholeToRow(borehole, UID), NUMERIC_COLUMNS.borehole) as never);
+  assert.deepEqual(
+    [hole.targetDepth, hole.currentDepth, hole.defaultPipeLength, hole.bitDiameter, hole.engineHoursStart,
+      hole.compressorHoursStart, hole.currentEngineHours, hole.currentCompressorHours, 'casingInstalledDepth' in hole],
+    [0, 0, 0, 0, 0, 0, 0, 0, false]);
+  const pipe = rowToPipe(empty(pipeToRow(pipeRecord, UID), NUMERIC_COLUMNS.pipe) as never);
+  assert.deepEqual(
+    [pipe.startDepth, pipe.endDepth, pipe.pipeLength, pipe.durationSeconds, pipe.penetrationRate, pipe.airPressure,
+      pipe.compressorPressure, pipe.bitDiameter, 'pausedSeconds' in pipe],
+    [0, 0, 0, 0, 0, 0, 0, 0, false]);
+  const ev = rowToEvent(empty(eventToRow(event, UID), NUMERIC_COLUMNS.event) as never);
+  assert.deepEqual([ev.depthAtEvent, 'durationMinutes' in ev], [0, false]);
+  const log = rowToShiftLog(empty(shiftLogToRow(shiftLog, UID), NUMERIC_COLUMNS.shiftLog) as never);
+  assert.deepEqual(
+    [log.startDepth, log.endDepth, log.metersDrilledToday, log.productiveHours, log.nonProductiveHours, log.fuelUsedLiters],
+    [0, 0, 0, 0, 0, 0]);
+});
+
+test('RF-301: what the app writes is not filtered: a row carries the record\'s numbers as they are', () => {
+  assert.equal(boreholeToRow(borehole, UID).current_depth, borehole.currentDepth);
+  assert.equal(pipeToRow(pipeRecord, UID).end_depth, pipeRecord.endDepth);
+  assert.equal(eventToRow(event, UID).depth_at_event, event.depthAtEvent);
+  assert.equal(shiftLogToRow(shiftLog, UID).fuel_used_liters, shiftLog.fuelUsedLiters);
 });

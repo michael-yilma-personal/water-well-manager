@@ -45,10 +45,10 @@ with sync_playwright() as p:
 
     page.goto(URL, wait_until='networkidle')
     page.wait_for_timeout(2000)
-    if 'link this device' in page.inner_text('body').lower():
+    if 'sign in once on this phone' in page.inner_text('body').lower():
         page.fill('input[type="email"]', EMAIL)
         page.fill('input[type="password"]', PASSWORD)
-        page.get_by_role('button', name='Link this device').click()
+        page.get_by_role('button', name='Sign in', exact=True).click()
         page.wait_for_timeout(7000)
 
     page.evaluate("""() => {
@@ -83,7 +83,7 @@ with sync_playwright() as p:
           'switch user' not in panel.lower(), 'still offers a switcher')
     # A distinctive phrase: 'dashboard' alone also matches the page title.
     check('it says where crew accounts come from',
-          'managed by an administrator' in panel.lower(),
+          'administrator manages crew accounts in the office dashboard' in ' '.join(panel.lower().split()),
           panel[-200:].replace('\n', ' '))
 
     if out := os.environ.get('E2E_OUT'):

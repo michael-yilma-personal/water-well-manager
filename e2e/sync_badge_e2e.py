@@ -1,12 +1,13 @@
 """The sync badge must never claim work is safe when it is not.
 
 The pending count used to refresh only after a drain or a manual tap, never
-when a record was saved, so the header sat on a green "Cloud Synced" while
+when a record was saved, so the header sat on a green "Cloud Synced" (now "Uploaded") while
 records were queued and unsent - the one reassurance a driller must not be
 given falsely. Parked work (given up on) leaves the queue depth too, which
 once flipped the badge to green over a record still on the phone.
 """
 import _target
+import re
 import sys
 
 import _cleanup
@@ -15,10 +16,12 @@ import _forms
 from playwright.sync_api import sync_playwright
 
 OUT = _target.OUT
+# The claim that work is safe: "uploaded", unless it is "not uploaded".
+CLAIM = re.compile(r'(?<!not )uploaded', re.I)
 
 BADGE = """() => {
   const b = [...document.querySelectorAll('button')]
-    .find(x => /pending|offline|synced|syncing|not sent/i.test(x.innerText) || /synchron/i.test(x.title || ''));
+    .find(x => /waiting|uploading|uploaded/i.test(x.innerText) || /uploaded/i.test(x.title || ''));
   if (!b) return null;
   return { text: b.innerText.trim(), disabled: b.disabled, cls: b.className };
 }"""
@@ -50,14 +53,14 @@ try:
             page.wait_for_timeout(2000)
             # Link properly: an unlinked device has no account to attribute records
             # to, so it cannot drain and the round trip could never complete.
-            if 'link this device' in page.inner_text('body').lower():
+            if 'sign in once on this phone' in page.inner_text('body').lower():
                 page.fill('input[type="email"]', _target.DRILLER2)
                 page.fill('input[type="password"]', _target.PASSWORD)
-                page.get_by_role('button', name='Link this device').click()
+                page.get_by_role('button', name='Sign in', exact=True).click()
                 page.wait_for_timeout(7000)
 
             # Linking clears the sample job, so give it a real borehole to log on.
-            if 'No borehole on this device yet' in page.inner_text('body'):
+            if 'No borehole on this phone yet' in page.inner_text('body'):
                 page.evaluate("""() => {
                   const bh = { id: crypto.randomUUID(), name:'BH-BADGE', project:'Badge', client:'C',
                     rigName:'Rig #1', targetDepth:100, currentDepth:0, defaultPipeLength:4.55,
@@ -91,14 +94,14 @@ try:
             queued = page.evaluate(QUEUE)
             pending = page.evaluate(BADGE)
             check(f'[{label}] work is genuinely queued', queued > 0, f'{queued} operation(s)')
-            check(f'[{label}] badge stops claiming everything is synced',
-                  'synced' not in pending['text'].lower(), str(pending))
+            check(f'[{label}] badge stops claiming everything is uploaded',
+                  not CLAIM.search(pending['text']), str(pending))
             check(f'[{label}] badge shows the outstanding count',
                   str(queued) in pending['text'], f"queue={queued} badge={pending['text']!r}")
-            # RF-208: without a connection the count is "N Offline" (online it is "N Pending":
+            # RF-208: without a connection the count is "N waiting (offline)" (online it is "N waiting to upload":
             # tester_findings_e2e.py).
-            check(f'[{label}] offline, the badge reads "N Offline"',
-                  pending['text'] == f'{queued} Offline', repr(pending['text']))
+            check(f'[{label}] offline, the badge reads "N waiting (offline)"',
+                  pending['text'] == f'{queued} waiting (offline)', repr(pending['text']))
             check(f'[{label}] badge becomes clickable so it can be retried',
                   pending['disabled'] is False, str(pending))
             page.screenshot(path=f'{OUT}/badge-{label}.png', clip={'x': 0, 'y': 0, 'width': width, 'height': 110})
@@ -113,8 +116,8 @@ try:
                     break
             settled = page.evaluate(BADGE)
             check(f'[{label}] queue drains once back online', drained, str(page.evaluate(QUEUE)))
-            check(f'[{label}] badge returns to synced afterwards',
-                  'synced' in settled['text'].lower() and settled['disabled'] is True, str(settled))
+            check(f'[{label}] badge returns to Uploaded afterwards',
+                  settled['text'] == 'Uploaded' and settled['disabled'] is True, str(settled))
 
             # Parked work (given up on) leaves depth(); the badge must stay loud over it.
             page.evaluate(PARK)
@@ -123,9 +126,9 @@ try:
             b = page.evaluate(BADGE)
             check(f'[{label}] parked: badge renders', b is not None, str(b))
             if b:
-                check(f'[{label}] parked: does NOT claim synced', 'synced' not in b['text'].lower(), repr(b['text']))
+                check(f'[{label}] parked: does NOT claim uploaded', not CLAIM.search(b['text']), repr(b['text']))
                 check(f'[{label}] parked: names the unsent record', '1' in b['text'], repr(b['text']))
-                check(f'[{label}] parked: reads as failure, not mere offline', 'not sent' in b['text'].lower(), repr(b['text']))
+                check(f'[{label}] parked: reads as failure, not mere offline', 'not uploaded' in b['text'].lower(), repr(b['text']))
                 check(f'[{label}] parked: is clickable so it can be retried', b['disabled'] is False, str(b['disabled']))
                 check(f'[{label}] parked: is styled as an alert (red)', 'red' in b['cls'], b['cls'][:90])
             page.screenshot(path=f'{OUT}/parked-{label}.png', clip={'x': 0, 'y': 0, 'width': width, 'height': 110})

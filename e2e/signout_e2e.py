@@ -54,10 +54,10 @@ with sync_playwright() as p:
 
     page.goto(URL, wait_until='networkidle')
     page.wait_for_timeout(2000)
-    if 'link this device' in page.inner_text('body').lower():
+    if 'sign in once on this phone' in page.inner_text('body').lower():
         page.fill('input[type="email"]', EMAIL)
         page.fill('input[type="password"]', PASSWORD)
-        page.get_by_role('button', name='Link this device').click()
+        page.get_by_role('button', name='Sign in', exact=True).click()
         page.wait_for_timeout(7000)
 
     page.evaluate(
@@ -127,7 +127,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(3000)
 
     body = page.inner_text('body').lower()
-    check('the device returns to the sign-in screen', 'link this device' in body, body[:70])
+    check('the device returns to the sign-in screen', 'sign in once on this phone' in body, body[:70])
     check('the previous driller records are cleared', page.evaluate(PIPES) == 0,
           f'{page.evaluate(PIPES)} record(s) left behind')
     check('the pull watermark is reset', page.evaluate(WATERMARK) is None,
@@ -140,7 +140,7 @@ with sync_playwright() as p:
     # be handed over, and the only way out would be a reinstall.
     page.fill('input[type="email"]', EMAIL)
     page.fill('input[type="password"]', PASSWORD)
-    page.get_by_role('button', name='Link this device').click()
+    page.get_by_role('button', name='Sign in', exact=True).click()
     page.wait_for_timeout(7000)
 
     page.evaluate(
@@ -179,7 +179,7 @@ with sync_playwright() as p:
     page.get_by_role('button', name='Sign Out').click()
     _target.answer_dialog(page)
     page.wait_for_timeout(3000)
-    check('the driller escapes the account', 'link this device' in page.inner_text('body').lower())
+    check('the driller escapes the account', 'sign in once on this phone' in page.inner_text('body').lower())
     check('the dead records are discarded, not carried over',
           page.evaluate(QUEUE) == 0, f'queue={page.evaluate(QUEUE)}')
 

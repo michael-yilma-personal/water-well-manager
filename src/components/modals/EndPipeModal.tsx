@@ -211,7 +211,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                 END PIPE RECORDING
               </h2>
               <p className="text-xs opacity-90 font-bold">
-                Confirm drilling telemetry & save to pipe log
+                Check the details, then save
               </p>
             </div>
           </div>
@@ -225,7 +225,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
 
         {/* Form */}
         <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
-          {/* Automatic Telemetry Card */}
+          {/* Measured by the app */}
           <div
             className="p-4 rounded-xl border grid grid-cols-2 sm:grid-cols-4 gap-3 text-center bg-sunken border-line"
           >
@@ -255,7 +255,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
             </div>
             <div>
               <div className="text-xs opacity-75 font-bold uppercase tracking-wider">
-                Rate (m/hr)
+                Drilling Rate
               </div>
               <div className="text-lg sm:text-xl font-black text-purple-700 dark:text-purple-400">
                 {penetrationRate.toFixed(1)} m/hr
@@ -267,15 +267,15 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
             <div className="p-3 rounded-xl border border-amber-500/50 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs font-bold">
               Paused {pauses.length === 1 ? 'once' : `${pauses.length} times`} for{' '}
               {formatDuration(pausedSecs)} ({pauses.map((p) => p.reason).join(', ')}).
-              Not counted in drilling time or rate.
+              Not counted in drilling time or drilling rate.
             </div>
           )}
 
-          {/* Geological Formation (Lithology) */}
+          {/* Formation */}
           <div className="space-y-2">
             <label htmlFor="endpipe-formation" className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
               <Layers className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
-              Geological Formation / Lithology
+              Formation
             </label>
             <select
               id="endpipe-formation"
@@ -308,10 +308,10 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                 />
                 <div>
                   <div className="font-black text-sm uppercase">
-                    Water Strike Encountered?
+                    Water Strike?
                   </div>
                   <div className="text-xs opacity-75">
-                    Toggle if groundwater was struck during this pipe
+                    Tap the button if this pipe hit water
                   </div>
                 </div>
               </div>
@@ -324,7 +324,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                     : 'bg-sunken text-muted border border-line hover:border-brand-400'
                 }`}
               >
-                {waterStrike ? 'YES - STRIKE RECORDED' : 'NO'}
+                {waterStrike ? 'YES' : 'NO'}
               </button>
             </div>
 
@@ -332,7 +332,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
               <div className="mt-4 pt-4 border-t border-cyan-500/40 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="endpipe-flow" className="block text-xs font-bold uppercase mb-1">
-                    Est. Flow Rate (L/min) *
+                    Estimated Flow Rate (L/min) *
                   </label>
                   <input
                     {...invalidField.attrs('endpipe-flow')}
@@ -360,7 +360,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                     step="any"
                     inputMode="decimal"
                     aria-label="Static water level (m)"
-                    placeholder="Optional, e.g. 24.0"
+                    placeholder="Optional"
                     value={staticWaterLevel}
                     onChange={(e) => setStaticWaterLevel(e.target.value)}
                     className={`${FIELD} p-2.5`}
@@ -442,7 +442,7 @@ export const EndPipeModal: React.FC<EndPipeModalProps> = ({
                 type="text"
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
-                placeholder="e.g. Hard Quartzite band, smooth rotation..."
+                placeholder="e.g. Hard Quartzite band"
                 className={`${FIELD} p-2.5`}
               />
             </div>

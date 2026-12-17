@@ -69,7 +69,7 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('Could not decode the selected image'));
+      reject(new Error('This picture could not be opened. Choose another one.'));
     };
     img.src = url;
   });
@@ -88,13 +88,13 @@ export async function compressImage(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas is unavailable on this device');
+  if (!ctx) throw new Error('This phone could not prepare the picture.');
   ctx.drawImage(img, 0, 0, width, height);
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/jpeg', quality)
   );
-  if (!blob) throw new Error('Could not compress the image');
+  if (!blob) throw new Error('This phone could not prepare the picture.');
   return blob;
 }
 
@@ -107,7 +107,7 @@ export function blobToBase64(blob: Blob): Promise<string> {
       // want the payload alone.
       resolve(result.slice(result.indexOf('base64,') + 'base64,'.length));
     };
-    reader.onerror = () => reject(new Error('Could not read the image'));
+    reader.onerror = () => reject(new Error('This picture could not be read. Choose another one.'));
     reader.readAsDataURL(blob);
   });
 }
