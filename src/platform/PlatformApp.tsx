@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AuditEntry, Organization, Plan, PlatformApi, PlatformMember } from './api';
+import type { AuditEntry, DeletedOrganization, Organization, Plan, PlatformApi, PlatformMember } from './api';
 import { ChangePassword, ForgotPassword } from '../saas/PasswordForms';
 import { askConfirm } from '../saas/confirm';
 
@@ -19,6 +19,7 @@ const field = 'p-2 rounded-lg border border-line bg-surface text-sm font-bold fo
 const label = 'flex flex-col gap-1 text-[11px] uppercase tracking-wider font-bold text-muted';
 const primary = 'px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-700 text-white font-bold uppercase tracking-wider text-xs disabled:opacity-50';
 const plain = 'px-3 py-2 rounded-lg border border-line bg-surface text-fg hover:border-brand-400 font-bold uppercase tracking-wider text-xs';
+const danger = 'px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold uppercase tracking-wider text-xs disabled:opacity-50';
 const onBar = 'px-3 py-2 rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 font-bold uppercase tracking-wider text-xs';
 const card = 'rounded-xl border border-line bg-surface shadow-sm p-4 flex flex-wrap items-end gap-3';
 const heading = 'text-sm font-bold uppercase tracking-wider text-muted';
@@ -36,6 +37,7 @@ const ACTIONS = [
   ['start_trial', 'Start trial'], ['activate', 'Activate'], ['extend', 'Extend'], ['change_plan', 'Change plan'],
   ['override', 'Override the user limit'], ['suspend', 'Suspend'], ['reactivate', 'Reactivate'], ['cancel', 'Cancel'],
 ];
+const MAX_REASON = 500;
 const NO_PERSON: Person = { email: '', name: '', password: '' };
 
 function Table({ head, rows, empty }: { head: string[]; rows: React.ReactNode[][] | null; empty: string }) {
@@ -58,14 +60,15 @@ function Table({ head, rows, empty }: { head: string[]; rows: React.ReactNode[][
   );
 }
 
-function PersonFields({ value, onChange }: { value: Person; onChange: (p: Person) => void }) {
+/** `role` is the application's name for the administrator role. */
+function PersonFields({ role, value, onChange }: { role: string; value: Person; onChange: (p: Person) => void }) {
   const set = (key: keyof Person) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [key]: e.target.value });
   return (
     <>
-      <label className={label}>First administrator's email
+      <label className={label}>{`${role}'s email`}
         <input type="email" required autoComplete="off" value={value.email} onChange={set('email')} className={field} />
       </label>
-      <label className={label}>Their name
+      <label className={label}>Name
         <input required value={value.name} onChange={set('name')} className={field} />
       </label>
       <label className={label}>Temporary password
@@ -148,7 +151,7 @@ function CreateForm({ api, plans, onCreated }: {
   return (
     <form onSubmit={submit} className={card}>
       <h2 className={`${heading} w-full`}>New organization</h2>
-      <label className={label}>Name
+      <label className={label}>Company name
         <input required value={name} onChange={(e) => setName(e.target.value)} className={field} />
       </label>
       <label className={label}>Plan
@@ -165,17 +168,105 @@ function CreateForm({ api, plans, onCreated }: {
       <label className={label}>End date (optional)
         <input type="date" value={ends} onChange={(e) => setEnds(e.target.value)} className={field} />
       </label>
-      <PersonFields value={person} onChange={setPerson} />
+      <PersonFields role={api.adminRole} value={person} onChange={setPerson} />
       <button type="submit" disabled={busy} className={primary}>{busy ? 'Creating…' : 'Create'}</button>
       {error && <p className={`${errorBox} w-full`}>{error}</p>}
     </form>
   );
 }
 
-function OrgPage({ api, org, plans, me, version, busy, run }: {
-  api: PlatformApi; org: Organization; plans: Plan[]; me: User; version: number; busy: boolean; run: Run;
+/**
+ * Asks for the reason and for the organization's name, typed exactly, and
+ * deletes it. A refusal is shown here and the dialog stays open.
+ */
+function DeleteDialog({ api, org, onClose, onDeleted }: {
+  api: PlatformApi; org: Organization; onClose: () => void; onDeleted: () => void;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [reason, setReason] = useState('');
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Modal: the browser keeps the focus inside and the page behind out of reach.
+  useEffect(() => {
+    const d = dialog.current;
+    d?.showModal();
+    return () => d?.close();
+  }, []);
+
+  // Trimmed and counted in characters, as the database does.
+  const length = Array.from(reason.trim()).length;
+  const valid = length > 0 && length <= MAX_REASON && typed === org.name;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteOrganization(org.id, reason.trim());
+      onDeleted();
+    } catch (err) {
+      setError(message(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      role="dialog"
+      aria-labelledby="delete-org-title"
+      // Escape, or Back on a phone. While the request runs the dialog stays:
+      // its answer must have somewhere to be shown.
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+      // A browser may close it without asking, or although that was refused.
+      onClose={() => {
+        if (dialog.current?.open) return;
+        if (busy) dialog.current?.showModal();
+        else onClose();
+      }}
+      className="m-auto w-full max-w-md rounded-xl border border-line bg-surface text-fg p-5 shadow-2xl backdrop:bg-ink/60"
+    >
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <h2 id="delete-org-title" className="text-lg font-bold break-words">Delete {org.name}?</h2>
+        <p className="text-sm text-muted">
+          Its members lose access at once. Everything already uploaded is kept. The company can be
+          restored.
+        </p>
+        <label htmlFor="delete-org-reason" className={label}>Reason</label>
+        <textarea id="delete-org-reason" autoFocus required rows={3} value={reason} aria-describedby="delete-org-reason-hint"
+                  onChange={(e) => setReason(e.target.value)} className={`${field} -mt-2`} />
+        <p id="delete-org-reason-hint" className={`text-xs -mt-2 ${length > MAX_REASON ? 'font-bold text-rose-700' : 'text-muted'}`}>
+          {length} of {MAX_REASON} characters. Seen by platform administrators only.
+        </p>
+        <label htmlFor="delete-org-name" className={label}>Company name</label>
+        <input id="delete-org-name" required autoComplete="off" value={typed} aria-describedby="delete-org-name-hint"
+               onChange={(e) => setTyped(e.target.value)} className={`${field} -mt-2`} />
+        <p id="delete-org-name-hint" className="text-xs text-muted -mt-2">
+          Type <span className="font-bold text-fg whitespace-pre-wrap break-words">{org.name}</span> to confirm.
+        </p>
+        {error && <p role="alert" className={errorBox}>{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" disabled={busy} onClick={onClose} className={`${plain} disabled:opacity-50`}>Cancel</button>
+          <button type="submit" disabled={!valid || busy} aria-busy={busy} className={danger}>Delete company</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+function OrgPage({ api, org, plans, me, version, busy, run, canDelete, onDeleted }: {
+  api: PlatformApi; org: Organization; plans: Plan[]; me: User; version: number; busy: boolean; run: Run;
+  canDelete: boolean; onDeleted: () => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
   const [members, setMembers] = useState<PlatformMember[] | null>(null);
+  // The members holding the "super" grant on top of the administrator role; null when that cannot be read.
+  const [superAdmins, setSuperAdmins] = useState<Set<string> | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [action, setAction] = useState('extend');
   const [ends, setEnds] = useState('');
@@ -189,6 +280,8 @@ function OrgPage({ api, org, plans, me, version, busy, run }: {
   useEffect(() => {
     let stale = false;
     api.listMembers(org.id).then((m) => { if (!stale) setMembers(m); }, (e) => { if (!stale) setLoadError(message(e)); });
+    // A failed read offers no control and must not hide the members.
+    api.superAdmins(org.id).then((ids) => { if (!stale) setSuperAdmins(new Set(ids)); }, () => { if (!stale) setSuperAdmins(null); });
     return () => { stale = true; };
   }, [api, org.id, version]);
 
@@ -222,6 +315,28 @@ function OrgPage({ api, org, plans, me, version, busy, run }: {
       await api.addFirstAdmin(org.id, { ...person, email, name: person.name.trim() });
       setPerson(NO_PERSON);
     }, `${email} was added as the administrator.`);
+  };
+
+  // The grant is named after the application's administrator role, which is configuration.
+  const superName = `Super ${api.adminRole}`;
+  const setSuper = async (m: PlatformMember, value: boolean) => {
+    const who = m.name || m.email;
+    const question = value
+      ? `Make ${who} a ${superName} of ${org.name}?\n\nThey will be able to delete and restore records from the office.`
+      : `Remove ${who} as a ${superName} of ${org.name}?\n\nThey keep their role, and can no longer delete or restore records.`;
+    if (!(await askConfirm(question))) return;
+    void run(() => api.setSuperAdmin(org.id, m.id, value),
+      value ? `${who} is now a ${superName}.` : `${who} is no longer a ${superName}.`);
+  };
+  // Offered for an active administrator only: nobody else can hold the grant.
+  const superCell = (m: PlatformMember) => {
+    if (!superAdmins || m.role !== api.adminRole || m.status !== 'active') return '—';
+    const holds = superAdmins.has(m.id);
+    return (
+      <button type="button" disabled={busy} onClick={() => void setSuper(m, !holds)} className={plain}>
+        {`${holds ? 'Remove' : 'Make'} ${superName}`}
+      </button>
+    );
   };
 
   const names: Record<string, string> = { [org.id]: org.name };
@@ -280,27 +395,48 @@ function OrgPage({ api, org, plans, me, version, busy, run }: {
         <h2 className={heading}>Members</h2>
         {loadError ? <div className={errorBox}>{loadError}</div> : (
           <Table
-            head={['Name', 'Email', 'Role', 'Status']}
+            head={['Name', 'Email', 'Role', 'Status', superName]}
             empty="No members yet."
-            rows={members && members.map((m) => [m.name || '—', m.email, m.role, m.status])}
+            rows={members && members.map((m) => [m.name || '—', m.email, m.role, m.status, superCell(m)])}
           />
         )}
         {members && !hasAdmin && (
           <form onSubmit={addPerson} className={card}>
             <h3 className={`${heading} w-full`}>This organization has no active administrator</h3>
-            <PersonFields value={person} onChange={setPerson} />
+            <PersonFields role={api.adminRole} value={person} onChange={setPerson} />
             <button type="submit" disabled={busy} className={primary}>Add administrator</button>
           </form>
         )}
       </section>
+
+      {canDelete && (
+        <section className={card}>
+          <p className="text-sm text-muted grow">
+            Deleting locks out every member of {org.name}. Everything already uploaded is kept. The company can be restored.
+          </p>
+          <button type="button" disabled={busy} onClick={() => setDeleting(true)} className={danger}>Delete company</button>
+        </section>
+      )}
+      {deleting && <DeleteDialog api={api} org={org} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
 
       <Audit key={version} api={api} orgId={org.id} names={names} />
     </>
   );
 }
 
+/** The deleted organizations; none where the database does not have that migration yet. */
+const listDeleted = (api: PlatformApi): Promise<DeletedOrganization[]> =>
+  api.listDeletedOrganizations().catch((e) => {
+    if ((e as { code?: string }).code === 'PGRST202') return [];
+    // Any other failure is shown: a deleted organization must not be listed as a live one.
+    throw e;
+  });
+
 function Console({ api, me }: { api: PlatformApi; me: User }) {
+  // Every organization, the deleted ones included.
   const [orgs, setOrgs] = useState<Organization[] | null>(null);
+  const [deleted, setDeleted] = useState<DeletedOrganization[]>([]);
+  const [superLevel, setSuperLevel] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -310,8 +446,14 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
 
   const reload = useCallback(async () => {
     try {
-      const [o, p] = await Promise.all([api.listOrganizations(), api.listPlans()]);
+      const [o, p, d, s] = await Promise.all([
+        api.listOrganizations(), api.listPlans(), listDeleted(api),
+        // A failed check offers no control; the server decides in any case.
+        api.isPlatformSuperAdmin().catch(() => false),
+      ]);
       setOrgs(o);
+      setDeleted(d);
+      setSuperLevel(s);
       setPlans(p.filter((x) => x.isActive));
     } catch (e) {
       setError(message(e));
@@ -335,9 +477,16 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
   };
 
   const go = (id: string | null) => { setOpenId(id); setNotice(null); setError(null); };
-  const open = orgs?.find((o) => o.id === openId);
+  const live = orgs && orgs.filter((o) => !deleted.some((d) => d.orgId === o.id));
+  const open = live?.find((o) => o.id === openId);
   const names: Record<string, string> = Object.fromEntries((orgs ?? []).map((o) => [o.id, o.name]));
   if (me.email) names[me.id] = me.email;
+
+  const restore = async (id: string) => {
+    const name = names[id] ?? id;
+    if (!(await askConfirm(`Restore ${name}?\n\nIts members get back the access its subscription gives.`, { confirmLabel: 'Restore' }))) return;
+    void run(() => api.restoreOrganization(id), `${name} was restored.`);
+  };
 
   return (
     <div className="p-6 flex flex-col gap-6">
@@ -352,7 +501,9 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
         <div className="p-3 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-sm font-bold">{notice}</div>
       )}
       {open ? (
-        <OrgPage key={open.id} api={api} org={open} plans={plans} me={me} version={version} busy={busy} run={run} />
+        <OrgPage key={open.id} api={api} org={open} plans={plans} me={me} version={version} busy={busy} run={run}
+                 canDelete={superLevel}
+                 onDeleted={() => { go(null); setNotice(`${open.name} was deleted.`); void reload(); }} />
       ) : (
         <>
           <CreateForm
@@ -365,12 +516,30 @@ function Console({ api, me }: { api: PlatformApi; me: User }) {
             <Table
               head={['Name', 'Plan', 'Status', 'Access', 'End date', 'Members']}
               empty="No organizations yet."
-              rows={orgs && orgs.map((o) => [
+              rows={live && live.map((o) => [
                 <button onClick={() => go(o.id)} className="font-bold underline text-left">{o.name}</button>,
                 o.plan ?? '—', o.status ?? 'No subscription', access(o.access), day(o.endsAt), o.members,
               ])}
             />
           </section>
+          {deleted.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h2 className={heading}>Deleted organizations</h2>
+              <Table
+                head={['Name', 'Deleted', 'By', 'Reason', ...(superLevel ? ['Restore'] : [])]}
+                empty=""
+                rows={deleted.map((d) => [
+                  <span className="font-bold">{names[d.orgId] ?? d.orgId}</span>,
+                  <span className="whitespace-nowrap">{new Date(d.deletedAt).toLocaleString()}</span>,
+                  d.deletedByEmail ?? '—',
+                  <span className="whitespace-pre-line break-words">{d.reason}</span>,
+                  ...(superLevel ? [
+                    <button type="button" disabled={busy} onClick={() => void restore(d.orgId)} className={`${plain} disabled:opacity-50`}>Restore</button>,
+                  ] : []),
+                ])}
+              />
+            </section>
+          )}
           <Audit key={version} api={api} names={names} />
         </>
       )}

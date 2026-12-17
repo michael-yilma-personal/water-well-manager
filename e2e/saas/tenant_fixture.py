@@ -397,6 +397,9 @@ class Fixture:
         # Subscriptions reference organizations (SaaS Phase 3); no such table before it.
         statements.append("do $$ begin if to_regclass('public.subscriptions') is not null then"
                           f' delete from public.subscriptions where org_id = any({o}); end if; end $$;')
+        # The deletion of an organization from the console (task D-2) belongs to it; no such table before it.
+        statements.append("do $$ begin if to_regclass('public.organization_deletions') is not null then"
+                          f' delete from public.organization_deletions where org_id = any({o}); end if; end $$;')
         statements.append(f'delete from public.memberships where org_id = any({o});')
         statements.append(f'delete from public.organizations where id = any({o}) and not is_founding;')
         sql('begin;\n' + '\n'.join(statements) + '\ncommit;')

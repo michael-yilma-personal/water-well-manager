@@ -14,6 +14,7 @@ import {
 } from '../services/mappers';
 import type { Borehole, DrillingEvent, PipeRecord } from '../types';
 import { correctionRowFor, type PipeCorrection } from '../services/pipeCorrection';
+import type { OfficeRecordKind } from '../services/officeDelete';
 
 /**
  * Queries for the office dashboard: reads, plus corrections to a saved pipe.
@@ -33,7 +34,23 @@ function client() {
   return c;
 }
 
-/** A borehole plus the bookkeeping columns the dashboard displays. */
+/**
+ * Who deleted a record from the office and why. Both are null on a live
+ * record and on one its author deleted at the rig, and absent from a database
+ * that does not have the columns yet.
+ */
+type OfficeDeletionRow = { deleted_by?: string | null; delete_reason?: string | null };
+
+const officeDeletion = (row: OfficeDeletionRow) => ({
+  deletedBy: row.deleted_by ?? null,
+  deleteReason: row.delete_reason ?? null,
+});
+
+/**
+ * A borehole plus the bookkeeping columns the dashboard displays.
+ * `currentDepth` is the stored one, except where a pipe was deleted from the
+ * office: there it is measured (see fetchMeasuredDepths).
+ */
 export interface AdminBorehole extends Borehole {
   createdBy: string;
   deletedAt: string | null;
@@ -45,16 +62,52 @@ export interface AdminBorehole extends Borehole {
   lastReceivedAt: string;
 }
 
-export async function fetchBoreholes(orgId: string): Promise<AdminBorehole[]> {
+/**
+ * The measured depth of the boreholes that have a pipe deleted from the
+ * office, by borehole id. Deleting there does not change the depth the phone
+ * stored on the borehole, so for these the list measures as the borehole page
+ * does. One request, whatever their number; the pipes come grouped by
+ * borehole, so many boreholes do not run into the API's limit on rows.
+ */
+async function fetchMeasuredDepths(orgId: string): Promise<Map<string, number>> {
   const { data, error } = await client()
     .from('boreholes')
-    .select('*')
+    .select('id, removed:pipe_records!inner(id), pipes:pipe_records(end_depth, deleted_at)')
     .eq('org_id', orgId)
-    .order('modified_at', { ascending: false });
+    .not('removed.delete_reason', 'is', null);
+  // A database without the column has no office deletions.
+  if (error?.code === '42703') return new Map();
+  if (error) throw new Error(error.message);
+
+  return new Map(
+    (data ?? []).map((b) => [
+      b.id as string,
+      measuredDepth(
+        (b.pipes as Pick<PipeRecordRow, 'end_depth' | 'deleted_at'>[]).map((p) => ({
+          endDepth: p.end_depth ?? 0,
+          deletedAt: p.deleted_at ?? null,
+        }))
+      ),
+    ])
+  );
+}
+
+export async function fetchBoreholes(orgId: string): Promise<AdminBorehole[]> {
+  const [{ data, error }, measured] = await Promise.all([
+    client()
+      .from('boreholes')
+      .select('*')
+      .eq('org_id', orgId)
+      .order('modified_at', { ascending: false }),
+    fetchMeasuredDepths(orgId),
+  ]);
   if (error) throw new Error(error.message);
 
   return (data ?? []).map((row) => ({
     ...rowToBorehole(row as BoreholeRow),
+    ...(measured.has((row as BoreholeRow).id) && {
+      currentDepth: measured.get((row as BoreholeRow).id),
+    }),
     createdBy: (row as BoreholeRow).created_by,
     deletedAt: (row as BoreholeRow).deleted_at ?? null,
     lastReceivedAt:
@@ -65,6 +118,10 @@ export async function fetchBoreholes(orgId: string): Promise<AdminBorehole[]> {
 
 export interface AdminPipeRecord extends PipeRecord {
   deletedAt: string | null;
+  /** The Super Administrator who deleted it from the office. */
+  deletedBy: string | null;
+  /** Set on a record deleted from the office, and only there. */
+  deleteReason: string | null;
   createdBy: string;
 }
 
@@ -79,6 +136,7 @@ export async function fetchPipeRecords(boreholeId: string): Promise<AdminPipeRec
   return (data ?? []).map((row) => ({
     ...rowToPipe(row as PipeRecordRow),
     deletedAt: (row as PipeRecordRow).deleted_at ?? null,
+    ...officeDeletion(row as OfficeDeletionRow),
     createdBy: (row as PipeRecordRow).created_by,
   }));
 }
@@ -109,6 +167,9 @@ export async function savePipeCorrection(
 
 export interface AdminEvent extends DrillingEvent {
   deletedAt: string | null;
+  /** As on AdminPipeRecord. */
+  deletedBy: string | null;
+  deleteReason: string | null;
   createdBy: string;
   photoPath: string | null;
 }
@@ -124,6 +185,7 @@ export async function fetchEvents(boreholeId: string): Promise<AdminEvent[]> {
   return (data ?? []).map((row) => ({
     ...rowToEvent(row as DrillingEventRow),
     deletedAt: (row as DrillingEventRow).deleted_at ?? null,
+    ...officeDeletion(row as OfficeDeletionRow),
     createdBy: (row as DrillingEventRow).created_by,
     photoPath: (row as DrillingEventRow).photo_path ?? null,
   }));
@@ -158,11 +220,55 @@ export async function fetchOngoingPauses(orgId: string): Promise<Map<string, Adm
     byBorehole.set(r.borehole_id, {
       ...rowToEvent(r),
       deletedAt: null,
+      deletedBy: null,
+      deleteReason: null,
       createdBy: r.created_by,
       photoPath: r.photo_path ?? null,
     });
   }
   return byBorehole;
+}
+
+/**
+ * Whether the signed-in person is a Super Administrator of the organization:
+ * an active Administrator the platform administrator has given the grant.
+ * Only `true` is a yes.
+ */
+export async function fetchIsSuperAdmin(orgId: string): Promise<boolean> {
+  const { data, error } = await client().rpc('is_org_super_admin', { org: orgId });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
+/** The members of the organization who are Super Administrators. An Administrator may read them. */
+export async function fetchSuperAdminIds(orgId: string): Promise<Set<string>> {
+  const { data, error } = await client().from('super_admins').select('user_id').eq('org_id', orgId);
+  if (error) throw new Error(error.message);
+  return new Set((data ?? []).map((row) => (row as { user_id: string }).user_id));
+}
+
+/**
+ * Delete a pipe record or an event from the office: a soft delete with a
+ * reason, for Super Administrators. The database decides and records who; a
+ * refusal rejects with its sentence.
+ */
+export async function deleteRecordFromOffice(
+  kind: OfficeRecordKind,
+  id: string,
+  reason: string
+): Promise<void> {
+  const { error } = await client().rpc('office_delete_record', {
+    p_kind: kind,
+    p_id: id,
+    p_reason: reason.trim(),
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Bring back a record that was deleted from the office. */
+export async function restoreRecordFromOffice(kind: OfficeRecordKind, id: string): Promise<void> {
+  const { error } = await client().rpc('office_restore_record', { p_kind: kind, p_id: id });
+  if (error) throw new Error(error.message);
 }
 
 export interface Profile {
@@ -213,7 +319,7 @@ export async function signedPhotoUrl(
  * pushed; the pipe records are the drilling record itself, so the dashboard
  * recomputes from them.
  */
-export function measuredDepth(pipes: AdminPipeRecord[]): number {
+export function measuredDepth(pipes: Pick<AdminPipeRecord, 'endDepth' | 'deletedAt'>[]): number {
   const live = pipes.filter((p) => !p.deletedAt);
   return live.reduce((max, p) => Math.max(max, p.endDepth), 0);
 }
