@@ -4,6 +4,7 @@ Requirements: `docs/SAAS_ARCHITECTURE_PROPOSAL.md`. How the work is run: `docs/s
 
 ## Current state
 
+- **R-1 done** (owner, 2026-12-27: "go ahead and implement"): optional site photos, with captions, in the office dashboard's PDF; branch `feat/report-photos` from `main` (`c37151a`), not pushed. Reviews SR50 and SR51, TEST_RESULTS 169 to 171. No database change. Next: the same option in the field app's next release. Open for the owner: RF-315.
 - **Phase:** Phases 0 to 4 and the first half of Phase 5 are done on staging and **merged to `main` by the owner on 2026-11-29** (pull requests 3 to 9; `main` = `aabdb28`, identical to the Phase 5 branch). Nothing is on production: do not build from `main` for Hostinger, the APK or Netlify until production has the migrations. Phase 6 is **not approved**.
 - **D-1 and D-2 done on staging** (2026-12-15; reviews SR44 to SR46, TEST_RESULTS 154 to 162), branch `feat/office-delete` from `main` (`9407cd9`). D-1: an Administrator whom the console has marked ("Super Administrator", to be renamed Records Manager in W-1) deletes and restores a pipe record or an event from the office, with a reason. D-2: a console administrator with the super level deletes and restores a whole company. Both migrations are applied to staging; nothing on production. Next: W-1 and W-2 (wording, currency), then the clean-up below. Open for the owner: RF-284 (a locked-out company's member list is still readable through the API).
 - **Console accounts, owner's correction of 2026-12-15:** `superadmin@borerecord.com` and `admin@borerecord.com` are for the platform console, and office accounts are created from the console. On staging both are platform administrators with no membership; only the first holds the super level (`platform_admins.is_super`). This replaces the Founding-organization set-up described in the D-1 section.
@@ -51,6 +52,32 @@ Requirements: `docs/SAAS_ARCHITECTURE_PROPOSAL.md`. How the work is run: `docs/s
 | DEMO-1 | Static migration check: every table created in `supabase/migrations/` has RLS enabled | Done: RF-001 to RF-006 fixed and verified by the second review | TEST_RESULTS 8, 11 |
 | WF-4 | Harden the enforcement after the security review (RF-010 to RF-024) | Done; follow-ups in WF-5 | TEST_RESULTS 10 to 12 |
 | WF-5 | Final fix round: validation failures and second-review findings (RF-025 to RF-037) | Done: verified by the third review | TEST_RESULTS 13, 14 |
+
+### Site photos in the PDF report (owner, 2026-12-27; office dashboard only)
+
+| Task | What | Status |
+|---|---|---|
+| R-1 | The office dashboard's PDF export offers to include the site photos, with captions | Done |
+
+#### R-1 criteria (2026-12-27)
+
+1. **The question.** Clicking PDF on a borehole that has at least one live (not deleted) event with a photo opens a dialog named "Export PDF" with a checkbox "Include site photos (N)", N being the number of those events, and the buttons "Cancel" and "Export". The box is ticked every time the dialog opens; the last choice is not remembered. Cancel, Escape and the scrim export nothing.
+2. **No photos, no question.** With no such event the PDF is made at once, as before. Excel is unchanged and never asks.
+3. **Unticked** gives the same report as before R-1: no photo section, no photo numbers, and no photo is requested from the server.
+4. **The section.** Ticked, the report ends with "5. Site Photos", two photos across, in the order of the events table, each whole photo in its own proportions (not stretched or cropped), never overlapping another photo, a caption or the page footer, and running on to new pages as needed. A photo and its caption stay on the same page.
+5. **The caption.** Under each photo: "Photo n", the event type and title, then the depth, the date and time of the event, and the operator. Long text wraps and is not cut off. A missing or blank title or operator prints no "undefined" or "null".
+6. **The numbers.** The Events & Downtime table shows "Photo n" on the row of each event whose photo is in the section, matching the caption.
+7. **A photo that cannot be had** (refused by the storage policy, not uploaded yet, network failure, not a readable image, or no answer in reasonable time) keeps its number and its caption, with "Photo not available" in the photo's place. One bad photo never stops the report or the other photos.
+8. **Size.** Photos are reduced to at most 1000 px on the longest edge, as JPEG, before they go into the PDF; smaller ones are not enlarged.
+9. **While it works**, the dialog shows progress and Export cannot be pressed twice. Cancelling or leaving the borehole while photos load saves no file.
+10. **Access is unchanged.** Photos are asked for through the existing signed links, with the signed-in person's own rights, for the active company only. No policy, function or database change. A signed link is never printed in the PDF.
+11. **The field app is unchanged**: its call without photos gives the same report as before.
+
+Interface: in `src/utils/reports.ts`, `export interface ReportPhoto { eventId: string; image: { dataUrl: string; width: number; height: number } | null }` (`image` null: not available), and an optional fourth argument `photos?: ReportPhoto[]` on `generateBoreholePDF` and `generateShiftReportPDF`. In a new `src/admin/reportPhotos.ts`, `photoEvents(events: AdminEvent[]): AdminEvent[]` (live events with a photo, order kept) and `loadReportPhotos(orgId: string, events: AdminEvent[], options?: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void; loadImage?: (event: AdminEvent, signal?: AbortSignal) => Promise<ReportPhoto['image']>; timeoutMs?: number }): Promise<ReportPhoto[]>`: results in the order of `photoEvents(events)`; a loader that throws, or takes longer than `timeoutMs`, gives `image: null`; an aborted signal rejects with an `AbortError`; at most 4 photos load at once. `loadImage` is the real loader unless a test supplies one.
+
+Clarified 2026-12-27 after the tests were written: (a) reasonable time is 20 seconds for one photo (`timeoutMs` default 20000), for the link, the download and the decoding together; (b) the dialog closes after a successful export and stays open, usable again, after a failed one; (c) photos follow the order of the events table whatever order they are passed in, and a photo whose event is not in the list is ignored; (d) the photo is the full stored one reduced, not the thumbnail, and keeps its upright orientation; (e) the PDF button is disabled until the borehole's records have loaded, so that a report never leaves photos out because of an early click; (f) "Photo n" goes in the event's Title cell, under the title.
+
+Changed 2026-12-27 after the validation and review SR50 (RF-308 to RF-313): (g) replaces (a): a photo is given up after 20 seconds **without progress** (`timeoutMs`, default 20000), not 20 seconds in all, so a slow download that is still arriving is kept. `loadImage` gets a third argument, `onActivity?: () => void`; each call starts the 20 seconds again, and the real loader calls it when the link arrives and for every piece of the download. (h) When a report with photos was saved and some were not available, the export dialog closes and a notice says so: "The PDF was saved, but N of M photos were not available." followed by one sentence on the likely reasons. No notice when all are there. (i) "Photo n" stays on the same page as its row's title; the report without photos does not change. (j) In captions, a character the PDF's font does not have is replaced: the usual symbols by plain text (≥ by >=, ≤ by <=, → by ->, and the like), any other by "?", one for each character. (k) The checkbox does nothing while the dialog fades out.
 
 ### Deleting a company from the console (owner, 2026-12-15; staging only)
 

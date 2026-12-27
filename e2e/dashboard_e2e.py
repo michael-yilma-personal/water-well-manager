@@ -1,7 +1,7 @@
 """Admin dashboard E2E against the project named by _target."""
 import _target
 import json, re, urllib.request, sys, os, zipfile
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 
 OUT = _target.OUT
 URL = _target.URL
@@ -88,9 +88,29 @@ with sync_playwright() as p:
         # exports must work from the dashboard
         for label, ext in [('Excel', '.xlsx'), ('PDF', '.pdf')]:
             try:
-                with page.expect_download(timeout=25000) as dl:
-                    page.get_by_role('button', name=label).click()
+                asked = False
+                with page.expect_download(timeout=90000 if label == 'PDF' else 25000) as dl:
+                    page.get_by_role('button', name=label, exact=True).click()
+                    if label == 'PDF':
+                        # R-1: a borehole with site photos is asked about first; one without is not.
+                        question = page.get_by_role('dialog', name='Export PDF', exact=True)
+                        try:
+                            question.wait_for(state='visible', timeout=3000)
+                            asked = True
+                        except PlaywrightTimeout:
+                            pass
+                        if asked:
+                            question.get_by_role('button', name='Export', exact=True).click()
                 d = dl.value
+                if asked:
+                    question.wait_for(state='detached', timeout=10000)
+                    # Photos that could not be had are told in a notice, which covers the page.
+                    try:
+                        page.get_by_role('alertdialog').wait_for(state='visible', timeout=2000)
+                    except PlaywrightTimeout:
+                        pass
+                    else:
+                        _target.answer_dialog(page)
                 sz = os.path.getsize(d.path())
                 check(f'{label} export downloads', sz > 5000, f'{d.suggested_filename} {sz/1024:.0f} KB')
             except Exception as e:

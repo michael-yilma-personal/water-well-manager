@@ -46,6 +46,8 @@ import {
   type OfficeRecordKind,
 } from '../services/officeDelete';
 import { ModalShell } from '../ui/ModalShell';
+import { ExportPdfDialog } from './ExportPdfDialog';
+import { loadReportPhotos, photoEvents } from './reportPhotos';
 import { FIELD } from '../ui/field';
 import { CrewView } from './CrewView';
 import { fuelCostText } from '../utils/currency';
@@ -65,18 +67,30 @@ const onNavy = 'rounded-lg bg-white/10 border border-white/15 text-white hover:b
 
 // Loads the report module on demand. A failed load (stale chunk, offline) and
 // a report that could not be made are both shown, not swallowed (RF-304).
-const withReports = (run: (r: typeof import('../utils/reports')) => Promise<void>) =>
-  import('../utils/reports').then(
-    (r) =>
-      // Inside a promise, so that an error thrown before the first await is caught too.
-      Promise.resolve()
-        .then(() => run(r))
-        .catch((err) => {
-          console.error('Export failed', err);
-          return notify('The report could not be made. Reload the page and try again.');
-        }),
-    () => notify("Couldn't load the report tool. Reload the page and try again.")
-  );
+// Resolves to whether the report was made. One cancelled through `signal` was
+// not, and that is not an error to show.
+const withReports = async (
+  run: (r: typeof import('../utils/reports')) => Promise<void>,
+  signal?: AbortSignal
+): Promise<boolean> => {
+  let reports: typeof import('../utils/reports');
+  try {
+    reports = await import('../utils/reports');
+  } catch {
+    if (!signal?.aborted) await notify("Couldn't load the report tool. Reload the page and try again.");
+    return false;
+  }
+  if (signal?.aborted) return false;
+  try {
+    await run(reports);
+    return true;
+  } catch (err) {
+    if (signal?.aborted) return false;
+    console.error('Export failed', err);
+    await notify('The report could not be made. Reload the page and try again.');
+    return false;
+  }
+};
 
 /**
  * The office's view of every crew's drilling record.
@@ -461,6 +475,7 @@ function BoreholeDetail({
   const [reloadKey, setReloadKey] = useState(0);
   const [superAdmin, setSuperAdmin] = useState(false);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
   // A delete or restore the server refused: shown, and nothing else changes.
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -537,6 +552,28 @@ function BoreholeDetail({
     [borehole, depth]
   );
 
+  const liveEvents = (events ?? []).filter((e) => !e.deletedAt);
+  const photoCount = photoEvents(liveEvents).length;
+  const exportPdf = (
+    withPhotos: boolean,
+    signal?: AbortSignal,
+    onProgress?: (done: number) => void
+  ) =>
+    withReports(async (r) => {
+      const photos = withPhotos
+        ? await loadReportPhotos(orgId, liveEvents, { signal, onProgress })
+        : undefined;
+      await r.generateShiftReportPDF(exportable, live, liveEvents, photos);
+      const missing = photos?.filter((p) => !p.image).length;
+      if (photos && missing) {
+        // Not waited for: the export is done, and its dialog closes now.
+        void notify(
+          `The PDF was saved, but ${missing} of ${photos.length} photos were not available. ` +
+            "They may still be waiting to upload from the crew's phone, the connection may have failed, or this account may not be allowed to open them."
+        );
+      }
+    }, signal);
+
   return (
     <div className="min-h-screen bg-canvas text-fg">
       <header className="bg-navy-900 text-white px-6 py-3.5 flex items-center gap-4 flex-wrap shadow-md">
@@ -553,19 +590,17 @@ function BoreholeDetail({
         </span>
         <div className="flex gap-2">
           <button
-            onClick={() =>
-              withReports((r) =>
-                r.generateShiftReportPDF(exportable, live, (events ?? []).filter((e) => !e.deletedAt))
-              )
-            }
-            className={`flex items-center gap-1.5 px-3 py-2 ${onNavy} text-xs font-bold uppercase`}
+            onClick={() => (photoCount > 0 ? setExportingPdf(true) : void exportPdf(false))}
+            // A report made before the records are here would leave them out.
+            disabled={!pipes || !events}
+            className={`flex items-center gap-1.5 px-3 py-2 ${onNavy} text-xs font-bold uppercase disabled:opacity-50 disabled:cursor-not-allowed`}
           >
             <FileText className="w-4 h-4" /> PDF
           </button>
           <button
             onClick={() =>
               withReports((r) =>
-                r.generateBoreholeExcelReport(exportable, live, (events ?? []).filter((e) => !e.deletedAt))
+                r.generateBoreholeExcelReport(exportable, live, liveEvents)
               )
             }
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand hover:bg-brand-700 text-white text-xs font-bold uppercase"
@@ -759,6 +794,13 @@ function BoreholeDetail({
           setActionError(null);
           setReloadKey((k) => k + 1);
         }}
+      />
+
+      <ExportPdfDialog
+        isOpen={exportingPdf}
+        photoCount={photoCount}
+        onClose={() => setExportingPdf(false)}
+        onExport={exportPdf}
       />
 
       <section className="px-6 pb-12">

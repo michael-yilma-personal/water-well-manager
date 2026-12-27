@@ -101,13 +101,141 @@ function savedPosition(borehole: Borehole) {
   };
 }
 
+/** The photo of an event, for the "5. Site Photos" section. */
+export interface ReportPhoto {
+  eventId: string;
+  /** Null when the photo could not be had: the section says so in its place. */
+  image: { dataUrl: string; width: number; height: number } | null;
+}
+
+/** An event with its place in the section: "Photo n". */
+interface NumberedPhoto {
+  n: number;
+  event: DrillingEvent;
+  image: ReportPhoto['image'];
+}
+
+const eventTime = (ev: DrillingEvent) =>
+  new Date(ev.timestamp).toLocaleDateString() + ' ' + new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+// The page as the photo section uses it, in mm. The tables have the same side
+// margins; the footer's text starts at 286.
+const PAGE_TOP = 20;
+const PAGE_BOTTOM = 282;
+const COLUMN_LEFT = [14, 108];
+const COLUMN_WIDTH = 88;
+// A 4:3 photo fills the column, and three rows with short captions fill a page.
+const PHOTO_MAX_HEIGHT = 66;
+const NO_PHOTO_HEIGHT = 40;
+const CAPTION_SIZE = 8;
+const MM_PER_POINT = 25.4 / 72;
+
+// What the PDF's own fonts have: Latin-1, and the rest of Windows-1252.
+const IN_FONT = /[\n\x20-\x7E\xA0-\xFFŒœŠšŸŽžƒˆ˜–—‘’‚“”„†‡•…‰‹›€™]/;
+const PLAIN_SYMBOLS: Record<string, string> = {
+  '≥': '>=', '≤': '<=', '≠': '!=', '≈': '~', '→': '->', '←': '<-', '↔': '<->', '⇒': '=>',
+  '\u2212': '-', '\u2010': '-', '\u2011': '-', '\u2015': '—', '\u2032': "'", '\u2033': '"', '\u2044': '/',
+  '\u03BC': 'µ', '\u03A9': 'ohm', '₂': '2', '₃': '3', '\t': ' ', '\r': ' ',
+};
+
 /**
- * Generate a professional Borehole Completion & Pipe Log PDF Report
+ * The text with only characters the PDF's font has. One other character would
+ * make jsPDF write the whole line in a two-byte form, which prints as garbage
+ * and wider than it was measured (RF-309).
+ */
+const printable = (text: string): string =>
+  // By code point, so that an emoji is one character; composed, so that an
+  // accent typed separately joins its letter.
+  Array.from(text.normalize('NFC'), (c) => {
+    if (IN_FONT.test(c)) return c;
+    if (c in PLAIN_SYMBOLS) return PLAIN_SYMBOLS[c];
+    if (/\p{Zs}/u.test(c)) return ' ';
+    // Joiners, control characters and marks on the character before: nothing of their own.
+    return /[\p{Cf}\p{Cc}\p{Mn}]/u.test(c) ? '' : '?';
+  }).join('');
+
+/** A photo with its caption, measured: what one cell of the section holds. */
+function layOutPhoto(doc: jsPDF, { n, event, image }: NumberedPhoto) {
+  const scale = image ? Math.min(COLUMN_WIDTH / image.width, PHOTO_MAX_HEIGHT / image.height) : 0;
+  const width = image ? image.width * scale : COLUMN_WIDTH;
+  const height = image ? image.height * scale : NO_PHOTO_HEIGHT;
+
+  const type = printable(event.type);
+  const title = printable(plainText(event.title)).trim();
+  const operator = printable(plainText(event.operator)).trim();
+  const details = [
+    title ? `${type}: ${title}` : type,
+    `Depth ${event.depthAtEvent.toFixed(1)} m, ${printable(eventTime(event))}`,
+    ...(operator ? [`Operator: ${operator}`] : []),
+  ];
+
+  // A title has no limit. A caption too long for a page of its own, together
+  // with its photo, is set smaller, since the two stay on one page.
+  const room = PAGE_BOTTOM - PAGE_TOP - 6 - height;
+  let size = CAPTION_SIZE;
+  let lines: string[];
+  let lineHeight: number;
+  do {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(size);
+    lines = [`Photo ${n}`, ...details.flatMap((d) => doc.splitTextToSize(d, COLUMN_WIDTH) as string[])];
+    lineHeight = size * MM_PER_POINT * 1.25;
+    size -= 0.5;
+  } while (lines.length * lineHeight > room && size >= 3);
+
+  return { image, width, height, lines, lineHeight, fontSize: size + 0.5, total: height + 1.5 + lines.length * lineHeight };
+}
+
+/** Section 5: two photos across, each over its caption, on as many pages as they take. */
+function addPhotoSection(doc: jsPDF, photos: NumberedPhoto[], startY: number): void {
+  let y = startY;
+  for (let i = 0; i < photos.length; i += 2) {
+    const row = photos.slice(i, i + 2).map((p) => layOutPhoto(doc, p));
+    const rowHeight = Math.max(...row.map((cell) => cell.total));
+    const headingHeight = i === 0 ? 4 : 0;
+
+    if (y + headingHeight + rowHeight > PAGE_BOTTOM) {
+      doc.addPage();
+      y = PAGE_TOP;
+    }
+    doc.setTextColor(30, 41, 59);
+    if (i === 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('5. Site Photos', 14, y);
+      y += headingHeight;
+    }
+
+    row.forEach((cell, column) => {
+      const x = COLUMN_LEFT[column];
+      if (cell.image) {
+        doc.addImage(cell.image.dataUrl, 'JPEG', x, y, cell.width, cell.height);
+      } else {
+        doc.setFillColor(241, 245, 249);
+        doc.rect(x, y, cell.width, cell.height, 'F');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text('Photo not available', x + cell.width / 2, y + cell.height / 2, { align: 'center' });
+      }
+      doc.setFontSize(cell.fontSize);
+      cell.lines.forEach((line, l) => {
+        doc.setFont('helvetica', l === 0 ? 'bold' : 'normal');
+        doc.text(line, x, y + cell.height + 1.5 + (l + 0.8) * cell.lineHeight);
+      });
+    });
+    y += rowHeight + 6;
+  }
+}
+
+/**
+ * Generate a professional Borehole Completion & Pipe Log PDF Report.
+ * With `photos`, it ends with a section of them, in the order of `events`.
  */
 export async function generateBoreholePDF(
   borehole: Borehole,
   pipeRecords: PipeRecord[],
-  events: DrillingEvent[]
+  events: DrillingEvent[],
+  photos: ReportPhoto[] = []
 ): Promise<void> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
@@ -242,13 +370,21 @@ export async function generateBoreholePDF(
     doc.text('4. Events & Downtime', 14, yAfterPipes);
   }
 
+  const imageOf = new Map(photos.map((p) => [p.eventId, p.image]));
+  const numbered: NumberedPhoto[] = events
+    .filter((ev) => imageOf.has(ev.id))
+    .map((event, i) => ({ n: i + 1, event, image: imageOf.get(event.id) ?? null }));
+  const numberOf = new Map(numbered.map((p) => [p.event.id, p.n]));
+
   const eventRows = events.map((ev) => [
-    new Date(ev.timestamp).toLocaleDateString() + ' ' + new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    eventTime(ev),
     ev.type,
     `${ev.depthAtEvent.toFixed(1)} m`,
     ev.durationMinutes ? `${ev.durationMinutes} min` : '-',
     ev.isNPT ? 'Downtime' : '-',
-    ev.title,
+    numberOf.has(ev.id)
+      ? [plainText(ev.title).trim(), `Photo ${numberOf.get(ev.id)}`].filter(Boolean).join('\n')
+      : ev.title,
     ev.operator,
   ]);
 
@@ -261,7 +397,15 @@ export async function generateBoreholePDF(
     headStyles: { fillColor: secondaryColor, textColor: 255, fontStyle: 'bold', fontSize: 8.5 },
     bodyStyles: { fontSize: 8 },
     styles: { cellPadding: 2 },
+    // A row is not parted, so that "Photo n" stays with its title (RF-308).
+    // Without photos the table breaks as it always has.
+    rowPageBreak: numbered.length > 0 ? 'avoid' : 'auto',
   });
+
+  if (numbered.length > 0) {
+    const yAfterEvents = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
+    addPhotoSection(doc, numbered, yAfterEvents);
+  }
 
   // Footer on all pages
   const totalPages = doc.getNumberOfPages();
@@ -406,9 +550,10 @@ export async function generateExcelReport(
 export function generateShiftReportPDF(
   borehole: Borehole,
   pipeRecords: PipeRecord[],
-  events: DrillingEvent[]
+  events: DrillingEvent[],
+  photos?: ReportPhoto[]
 ): Promise<void> {
-  return generateBoreholePDF(borehole, pipeRecords, events);
+  return generateBoreholePDF(borehole, pipeRecords, events, photos);
 }
 
 /**
