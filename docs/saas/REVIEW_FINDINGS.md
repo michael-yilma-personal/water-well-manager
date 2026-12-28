@@ -228,6 +228,14 @@ The Low items are scheduled into Phase 0 task P0-6 (guard and scope follow-ups) 
 | RF-305 | W-1 | SR48 | Info | A Supervisor sees "loading…" for ever on another crew's photo, which the storage policy refuses them. | Confirmed. To the Developer: say that the photo cannot be opened. |
 | RF-306 | W-1 | SR49 | Low | A phone that downloaded a row holding `NaN` before 1.4.0 keeps it in local storage until the row changes on the server; its Pipe Log can then still fail. | Accepted (Lead): it needs a hand-made request by the record's author; the staging clean-up removes every record. Before production, a read-only search of production for such values, if the owner approves it. |
 | RF-307 | W-1 | SR49 | Info | The server accepts `NaN` and `Infinity` in `numeric` columns. | Deferred (Lead): a `CHECK` constraint is a design decision for a later migration. |
+| RF-308 | R-1 | Test Engineer | Medium | "Photo n" could split from its row's title at a page break of the events table. | **Verified** by SR51: rows are not split when the report has photos. A row taller than a page still is. |
+| RF-309 | R-1 | Test Engineer | Medium | A character outside the PDF font garbled the whole caption line and pushed it over the next caption. | **Verified** by SR51: such characters are replaced in captions. |
+| RF-310 | R-1 | Test Engineer | Low | The checkbox could be unticked while the dialog faded out, and opened unticked next time. | **Verified** by SR51 and the browser suite. |
+| RF-311 | R-1 | SR50 | Low | On a slow connection photos still arriving were given up after 20 seconds, and nobody was told. | **Verified** by SR51: 20 seconds without progress, and a notice with the count. |
+| RF-312 | R-1 | SR50 | Low | `dashboard_e2e.py` could meet the new dialog and fail. | Fixed; closed by SR51 on reading. The suite was not run: its accounts have no membership on staging. |
+| RF-313 | R-1 | SR50 | Low | No tests for the dialog after success and failure, photo orientation, and the PDF button before the records load. | **Verified** by SR51: tests added. |
+| RF-314 | R-1 | SR50 | Info | `photo_path` is free text and goes into the signing request unchecked; older than R-1. The viewer's own rights still apply. | Deferred (Lead): a separate task, accept only a plain file name. |
+| RF-315 | R-1 | SR51, Test Engineer | Low | Older than R-1: in the tables of the PDF, a character outside the font garbles its cell, and a very long event title squeezes the other columns. The field app's report has the same fault. | Open, for the owner: fixing it changes the report without photos and in the field app; letters such as Amharic need another font. |
 | RF-199 | A-1 | Lead | Low | `sync_badge_e2e.py` also leaves a DRILLER2 borehole (`BH-BADGE`) behind; `newcrew_e2e.py` run after it fails (the new crew is not empty). Same cause as RF-192. | Confirmed (Lead: found `BH-BADGE` live after the full run, removed it by hand). Fix: the same cleanup in `sync_badge_e2e.py`. Fixed; verified by the re-review. |
 | RF-192 | C-1 | TE | Low | `newcrew_e2e.py` and `operator_identity_e2e.py` leave driller2 boreholes behind, so newcrew fails on the next run until they are removed. | Open: test hygiene; clean up by hand after each run until fixed. Fixed in A-1 (suites clean up; shared `e2e/_cleanup.py`). |
 | RF-185 | B-1 | TE, SR33 | Info | Light is the default only for new installs: installed phones stored `sunlightMode: false` on first run, so they keep the dark look until tapped. | Accepted for now; owner told; a one-time switch is a small change if wanted. Fixed in A-1 (one-time switch to light, persisted). |
@@ -342,6 +350,14 @@ CHANGES REQUESTED: 0 Critical, 0 High, 1 Medium, 3 Low, 1 Info (RF-301 to RF-305
 ### Forty-ninth review (SR49): the fixes of RF-301 to RF-305 — 2026-12-17
 
 APPROVED: 0 Critical, 0 High, 0 Medium, 1 Low, 3 Info (RF-306, RF-307; two Info notes need nothing). RF-301 to RF-305 closed. The old and new mappers gave identical results on 310 rows of valid values (zero, negative zero, decimals, null, absent keys); the row-writing mappers and what the app sends are unchanged; the new sentences are true against the membership triggers and the policies. Unit 1,030/1,030, `tsc` clean.
+
+### Fiftieth review (SR50): R-1, site photos in the office PDF — 2026-12-27
+
+NO BLOCKING FINDINGS: 0 Critical, 0 High, 0 Medium, 3 Low, 1 Info (RF-311 to RF-314). Photos go through the existing signed links with the viewer's own rights; no policy, function or migration change. Unit 1,056/1,056, `tsc` clean. No browser, staging or device.
+
+### Fifty-first review (SR51): the fixes of RF-308 to RF-313 — 2026-12-27
+
+NO BLOCKING FINDINGS: 0 Critical, 0 High, 0 Medium, 0 Low, 1 Info (RF-315). RF-308 to RF-313 closed. Unit 1,069/1,069, `tsc` clean. No browser, staging or device.
 
 ### Forty-sixth review (SR46): deleting a company, D-2 — 2026-12-15
 
